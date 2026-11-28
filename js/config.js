@@ -55,16 +55,18 @@ window.ODC_CONFIG = {
   // Fonds de solidarité environnementale
   fonds: { objectif: 5000000 },
 
-  // Boutique : prix en FCFA, null = prix à venir
+  // Boutique : prix en FCFA, null = prix à venir.
+  // Les pièces et les photos viennent de la collection textile officielle (catalogueUrl).
   boutique: {
     catalogueUrl: 'https://claude.ai/artifact/HB7WJa4Tqp4qRRhiFfWp6H',
     articles: [
-      { id: 'pack',      nom: 'Pack coureur',          detail: 'T-shirt technique + casquette, retrait avec le dossard', prix: null, tailles: true,  vedette: true },
-      { id: 'tshirt',    nom: 'T-shirt technique Odyssée',   detail: 'Tissu respirant, logo et drapeau',                        prix: null, tailles: true },
-      { id: 'short',     nom: 'Short de course',             detail: 'Coupe ample, poche à clés',                               prix: null, tailles: true },
-      { id: 'casquette', nom: 'Casquette Odyssée',           detail: 'Protège du soleil de Yaoundé',                            prix: null, tailles: false },
-      { id: 'gourde',    nom: 'Gourde réutilisable',         detail: 'Moins de bouteilles plastiques',                          prix: null, tailles: false },
-      { id: 'sac',       nom: 'Sac écologique',              detail: 'Toile résistante, logo Odyssée',                          prix: null, tailles: false }
+      { id: 'tshirt',    nom: 'T-shirt Odyssée',   detail: 'Jersey de coton, logo et drapeaux belgo-camerounais', prix: null, tailles: true,  vedette: true, image: 'images/boutique/tshirt.webp' },
+      { id: 'polo',      nom: 'Polo Odyssée',      detail: 'Piqué de coton, logo brodé — la tenue officielle',     prix: null, tailles: true,  image: 'images/boutique/polo.webp' },
+      { id: 'sweat',     nom: 'Sweat à capuche',   detail: 'Molleton gratté, poche kangourou',                     prix: null, tailles: true,  image: 'images/boutique/sweat.webp' },
+      { id: 'casquette', nom: 'Casquette Odyssée', detail: 'Coton, protège du soleil de Yaoundé',                  prix: null, tailles: false, image: 'images/boutique/casquette.webp' },
+      { id: 'bonnet',    nom: 'Bonnet Odyssée',    detail: 'Maille côtelée, logo brodé',                           prix: null, tailles: false, image: 'images/boutique/bonnet.webp' },
+      { id: 'tourdecou', nom: 'Tour de cou',       detail: 'Microfibre, contre la poussière et le soleil',         prix: null, tailles: false, image: 'images/boutique/tourdecou.webp' },
+      { id: 'tote',      nom: 'Tote bag',          detail: 'Toile de coton, remplace le sachet plastique',         prix: null, tailles: false, image: 'images/boutique/tote.webp' }
     ]
   },
 

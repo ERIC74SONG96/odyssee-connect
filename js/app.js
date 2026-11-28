@@ -652,7 +652,7 @@
     const cartes = C.boutique.articles.map((a) => {
       const l = S.panier[a.id] || { qte: 0, taille: 'M' };
       return `<div class="produit">
-        <div class="p-visuel">${VISUELS[a.visuel || a.id] || VISUELS.tshirt}</div>
+        <div class="p-visuel">${a.image ? `<img src="${esc(a.image)}" alt="${esc(a.nom)}" loading="lazy" width="640" height="480">` : (VISUELS[a.visuel || a.id] || VISUELS.tshirt)}</div>
         <b>${esc(a.nom)}</b>
         <div class="p-bas"><span>${a.prix == null ? 'Prix à venir' : fcfa(a.prix)}</span>
           ${l.qte ? `<span class="qte petit-qte"><button type="button" data-action="qte" data-id="${a.id}" data-d="-1" aria-label="Retirer">−</button><output>${l.qte}</output><button type="button" data-action="qte" data-id="${a.id}" data-d="1" aria-label="Ajouter">+</button></span>`
@@ -688,6 +688,11 @@
     gourde: '<svg viewBox="0 0 120 100" aria-hidden="true"><rect x="46" y="6" width="28" height="12" rx="3" fill="#13241a"/><path d="M42 18h36v8c6 4 8 10 8 16v44a8 8 0 0 1-8 8H42a8 8 0 0 1-8-8V42c0-6 2-12 8-16z" fill="#0b4d2c"/><rect x="40" y="48" width="40" height="18" fill="#f7c51e"/></svg>',
     sac: '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M40 32c0-14 8-22 20-22s20 8 20 22" fill="none" stroke="#c9a35a" stroke-width="5"/><path d="M26 32h68l-6 60H32z" fill="#efe4cc"/><circle cx="60" cy="60" r="10" fill="#f7c51e"/><path d="M55 65c0-6 4-9 10-10-1 6-4 10-10 10z" fill="#0b4d2c"/></svg>'
   };
+
+  // Noms des anciens articles retirés du catalogue, pour afficher lisiblement
+  // les précommandes passées avant le changement de collection (espace organisateurs).
+  const ANCIENS_ARTICLES = { pack: 'Pack coureur', short: 'Short de course', gourde: 'Gourde réutilisable', sac: 'Sac écologique' };
+  const nomArticle = (id) => { const a = C.boutique.articles.find((x) => x.id === id); return a ? a.nom : (ANCIENS_ARTICLES[id] || id); };
 
   V.produits = () => `
     <div style="background:var(--vert);padding-bottom:2px">${entete('Boutique Odyssée', 'accueil')}
@@ -1640,7 +1645,7 @@
         <div class="carte ligne-adm">
           <div class="haut"><b>${esc(c.nom)}</b><span class="statut s-${esc(c.statut)}">${esc(STATUT[c.statut] || c.statut)}</span></div>
           <span class="meta">${esc(c.reference)} · ${esc(c.telephone)}${c.inscription_ref ? ` · inscription ${esc(c.inscription_ref)}` : ''} · ${dateFr(c.created_at, true)}</span>
-          <span>${(c.articles || []).map((a) => { const art = C.boutique.articles.find((x) => x.id === a.id); return `${esc(a.qte)} × ${esc(art ? art.nom : a.id)}${a.taille ? ` (${esc(a.taille)})` : ''}`; }).join(' · ')}</span>
+          <span>${(c.articles || []).map((a) => `${esc(a.qte)} × ${esc(nomArticle(a.id))}${a.taille ? ` (${esc(a.taille)})` : ''}`).join(' · ')}</span>
           <label class="champ" style="max-width:240px">Statut<select data-action-change="statut-commande" data-id="${esc(c.id)}">${['nouvelle', 'confirmee', 'payee', 'livree', 'annulee'].map((s) => `<option value="${s}" ${c.statut === s ? 'selected' : ''}>${STATUT[s]}</option>`).join('')}</select></label>
         </div>`).join('');
     }
