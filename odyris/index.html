@@ -487,6 +487,15 @@ async function verifierMfa(){
   }catch(e){ m.className='msg err'; m.textContent='Erreur : '+e.message; }
 }
 
+// Affiche le QR d'activation. Le code renvoyé par Supabase peut être un
+// data-URI (contenant des guillemets) ou du SVG brut : on ne le concatène
+// jamais dans une chaîne HTML, sinon le premier guillemet casse l'attribut.
+function afficherQr(src){
+  const box=el('qr-img'); box.innerHTML='';
+  if(!src) return;
+  if(/^\s*<svg/i.test(src)){ box.innerHTML=src; }
+  else { const img=document.createElement('img'); img.alt='QR'; img.src=src; box.appendChild(img); }
+}
 async function demarrerEnrol(){
   montrerEtape('etape-enrol');
   const m=el('msg-enrol'); m.className='msg'; m.textContent='Préparation…';
@@ -494,7 +503,7 @@ async function demarrerEnrol(){
     const {data,error}=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'Odyris '+Date.now()});
     if(error) throw error;
     ENROL={factorId:data.id};
-    el('qr-img').innerHTML = data.totp.qr_code ? '<img src="'+data.totp.qr_code+'" alt="QR">' : '';
+    afficherQr(data.totp.qr_code);
     el('qr-secret').textContent = data.totp.secret || '';
     m.textContent='';
   }catch(e){ m.className='msg err'; m.textContent='Impossible d\'activer la MFA : '+e.message; }
