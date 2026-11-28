@@ -68,7 +68,10 @@ begin
             nullif(btrim(coalesce(p_email,'')),''), nullif(btrim(coalesce(p_telephone,'')),''),
             nullif(btrim(coalesce(p_adresse,'')),''))
     returning id into v_id;
-  perform public._odyris_log('ambassadeur_creer', v_nom, jsonb_build_object('commune', p_commune, 'carte', p_numero_carte));
+  -- Minimisation : on ne journalise pas le numéro de carte complet, seulement
+  -- la commune et la présence d'une carte.
+  perform public._odyris_log('ambassadeur_creer', v_nom,
+           jsonb_build_object('commune', p_commune, 'carte_fournie', nullif(btrim(coalesce(p_numero_carte,'')),'') is not null));
   return v_id;
 end $$;
 revoke all on function public.odyris_ambassadeur_creer(text, text, text, text, date, text, text, text) from public, anon, authenticated;
