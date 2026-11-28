@@ -49,8 +49,8 @@ create index if not exists hackathon_participants_edition_idx on public.hackatho
 -- par les fonctions SECURITY DEFINER ci-dessous).
 alter table public.hackathons enable row level security;
 alter table public.hackathon_participants enable row level security;
-revoke insert, update, delete, truncate, references, trigger on public.hackathons from anon, authenticated;
-revoke insert, update, delete, truncate, references, trigger on public.hackathon_participants from anon, authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.hackathons from public, anon, authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.hackathon_participants from public, anon, authenticated;
 drop policy if exists staff_lit_hackathons on public.hackathons;
 create policy staff_lit_hackathons on public.hackathons for select using (public.est_staff());
 drop policy if exists staff_lit_participants on public.hackathon_participants;
