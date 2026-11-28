@@ -164,6 +164,10 @@
   .mini{padding:7px 13px;border-radius:8px;border:0;background:var(--vert);color:#fff;font-weight:700;font-size:13px}
   .mini:hover{background:var(--vert2)}
   .mini:disabled{background:#cfe0d6;color:#7f978a;cursor:not-allowed}
+  .mini.danger{background:#fff;color:#b23b3b;border:1px solid #e3b9b9}
+  .mini.danger:hover{background:#fbecec}
+  .tag.lau{background:#fff6e5;color:#9a6a00}
+  .pt-lau{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--gris);white-space:nowrap}
   .ref{font-family:ui-monospace,monospace;font-size:12px;color:var(--gris)}
 
   /* Journal */
@@ -249,6 +253,7 @@
     <button data-vue="commandes">Commandes</button>
     <button data-vue="benevoles">Bénévoles</button>
     <button data-vue="candidatures">Candidatures</button>
+    <button data-vue="hackathons">Hackathons</button>
     <button data-vue="journal" id="tab-journal">Journal</button>
     <button data-vue="personnel" id="tab-personnel">Personnel</button>
   </nav>
@@ -339,6 +344,22 @@
         <span class="compte" id="compte-candidatures"></span>
       </div>
       <div id="candidatures-contenu"></div>
+    </section>
+
+    <!-- Vue Hackathons -->
+    <section id="vue-hackathons" class="cache">
+      <div class="pers-ajout">
+        <div class="pers-form">
+          <input id="hk-nom" type="text" placeholder="nom de l'édition (ex. Green Hackathon Yaoundé #2)">
+          <input id="hk-lieu" type="text" placeholder="lieu (facultatif)">
+          <input id="hk-date" type="date">
+          <button class="mini" id="btn-hk-creer">Créer l'édition</button>
+        </div>
+        <div class="pers-aide">Crée une édition, puis ouvre-la pour y enregistrer ses participants (nom, équipe, projet, lauréat ou non).</div>
+      </div>
+      <div class="barre"><strong>Éditions</strong><span class="compte" id="compte-hk"></span></div>
+      <div id="hk-editions"></div>
+      <div id="hk-detail" class="cache"></div>
     </section>
 
     <!-- Vue Journal -->
@@ -507,7 +528,7 @@ function majPillMfa(){
 const peutAgir = ()=> MOI && MOI.aal==='aal2';
 
 /* ------------------- ONGLETS ------------------- */
-const VUES=['bord','avalider','personnes','dons','commandes','benevoles','candidatures','journal','personnel'];
+const VUES=['bord','avalider','personnes','dons','commandes','benevoles','candidatures','hackathons','journal','personnel'];
 function ouvrirVue(v){
   document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('actif', x.dataset.vue===v));
   VUES.forEach(x=> el('vue-'+x).classList.toggle('cache', x!==v));
@@ -520,6 +541,7 @@ function ouvrirVue(v){
   else if(v==='commandes') chargerCommandes();
   else if(v==='benevoles') chargerBenevoles();
   else if(v==='candidatures') chargerCandidatures();
+  else if(v==='hackathons') chargerHackathons();
 }
 // Action de statut : applique + rafraîchit. Gère le step-up MFA (ex. commande « payée »).
 async function majStatut(appel, apres){
@@ -917,6 +939,95 @@ async function chargerCandidatures(){
   });
 }
 
+/* ------------------- HACKATHONS ------------------- */
+const STATUTS_HK=[['planifie','Planifié'],['en_cours','En cours'],['termine','Terminé']];
+const ROLES_HK=[['participant','Participant'],['mentor','Mentor'],['jury','Jury'],['organisation','Organisation']];
+const LIBROLE=(r)=> ({participant:'Participant',mentor:'Mentor',jury:'Jury',organisation:'Organisation'})[r]||r;
+let HK_SELECT=null; // id de l'édition ouverte
+
+el('btn-hk-creer').onclick = ()=>{
+  const nom=el('hk-nom').value.trim(), lieu=el('hk-lieu').value.trim(), date=el('hk-date').value||null;
+  if(!nom){ toast('Nom de l\'édition requis', true); return; }
+  (async()=>{
+    try{ await appelHackathonCreer(nom, lieu, date); el('hk-nom').value=''; el('hk-lieu').value=''; el('hk-date').value=''; toast('Édition créée'); await chargerHackathons(); }
+    catch(e){ toast('Échec : '+e.message, true); }
+  })();
+};
+
+async function chargerHackathons(){
+  const box=el('hk-editions'); box.innerHTML='<div class="chargement"><div class="spin"></div>Chargement…</div>';
+  let liste;
+  try{ liste=await appelHackathons(); }catch(e){ box.innerHTML='<div class="vide">Erreur : '+echap(e.message)+'</div>'; return; }
+  el('compte-hk').textContent=liste.length+' édition'+(liste.length>1?'s':'');
+  if(!liste.length){ box.innerHTML='<div class="vide">Aucune édition. Crée la première ci-dessus.</div>'; el('hk-detail').classList.add('cache'); HK_SELECT=null; return; }
+  box.innerHTML=liste.map((h,k)=>`
+    <div class="av-ligne">
+      <div class="corps"><div class="titre2">${echap(h.nom)}</div>
+        <div class="ssx">${h.lieu?echap(h.lieu)+' · ':''}${h.date_event?dateCourte(h.date_event):'date à définir'}</div>
+        <div class="ref">${h.nb_participants} participant${h.nb_participants>1?'s':''} · ${h.nb_laureats} lauréat${h.nb_laureats>1?'s':''}</div></div>
+      ${selStatut(STATUTS_HK, h.statut, k)}
+      <button class="mini" data-hkopen="${k}">Participants</button>
+      ${MOI.admin?`<button class="mini danger" data-hkdel="${k}">Suppr.</button>`:''}
+    </div>`).join('');
+  box.querySelectorAll('.statut-sel').forEach(sel=> sel.onchange=()=>{ const h=liste[+sel.dataset.k]; majStatut(()=> appelHackathonStatut(h.id, sel.value), chargerHackathons); });
+  box.querySelectorAll('[data-hkopen]').forEach(b=> b.onclick=()=>{ ouvrirEdition(liste[+b.dataset.hkopen]); });
+  box.querySelectorAll('[data-hkdel]').forEach(b=> b.onclick=()=>{ supprimerEdition(liste[+b.dataset.hkdel]); });
+  if(HK_SELECT){ const h=liste.find(x=>x.id===HK_SELECT); if(h) ouvrirEdition(h); else { el('hk-detail').classList.add('cache'); HK_SELECT=null; } }
+}
+
+async function supprimerEdition(h){
+  if(!await confirmer(`Supprimer l'édition « ${h.nom} » et tous ses participants ? Action irréversible.`)) return;
+  try{ await appelHackathonSupprimer(h.id); if(HK_SELECT===h.id){ HK_SELECT=null; el('hk-detail').classList.add('cache'); } toast('Édition supprimée'); await chargerHackathons(); }
+  catch(e){ toast('Échec : '+e.message, true); }
+}
+
+async function ouvrirEdition(h){
+  HK_SELECT=h.id;
+  const d=el('hk-detail'); d.classList.remove('cache');
+  d.innerHTML='<div class="chargement"><div class="spin"></div>Chargement…</div>';
+  let parts;
+  try{ parts=await appelHackathonParticipants(h.id); }catch(e){ d.innerHTML='<div class="vide">Erreur : '+echap(e.message)+'</div>'; return; }
+  d.innerHTML=`
+    <div class="barre" style="margin-top:14px"><strong>Participants — ${echap(h.nom)}</strong><span class="compte">${parts.length}</span></div>
+    <div class="pers-ajout">
+      <div class="pers-form">
+        <input id="pt-nom" type="text" placeholder="nom">
+        <input id="pt-prenom" type="text" placeholder="prénom (facultatif)">
+        <input id="pt-equipe" type="text" placeholder="équipe (facultatif)">
+        <input id="pt-projet" type="text" placeholder="projet (facultatif)">
+        <select id="pt-role">${ROLES_HK.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>
+        <label class="pt-lau"><input id="pt-laureat" type="checkbox"> Lauréat</label>
+        <button class="mini" id="btn-pt-ajouter">Ajouter</button>
+      </div>
+    </div>
+    <div id="pt-liste"></div>`;
+  el('btn-pt-ajouter').onclick = ()=>{
+    const nom=el('pt-nom').value.trim();
+    if(!nom){ toast('Nom requis', true); return; }
+    const p={nom, prenom:el('pt-prenom').value.trim(), equipe:el('pt-equipe').value.trim(), projet:el('pt-projet').value.trim(), role:el('pt-role').value, laureat:el('pt-laureat').checked};
+    (async()=>{
+      try{ await appelParticipantAjouter(h.id, p); toast('Participant ajouté'); await ouvrirEdition(h); await chargerHackathons(); }
+      catch(e){ toast('Échec : '+e.message, true); }
+    })();
+  };
+  rendreParticipants(h, parts);
+}
+
+function rendreParticipants(h, parts){
+  const box=el('pt-liste');
+  if(!parts.length){ box.innerHTML='<div class="vide">Aucun participant pour cette édition.</div>'; return; }
+  box.innerHTML=parts.map((p,k)=>`
+    <div class="av-ligne">
+      <div class="corps"><div class="titre2">${echap((p.prenom?p.prenom+' ':'')+p.nom)} ${p.laureat?'<span class="tag lau">Lauréat</span>':''}</div>
+        <div class="ssx">${p.equipe?'Équipe '+echap(p.equipe):''}${p.projet?' · '+echap(p.projet):''}${p.ville?' · '+echap(p.ville):''}</div>
+        <div class="ref">${LIBROLE(p.role)}${p.telephone?' · '+echap(p.telephone):''}${p.email?' · '+echap(p.email):''}</div></div>
+      <button class="mini" data-ptlau="${k}">${p.laureat?'Retirer lauréat':'Marquer lauréat'}</button>
+      <button class="mini danger" data-ptdel="${k}">Retirer</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-ptlau]').forEach(b=> b.onclick=async()=>{ const p=parts[+b.dataset.ptlau]; try{ await appelParticipantLaureat(p.id, !p.laureat); await ouvrirEdition(h); await chargerHackathons(); }catch(e){ toast('Échec : '+e.message, true);} });
+  box.querySelectorAll('[data-ptdel]').forEach(b=> b.onclick=async()=>{ const p=parts[+b.dataset.ptdel]; if(!await confirmer(`Retirer ${p.nom} de cette édition ?`)) return; try{ await appelParticipantRetirer(p.id); await ouvrirEdition(h); await chargerHackathons(); }catch(e){ toast('Échec : '+e.message, true);} });
+}
+
 /* =================================================================
    COUCHE DONNÉES : réel (Supabase RPC) ou démo (en mémoire)
    ================================================================= */
@@ -998,6 +1109,38 @@ async function appelCandidatureStatut(ref, statut){
   if(MODE==='demo') return DEMO.canStatut(ref, statut);
   const {error}=await sb.rpc('odyris_candidature_statut',{p_reference:ref,p_statut:statut}); if(error) throw error;
 }
+async function appelHackathons(){
+  if(MODE==='demo') return DEMO.hkListe();
+  const {data,error}=await sb.rpc('odyris_hackathons_lister'); if(error) throw error; return data||[];
+}
+async function appelHackathonCreer(nom, lieu, date){
+  if(MODE==='demo') return DEMO.hkCreer(nom, lieu, date);
+  const {error}=await sb.rpc('odyris_hackathon_creer',{p_nom:nom,p_lieu:lieu||null,p_date:date||null}); if(error) throw error;
+}
+async function appelHackathonStatut(id, statut){
+  if(MODE==='demo') return DEMO.hkStatut(id, statut);
+  const {error}=await sb.rpc('odyris_hackathon_statut',{p_id:id,p_statut:statut}); if(error) throw error;
+}
+async function appelHackathonSupprimer(id){
+  if(MODE==='demo') return DEMO.hkSupprimer(id);
+  const {error}=await sb.rpc('odyris_hackathon_supprimer',{p_id:id}); if(error) throw error;
+}
+async function appelHackathonParticipants(id){
+  if(MODE==='demo') return DEMO.hkParticipants(id);
+  const {data,error}=await sb.rpc('odyris_hackathon_participants',{p_hackathon_id:id}); if(error) throw error; return data||[];
+}
+async function appelParticipantAjouter(id, p){
+  if(MODE==='demo') return DEMO.ptAjouter(id, p);
+  const {error}=await sb.rpc('odyris_participant_ajouter',{p_hackathon_id:id,p_nom:p.nom,p_prenom:p.prenom||null,p_equipe:p.equipe||null,p_projet:p.projet||null,p_role:p.role||'participant',p_laureat:!!p.laureat,p_telephone:p.telephone||null,p_email:p.email||null,p_ville:p.ville||null}); if(error) throw error;
+}
+async function appelParticipantLaureat(id, laureat){
+  if(MODE==='demo') return DEMO.ptLaureat(id, laureat);
+  const {error}=await sb.rpc('odyris_participant_laureat',{p_id:id,p_laureat:!!laureat}); if(error) throw error;
+}
+async function appelParticipantRetirer(id){
+  if(MODE==='demo') return DEMO.ptRetirer(id);
+  const {error}=await sb.rpc('odyris_participant_retirer',{p_id:id}); if(error) throw error;
+}
 
 /* ------------------- DONNÉES DE DÉMO ------------------- */
 const DEMO = (()=> {
@@ -1054,9 +1197,26 @@ const DEMO = (()=> {
     {reference:'CAN-770011', type:'partenaire', nom:'Brasseries SA', prenom:null, organisation:'Brasseries du Cameroun', telephone:'+237 6 97 00 00 07', email:'rse@brasseries.cm', ville:'Douala', titre:'Sponsoring maillots', message:'Nous proposons de financer les maillots de la course en échange de visibilité.', statut:'en_cours', created_at:'2026-11-15'},
     {reference:'CAN-770012', type:'ambassadeur', nom:'Tchatchoua', prenom:'Ida', organisation:null, telephone:'+237 6 98 00 00 08', email:'ida@exemple.cm', ville:'Yaoundé', titre:null, message:'Je souhaite devenir ambassadrice environnement.', statut:'nouveau', created_at:'2026-11-19'},
   ];
+  let hackathons=[
+    {id:'hk-1', nom:'Green Hackathon Yaoundé #1', lieu:'Yaoundé', date_event:'2026-07-03', statut:'termine', created_at:'2026-07-03'},
+    {id:'hk-2', nom:'Green Hackathon Yaoundé #2', lieu:'Yaoundé', date_event:'2026-12-19', statut:'planifie', created_at:'2026-11-01'},
+  ];
+  let hkParts=[
+    {id:'pt-1', hackathon_id:'hk-1', nom:'Essomba', prenom:'Paul', equipe:'EcoTri', projet:'Tri intelligent', role:'participant', laureat:true, telephone:null, email:'paul@ex.cm', ville:'Yaoundé'},
+    {id:'pt-2', hackathon_id:'hk-1', nom:'Ngo', prenom:'Marie', equipe:'EcoTri', projet:'Tri intelligent', role:'participant', laureat:true, telephone:null, email:null, ville:null},
+    {id:'pt-3', hackathon_id:'hk-1', nom:'Kamga', prenom:'Jean', equipe:'Compost+', projet:'Compostage urbain', role:'mentor', laureat:false, telephone:null, email:null, ville:'Yaoundé'},
+  ];
   return {
     personnes, journal,
     fiche:(cle)=> fiches[cle]||null,
+    hkListe:()=> hackathons.map(h=>({...h, nb_participants:hkParts.filter(p=>p.hackathon_id===h.id).length, nb_laureats:hkParts.filter(p=>p.hackathon_id===h.id&&p.laureat).length})),
+    hkCreer:(nom,lieu,date)=>{ hackathons.unshift({id:'hk-'+Date.now(), nom, lieu:lieu||null, date_event:date||null, statut:'planifie', created_at:new Date().toISOString()}); },
+    hkStatut:(id,st)=>{ const h=hackathons.find(x=>x.id===id); if(h) h.statut=st; },
+    hkSupprimer:(id)=>{ hackathons=hackathons.filter(x=>x.id!==id); hkParts=hkParts.filter(p=>p.hackathon_id!==id); },
+    hkParticipants:(id)=> hkParts.filter(p=>p.hackathon_id===id).map(p=>({...p})),
+    ptAjouter:(id,p)=>{ hkParts.push({id:'pt-'+Date.now(), hackathon_id:id, nom:p.nom, prenom:p.prenom||null, equipe:p.equipe||null, projet:p.projet||null, role:p.role||'participant', laureat:!!p.laureat, telephone:p.telephone||null, email:p.email||null, ville:p.ville||null}); },
+    ptLaureat:(id,l)=>{ const p=hkParts.find(x=>x.id===id); if(p) p.laureat=!!l; },
+    ptRetirer:(id)=>{ hkParts=hkParts.filter(x=>x.id!==id); },
     personnel:()=> equipe.map(m=>({...m})),
     persAjouter:(email,nom,role)=>{ if(!equipe.find(m=>m.email===email.toLowerCase())) equipe.push({user_id:'u-'+Date.now(), email:email.toLowerCase(), nom:nom||null, role:role||'agent', created_at:new Date().toISOString(), est_moi:false}); },
     persRole:(uid,role)=>{ const m=equipe.find(x=>x.user_id===uid); if(m){ if(m.role==='admin'&&role==='agent'&&equipe.filter(x=>x.role==='admin').length<=1) throw new Error('Il doit rester au moins un administrateur.'); m.role=role; } },
