@@ -41,10 +41,10 @@ begin
     select t.id, t.auteur, t.auteur_nom, t.texte, t.created_at, (t.auteur = auth.uid())
       from (
         select m.* from public.messages m
-         order by m.created_at desc
+         order by m.created_at desc, m.id desc
          limit v_lim
       ) t
-     order by t.created_at asc;
+     order by t.created_at asc, t.id asc;
 end $$;
 revoke all on function public.odyris_messages_lister(int) from public, anon, authenticated;
 grant execute on function public.odyris_messages_lister(int) to authenticated;
