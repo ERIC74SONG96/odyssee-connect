@@ -652,7 +652,7 @@
     const cartes = C.boutique.articles.map((a) => {
       const l = S.panier[a.id] || { qte: 0, taille: 'M' };
       return `<div class="produit">
-        <div class="p-visuel">${VISUELS[a.visuel || a.id] || VISUELS.tshirt}</div>
+        <div class="p-visuel">${a.image ? `<img src="${esc(a.image)}" alt="${esc(a.nom)}" loading="lazy" width="640" height="480">` : (VISUELS[a.visuel || a.id] || VISUELS.tshirt)}</div>
         <b>${esc(a.nom)}</b>
         <div class="p-bas"><span>${a.prix == null ? 'Prix à venir' : fcfa(a.prix)}</span>
           ${l.qte ? `<span class="qte petit-qte"><button type="button" data-action="qte" data-id="${a.id}" data-d="-1" aria-label="Retirer">−</button><output>${l.qte}</output><button type="button" data-action="qte" data-id="${a.id}" data-d="1" aria-label="Ajouter">+</button></span>`
