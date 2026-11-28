@@ -203,6 +203,20 @@
   @keyframes t{to{transform:rotate(360deg)}}
   .avert{background:var(--ambre-fond);color:var(--ambre);border:1px solid #f0dca8;border-radius:10px;padding:10px 13px;font-size:13px;margin-bottom:14px;display:flex;gap:10px;align-items:center}
   .avert button{background:var(--ambre);color:#fff;border:0;padding:5px 11px;border-radius:7px;font-weight:700;font-size:12px;white-space:nowrap}
+
+  /* Messagerie */
+  .msg-fil{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:14px 16px;max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+  .msg-item{display:flex;gap:10px;align-items:flex-start}
+  .msg-item .av{width:34px;height:34px;flex:0 0 auto;font-size:13px}
+  .msg-bulle{background:var(--fond);border:1px solid var(--bord);border-radius:10px;padding:8px 12px;max-width:72%}
+  .msg-item.moi{flex-direction:row-reverse}
+  .msg-item.moi .msg-col{align-items:flex-end;display:flex;flex-direction:column}
+  .msg-item.moi .msg-bulle{background:var(--vert-clair);border-color:#cfe6d6}
+  .msg-meta{font-size:11px;color:var(--gris);margin-bottom:2px}
+  .msg-txt{white-space:pre-wrap;word-break:break-word}
+  .msg-sup{background:none;border:0;color:var(--rouge);font-size:11px;cursor:pointer;padding:2px 0 0}
+  .msg-saisie{display:flex;gap:10px;margin-top:12px;align-items:flex-end}
+  .msg-saisie textarea{flex:1;padding:10px 12px;border:1px solid var(--bord);border-radius:10px;background:#fff;font:inherit;resize:vertical;min-height:44px}
 </style>
 </head>
 <body>
@@ -256,6 +270,7 @@
       <a data-vue="bord" class="actif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Tableau de bord</a>
       <a data-vue="avalider"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>À valider<span id="badge-avalider" class="ct cache">0</span></a>
       <a data-vue="personnes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4 4 0 0 1 7 0"/></svg>Personnes</a>
+      <a data-vue="messages"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg>Messages</a>
       <div class="grp">Opérations</div>
       <a data-vue="dons"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21C5 14 3 10 6 7c2-2 5-1 6 1 1-2 4-3 6-1 3 3 1 7-6 14z"/></svg>Dons</a>
       <a data-vue="commandes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 4 7v13h16V7l-2-5M4 7h16M9 11a3 3 0 0 0 6 0"/></svg>Commandes</a>
@@ -364,6 +379,16 @@
         <span class="compte" id="compte-candidatures"></span>
       </div>
       <div id="candidatures-contenu"></div>
+    </section>
+
+    <!-- Vue Messages -->
+    <section id="vue-messages" class="cache">
+      <div class="barre"><strong>Messagerie de l'équipe</strong><span class="compte" id="compte-msg"></span></div>
+      <div id="msg-fil" class="msg-fil"></div>
+      <div class="msg-saisie">
+        <textarea id="msg-texte" rows="2" placeholder="Écrire un message à l'équipe… (Ctrl+Entrée pour envoyer)"></textarea>
+        <button class="mini" id="btn-msg-envoyer">Envoyer</button>
+      </div>
     </section>
 
     <!-- Vue Ambassadeurs -->
@@ -595,10 +620,11 @@ async function activerMfaDepuisApp(){
 }
 
 /* ------------------- ONGLETS ------------------- */
-const VUES=['bord','avalider','personnes','dons','commandes','benevoles','candidatures','ambassadeurs','hackathons','journal','personnel'];
+const VUES=['bord','avalider','personnes','messages','dons','commandes','benevoles','candidatures','ambassadeurs','hackathons','journal','personnel'];
 function ouvrirVue(v){
   document.querySelectorAll('.side .nav a').forEach(x=>x.classList.toggle('actif', x.dataset.vue===v));
   VUES.forEach(x=> el('vue-'+x).classList.toggle('cache', x!==v));
+  if(MSG_TIMER){ clearInterval(MSG_TIMER); MSG_TIMER=null; }
   if(v==='bord') chargerBord();
   else if(v==='avalider') chargerAValider();
   else if(v==='personnes'){ if(!PERSONNES.length) chargerPersonnes(); else rendrePersonnes(); }
@@ -608,6 +634,7 @@ function ouvrirVue(v){
   else if(v==='commandes') chargerCommandes();
   else if(v==='benevoles') chargerBenevoles();
   else if(v==='candidatures') chargerCandidatures();
+  else if(v==='messages'){ chargerMessages(true); MSG_TIMER=setInterval(()=> chargerMessages(), 15000); }
   else if(v==='ambassadeurs') chargerAmbassadeurs();
   else if(v==='hackathons') chargerHackathons();
 }
@@ -1007,6 +1034,36 @@ async function chargerCandidatures(){
   });
 }
 
+/* ------------------- MESSAGERIE ------------------- */
+let MSG_TIMER=null;
+function heureCourte(d){ if(!d) return ''; try{ return new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ return d; } }
+el('btn-msg-envoyer').onclick = envoyerMsg;
+el('msg-texte').addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); envoyerMsg(); } });
+async function envoyerMsg(){
+  const t=el('msg-texte').value.trim();
+  if(!t) return;
+  el('btn-msg-envoyer').disabled=true;
+  try{ await appelMessagePoster(t); el('msg-texte').value=''; await chargerMessages(true); }
+  catch(e){ toast('Échec : '+e.message, true); }
+  el('btn-msg-envoyer').disabled=false;
+}
+async function chargerMessages(scroll){
+  const box=el('msg-fil'); let liste;
+  try{ liste=await appelMessages(); }catch(e){ box.innerHTML='<div class="vide">Erreur : '+echap(e.message)+'</div>'; return; }
+  el('compte-msg').textContent=liste.length+' message'+(liste.length>1?'s':'');
+  if(!liste.length){ box.innerHTML='<div class="vide">Aucun message. Lance la discussion !</div>'; return; }
+  const presDuBas = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  box.innerHTML=liste.map((m,k)=>`
+    <div class="msg-item ${m.est_moi?'moi':''}">
+      <div class="av">${echap(initiales(m.auteur_nom||'?'))}</div>
+      <div class="msg-col"><div class="msg-meta">${echap(m.auteur_nom||'—')} · ${heureCourte(m.created_at)}</div>
+        <div class="msg-bulle"><div class="msg-txt">${echap(m.texte)}</div></div>
+        ${(m.est_moi||MOI.admin)?`<button class="msg-sup" data-msgdel="${k}">Supprimer</button>`:''}</div>
+    </div>`).join('');
+  box.querySelectorAll('[data-msgdel]').forEach(b=> b.onclick=async()=>{ const m=liste[+b.dataset.msgdel]; if(!await confirmer('Supprimer ce message ?')) return; try{ await appelMessageSupprimer(m.id); await chargerMessages(); }catch(e){ toast('Échec : '+e.message, true);} });
+  if(scroll || presDuBas) box.scrollTop=box.scrollHeight;
+}
+
 /* ------------------- AMBASSADEURS ------------------- */
 const STATUTS_AMB=[['actif','Actif'],['suspendu','Suspendu'],['retire','Retiré']];
 el('filtre-amb').onchange = chargerAmbassadeurs;
@@ -1247,6 +1304,18 @@ async function appelCandidatureStatut(ref, statut){
   if(MODE==='demo') return DEMO.canStatut(ref, statut);
   const {error}=await sb.rpc('odyris_candidature_statut',{p_reference:ref,p_statut:statut}); if(error) throw error;
 }
+async function appelMessages(){
+  if(MODE==='demo') return DEMO.msgListe();
+  const {data,error}=await sb.rpc('odyris_messages_lister',{p_limite:100}); if(error) throw error; return data||[];
+}
+async function appelMessagePoster(texte){
+  if(MODE==='demo') return DEMO.msgPoster(texte);
+  const {error}=await sb.rpc('odyris_message_poster',{p_texte:texte}); if(error) throw error;
+}
+async function appelMessageSupprimer(id){
+  if(MODE==='demo') return DEMO.msgSupprimer(id);
+  const {error}=await sb.rpc('odyris_message_supprimer',{p_id:id}); if(error) throw error;
+}
 async function appelAmbassadeurs(statut){
   if(MODE==='demo') return DEMO.ambListe(statut);
   const {data,error}=await sb.rpc('odyris_ambassadeurs_lister',{p_statut:statut||null}); if(error) throw error; return data||[];
@@ -1355,6 +1424,10 @@ const DEMO = (()=> {
     {reference:'CAN-770011', type:'partenaire', nom:'Brasseries SA', prenom:null, organisation:'Brasseries du Cameroun', telephone:'+237 6 97 00 00 07', email:'rse@brasseries.cm', ville:'Douala', titre:'Sponsoring maillots', message:'Nous proposons de financer les maillots de la course en échange de visibilité.', statut:'en_cours', created_at:'2026-11-15'},
     {reference:'CAN-770012', type:'ambassadeur', nom:'Tchatchoua', prenom:'Ida', organisation:null, telephone:'+237 6 98 00 00 08', email:'ida@exemple.cm', ville:'Yaoundé', titre:null, message:'Je souhaite devenir ambassadrice environnement.', statut:'nouveau', created_at:'2026-11-19'},
   ];
+  let messages=[
+    {id:'m-1', auteur:'u-1', auteur_nom:'Awa Ndongo', texte:'Bonjour l\'équipe ! Les inscriptions avancent bien, +37 cette semaine.', created_at:'2026-11-27T09:00:00Z', est_moi:false},
+    {id:'m-2', auteur:'u-moi', auteur_nom:'Gédéon (démo)', texte:'Super 👍 On fait le point à 17h sur les paiements à valider ?', created_at:'2026-11-27T09:05:00Z', est_moi:true},
+  ];
   let ambassadeurs=[
     {id:'amb-1', nom:'Tchatchoua', prenom:'Ida', commune:'Ixelles', numero_carte:'AMB-2026-001', date_remise:'2026-10-01', email:'ida@exemple.be', telephone:'+32 470 00 00 01', adresse:'Rue de la Paix 10, Ixelles', statut:'actif'},
     {id:'amb-2', nom:'Mbarga', prenom:'Aïcha', commune:'Schaerbeek', numero_carte:'AMB-2026-002', date_remise:'2026-10-15', email:null, telephone:'+32 470 00 00 02', adresse:null, statut:'actif'},
@@ -1371,6 +1444,9 @@ const DEMO = (()=> {
   return {
     personnes, journal,
     fiche:(cle)=> fiches[cle]||null,
+    msgListe:()=> messages.map(m=>({...m})),
+    msgPoster:(t)=>{ messages.push({id:'m-'+Date.now(), auteur:'u-moi', auteur_nom:'Gédéon (démo)', texte:t, created_at:new Date().toISOString(), est_moi:true}); },
+    msgSupprimer:(id)=>{ messages=messages.filter(m=>m.id!==id); },
     ambListe:(s)=> ambassadeurs.filter(a=>!s||a.statut===s).map(a=>({...a})),
     ambCreer:(a)=>{ ambassadeurs.push({id:'amb-'+Date.now(), statut:'actif', prenom:null, commune:null, numero_carte:null, date_remise:null, email:null, telephone:null, adresse:null, ...a}); },
     ambModifier:(a)=>{ const x=ambassadeurs.find(y=>y.id===a.id); if(x) Object.assign(x, a); },
