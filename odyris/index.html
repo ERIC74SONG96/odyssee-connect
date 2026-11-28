@@ -263,6 +263,7 @@
       <a data-vue="hackathons"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/><circle cx="12" cy="12" r="3"/></svg>Hackathons</a>
       <div class="grp">Réseau</div>
       <a data-vue="candidatures"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Candidatures</a>
+      <a data-vue="ambassadeurs"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.5 5 5.5.8-4 3.9.9 5.5L12 20.5 7.1 23l.9-5.8-4-3.9 5.5-.8z"/></svg>Ambassadeurs</a>
       <a data-vue="journal" id="tab-journal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Journal</a>
       <a data-vue="personnel" id="tab-personnel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="8" r="3.2"/><path d="M4 21a7 7 0 0 1 14 0"/><circle cx="19" cy="6" r="2"/></svg>Personnel</a>
     </nav>
@@ -363,6 +364,35 @@
         <span class="compte" id="compte-candidatures"></span>
       </div>
       <div id="candidatures-contenu"></div>
+    </section>
+
+    <!-- Vue Ambassadeurs -->
+    <section id="vue-ambassadeurs" class="cache">
+      <div class="pers-ajout">
+        <div class="pers-form">
+          <input id="amb-nom" type="text" placeholder="nom">
+          <input id="amb-prenom" type="text" placeholder="prénom (facultatif)">
+          <input id="amb-commune" type="text" placeholder="commune (ex. Ixelles)">
+          <input id="amb-carte" type="text" placeholder="n° de carte">
+          <input id="amb-date" type="date" title="date de remise">
+          <input id="amb-tel" type="text" placeholder="téléphone">
+          <input id="amb-mail" type="email" placeholder="e-mail">
+          <input id="amb-adresse" type="text" placeholder="adresse">
+          <button class="mini" id="btn-amb-ajouter">Ajouter</button>
+        </div>
+        <div class="pers-aide">Titulaires de la carte d'ambassadeur environnemental. Clique « Modifier » sur une fiche pour corriger le nom, l'adresse ou tout autre champ.</div>
+      </div>
+      <div class="barre">
+        <strong>Ambassadeurs</strong>
+        <select id="filtre-amb" class="filtre">
+          <option value="">Tous les statuts</option>
+          <option value="actif">Actifs</option>
+          <option value="suspendu">Suspendus</option>
+          <option value="retire">Retirés</option>
+        </select>
+        <span class="compte" id="compte-amb"></span>
+      </div>
+      <div id="amb-contenu"></div>
     </section>
 
     <!-- Vue Hackathons -->
@@ -565,7 +595,7 @@ async function activerMfaDepuisApp(){
 }
 
 /* ------------------- ONGLETS ------------------- */
-const VUES=['bord','avalider','personnes','dons','commandes','benevoles','candidatures','hackathons','journal','personnel'];
+const VUES=['bord','avalider','personnes','dons','commandes','benevoles','candidatures','ambassadeurs','hackathons','journal','personnel'];
 function ouvrirVue(v){
   document.querySelectorAll('.side .nav a').forEach(x=>x.classList.toggle('actif', x.dataset.vue===v));
   VUES.forEach(x=> el('vue-'+x).classList.toggle('cache', x!==v));
@@ -578,6 +608,7 @@ function ouvrirVue(v){
   else if(v==='commandes') chargerCommandes();
   else if(v==='benevoles') chargerBenevoles();
   else if(v==='candidatures') chargerCandidatures();
+  else if(v==='ambassadeurs') chargerAmbassadeurs();
   else if(v==='hackathons') chargerHackathons();
 }
 // Action de statut : applique + rafraîchit. Gère le step-up MFA (ex. commande « payée »).
@@ -976,6 +1007,76 @@ async function chargerCandidatures(){
   });
 }
 
+/* ------------------- AMBASSADEURS ------------------- */
+const STATUTS_AMB=[['actif','Actif'],['suspendu','Suspendu'],['retire','Retiré']];
+el('filtre-amb').onchange = chargerAmbassadeurs;
+el('btn-amb-ajouter').onclick = ajoutAmb;
+function litFormAmb(){
+  return { nom:el('amb-nom').value.trim(), prenom:el('amb-prenom').value.trim(), commune:el('amb-commune').value.trim(),
+    numero_carte:el('amb-carte').value.trim(), date_remise:el('amb-date').value||null,
+    telephone:el('amb-tel').value.trim(), email:el('amb-mail').value.trim(), adresse:el('amb-adresse').value.trim() };
+}
+function videFormAmb(){ ['amb-nom','amb-prenom','amb-commune','amb-carte','amb-date','amb-tel','amb-mail','amb-adresse'].forEach(i=> el(i).value=''); }
+async function ajoutAmb(){
+  const a=litFormAmb();
+  if(!a.nom){ toast('Nom requis', true); return; }
+  try{ await appelAmbassadeurCreer(a); videFormAmb(); toast('Ambassadeur ajouté'); await chargerAmbassadeurs(); }
+  catch(e){ toast('Échec : '+e.message, true); }
+}
+async function chargerAmbassadeurs(){
+  const box=el('amb-contenu'); box.innerHTML='<div class="chargement"><div class="spin"></div>Chargement…</div>';
+  let liste; const f=el('filtre-amb').value;
+  try{ liste=await appelAmbassadeurs(f); }catch(e){ box.innerHTML='<div class="vide">Erreur : '+echap(e.message)+'</div>'; return; }
+  el('compte-amb').textContent=liste.length+' ambassadeur'+(liste.length>1?'s':'');
+  if(!liste.length){ box.innerHTML='<div class="vide">Aucun ambassadeur.</div>'; return; }
+  box.innerHTML=liste.map((a,k)=>`
+    <div class="av-ligne">
+      <div class="corps"><div class="titre2">${echap((a.prenom?a.prenom+' ':'')+a.nom)}</div>
+        <div class="ssx">${a.commune?echap(a.commune):''}${a.numero_carte?' · carte '+echap(a.numero_carte):''}${a.date_remise?' · remise '+dateCourte(a.date_remise):''}</div>
+        <div class="ref">${a.telephone?echap(a.telephone):''}${a.email?' · '+echap(a.email):''}${a.adresse?' · '+echap(a.adresse):''}</div></div>
+      ${selStatut(STATUTS_AMB, a.statut, k)}
+      <button class="mini" data-ambedit="${k}">Modifier</button>
+      ${MOI.admin?`<button class="mini danger" data-ambdel="${k}">Suppr.</button>`:''}
+    </div>`).join('');
+  box.querySelectorAll('.statut-sel').forEach(sel=> sel.onchange=()=>{ const a=liste[+sel.dataset.k]; majStatut(()=> appelAmbassadeurStatut(a.id, sel.value), chargerAmbassadeurs); });
+  box.querySelectorAll('[data-ambedit]').forEach(b=> b.onclick=()=> editerAmb(liste[+b.dataset.ambedit]));
+  box.querySelectorAll('[data-ambdel]').forEach(b=> b.onclick=()=> supprimerAmb(liste[+b.dataset.ambdel]));
+}
+async function supprimerAmb(a){
+  if(!await confirmer('Supprimer l\'ambassadeur « '+((a.prenom?a.prenom+' ':'')+a.nom)+' » ?')) return;
+  try{ await appelAmbassadeurSupprimer(a.id); toast('Ambassadeur supprimé'); await chargerAmbassadeurs(); }
+  catch(e){ toast('Échec : '+e.message, true); }
+}
+function editerAmb(a){
+  const ov=document.createElement('div'); ov.className='overlay'; ov.style.alignItems='center'; ov.style.justifyContent='center'; ov.style.zIndex='200';
+  const v=(s)=> echap(s||'');
+  ov.innerHTML='<div class="dialog" style="max-width:460px">'
+    +'<p style="font-weight:700;margin-bottom:12px">Modifier l\'ambassadeur</p>'
+    +'<div class="pers-form" style="flex-direction:column;gap:8px">'
+    +'<input id="e-nom" placeholder="nom" value="'+v(a.nom)+'">'
+    +'<input id="e-prenom" placeholder="prénom" value="'+v(a.prenom)+'">'
+    +'<input id="e-commune" placeholder="commune" value="'+v(a.commune)+'">'
+    +'<input id="e-carte" placeholder="n° de carte" value="'+v(a.numero_carte)+'">'
+    +'<input id="e-date" type="date" value="'+(a.date_remise?v((''+a.date_remise).slice(0,10)):'')+'">'
+    +'<input id="e-tel" placeholder="téléphone" value="'+v(a.telephone)+'">'
+    +'<input id="e-mail" placeholder="e-mail" value="'+v(a.email)+'">'
+    +'<input id="e-adresse" placeholder="adresse" value="'+v(a.adresse)+'">'
+    +'</div>'
+    +'<div class="dlg-btns" style="margin-top:14px"><button class="btn sec" id="e-annuler">Annuler</button><button class="btn" id="e-ok">Enregistrer</button></div></div>';
+  document.body.appendChild(ov);
+  const fin=()=> ov.remove();
+  ov.querySelector('#e-annuler').onclick=fin;
+  ov.addEventListener('click',e=>{ if(e.target===ov) fin(); });
+  const g=(id)=> ov.querySelector('#'+id).value.trim();
+  ov.querySelector('#e-ok').onclick=async()=>{
+    const maj={ id:a.id, nom:g('e-nom'), prenom:g('e-prenom'), commune:g('e-commune'), numero_carte:g('e-carte'),
+      date_remise:ov.querySelector('#e-date').value||null, telephone:g('e-tel'), email:g('e-mail'), adresse:g('e-adresse') };
+    if(!maj.nom){ toast('Nom requis', true); return; }
+    try{ await appelAmbassadeurModifier(maj); fin(); toast('Modifié'); await chargerAmbassadeurs(); }
+    catch(e){ toast('Échec : '+e.message, true); }
+  };
+}
+
 /* ------------------- HACKATHONS ------------------- */
 const STATUTS_HK=[['planifie','Planifié'],['en_cours','En cours'],['termine','Terminé']];
 const ROLES_HK=[['participant','Participant'],['mentor','Mentor'],['jury','Jury'],['organisation','Organisation']];
@@ -1146,6 +1247,26 @@ async function appelCandidatureStatut(ref, statut){
   if(MODE==='demo') return DEMO.canStatut(ref, statut);
   const {error}=await sb.rpc('odyris_candidature_statut',{p_reference:ref,p_statut:statut}); if(error) throw error;
 }
+async function appelAmbassadeurs(statut){
+  if(MODE==='demo') return DEMO.ambListe(statut);
+  const {data,error}=await sb.rpc('odyris_ambassadeurs_lister',{p_statut:statut||null}); if(error) throw error; return data||[];
+}
+async function appelAmbassadeurCreer(a){
+  if(MODE==='demo') return DEMO.ambCreer(a);
+  const {error}=await sb.rpc('odyris_ambassadeur_creer',{p_nom:a.nom,p_prenom:a.prenom||null,p_commune:a.commune||null,p_numero_carte:a.numero_carte||null,p_date_remise:a.date_remise||null,p_email:a.email||null,p_telephone:a.telephone||null,p_adresse:a.adresse||null}); if(error) throw error;
+}
+async function appelAmbassadeurModifier(a){
+  if(MODE==='demo') return DEMO.ambModifier(a);
+  const {error}=await sb.rpc('odyris_ambassadeur_modifier',{p_id:a.id,p_nom:a.nom,p_prenom:a.prenom||null,p_commune:a.commune||null,p_numero_carte:a.numero_carte||null,p_date_remise:a.date_remise||null,p_email:a.email||null,p_telephone:a.telephone||null,p_adresse:a.adresse||null}); if(error) throw error;
+}
+async function appelAmbassadeurStatut(id, statut){
+  if(MODE==='demo') return DEMO.ambStatut(id, statut);
+  const {error}=await sb.rpc('odyris_ambassadeur_statut',{p_id:id,p_statut:statut}); if(error) throw error;
+}
+async function appelAmbassadeurSupprimer(id){
+  if(MODE==='demo') return DEMO.ambSupprimer(id);
+  const {error}=await sb.rpc('odyris_ambassadeur_supprimer',{p_id:id}); if(error) throw error;
+}
 async function appelHackathons(){
   if(MODE==='demo') return DEMO.hkListe();
   const {data,error}=await sb.rpc('odyris_hackathons_lister'); if(error) throw error; return data||[];
@@ -1234,6 +1355,10 @@ const DEMO = (()=> {
     {reference:'CAN-770011', type:'partenaire', nom:'Brasseries SA', prenom:null, organisation:'Brasseries du Cameroun', telephone:'+237 6 97 00 00 07', email:'rse@brasseries.cm', ville:'Douala', titre:'Sponsoring maillots', message:'Nous proposons de financer les maillots de la course en échange de visibilité.', statut:'en_cours', created_at:'2026-11-15'},
     {reference:'CAN-770012', type:'ambassadeur', nom:'Tchatchoua', prenom:'Ida', organisation:null, telephone:'+237 6 98 00 00 08', email:'ida@exemple.cm', ville:'Yaoundé', titre:null, message:'Je souhaite devenir ambassadrice environnement.', statut:'nouveau', created_at:'2026-11-19'},
   ];
+  let ambassadeurs=[
+    {id:'amb-1', nom:'Tchatchoua', prenom:'Ida', commune:'Ixelles', numero_carte:'AMB-2026-001', date_remise:'2026-10-01', email:'ida@exemple.be', telephone:'+32 470 00 00 01', adresse:'Rue de la Paix 10, Ixelles', statut:'actif'},
+    {id:'amb-2', nom:'Mbarga', prenom:'Aïcha', commune:'Schaerbeek', numero_carte:'AMB-2026-002', date_remise:'2026-10-15', email:null, telephone:'+32 470 00 00 02', adresse:null, statut:'actif'},
+  ];
   let hackathons=[
     {id:'hk-1', nom:'Green Hackathon Yaoundé #1', lieu:'Yaoundé', date_event:'2026-07-03', statut:'termine', created_at:'2026-07-03'},
     {id:'hk-2', nom:'Green Hackathon Yaoundé #2', lieu:'Yaoundé', date_event:'2026-12-19', statut:'planifie', created_at:'2026-11-01'},
@@ -1246,6 +1371,11 @@ const DEMO = (()=> {
   return {
     personnes, journal,
     fiche:(cle)=> fiches[cle]||null,
+    ambListe:(s)=> ambassadeurs.filter(a=>!s||a.statut===s).map(a=>({...a})),
+    ambCreer:(a)=>{ ambassadeurs.push({id:'amb-'+Date.now(), statut:'actif', prenom:null, commune:null, numero_carte:null, date_remise:null, email:null, telephone:null, adresse:null, ...a}); },
+    ambModifier:(a)=>{ const x=ambassadeurs.find(y=>y.id===a.id); if(x) Object.assign(x, a); },
+    ambStatut:(id,st)=>{ const x=ambassadeurs.find(y=>y.id===id); if(x) x.statut=st; },
+    ambSupprimer:(id)=>{ ambassadeurs=ambassadeurs.filter(y=>y.id!==id); },
     hkListe:()=> hackathons.map(h=>({...h, nb_participants:hkParts.filter(p=>p.hackathon_id===h.id).length, nb_laureats:hkParts.filter(p=>p.hackathon_id===h.id&&p.laureat).length})),
     hkCreer:(nom,lieu,date)=>{ hackathons.unshift({id:'hk-'+Date.now(), nom, lieu:lieu||null, date_event:date||null, statut:'planifie', created_at:new Date().toISOString()}); },
     hkStatut:(id,st)=>{ const h=hackathons.find(x=>x.id===id); if(h) h.statut=st; },
