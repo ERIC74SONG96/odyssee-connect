@@ -75,6 +75,7 @@
     chapeau: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 10-10-5-10 5 10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
     chariot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 7H6"/></svg>',
     telephone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+    enveloppe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
     carte: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
     banque: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18L12 4zM5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/></svg>',
     cadenas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
@@ -215,7 +216,7 @@
         <h2 class="titre-centre">Choisissez un moyen de paiement</h2>
         <div class="pile" role="radiogroup" aria-label="Moyen de paiement">
           <div class="moyen actif" role="radio" aria-checked="true"><span class="m-ico">${I.telephone}</span><span class="pile" style="gap:0;flex:1"><b>Mobile Money</b><span>${ops.map((k) => (k === 'mtn' ? 'MTN' : 'Orange')).join(', ')}</span></span><span class="radio-o on"></span></div>
-          <div class="moyen bientot" role="radio" aria-checked="false" aria-disabled="true"><span class="m-ico">${I.carte}</span><span class="pile" style="gap:0;flex:1"><b>Carte bancaire</b><span>Visa, Mastercard · bientôt</span></span><span class="radio-o"></span></div>
+          <div class="moyen bientot" role="radio" aria-checked="false" aria-disabled="true"><span class="m-ico">${I.carte}</span><span class="pile" style="gap:0;flex:1"><b>Carte bancaire</b><span>Visa · bientôt</span></span><span class="radio-o"></span></div>
           <div class="moyen bientot" role="radio" aria-checked="false" aria-disabled="true"><span class="m-ico">${I.banque}</span><span class="pile" style="gap:0;flex:1"><b>Paiement en agence</b><span>Partenaires agréés · bientôt</span></span><span class="radio-o"></span></div>
         </div>
         <div class="carte pile" style="gap:10px">
@@ -1229,6 +1230,11 @@
       </div>
       <div class="pad" style="padding-top:6px">
         <nav class="menu-profil">${items.map(([h, t, ico]) => `<a href="#${h}"><span class="mp-ico">${ico}</span>${t}<span class="chevron">›</span></a>`).join('')}</nav>
+        ${(C.contact && (C.contact.email || C.contact.telephone)) ? `<div class="carte" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
+          <b>Nous contacter</b>
+          ${C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
+          ${C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
+        </div>` : ''}
       </div>`;
   };
 

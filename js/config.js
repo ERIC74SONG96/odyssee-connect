@@ -78,6 +78,6 @@ window.ODC_CONFIG = {
   ],
 
   // Contact organisation
-  contact: { email: '', telephone: '' },
+  contact: { email: 'contact@odyssee-env.org', telephone: '+237 697 89 47 34' },
   siteUrl: 'https://claude.ai/artifact/LQ9rMdGWZ5YexymWivpiZw'
 };
