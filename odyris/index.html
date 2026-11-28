@@ -209,7 +209,6 @@
       <label class="champ"><span>Adresse e-mail Odyssée</span><input id="mail" type="email" autocomplete="username" placeholder="prenom.nom@odyssee-env.org"></label>
       <label class="champ"><span>Mot de passe</span><input id="pass" type="password" autocomplete="current-password" placeholder="••••••••"></label>
       <button class="btn" id="btn-login">Se connecter</button>
-      <button class="btn sec" id="btn-demo">Voir la démo (données fictives)</button>
       <div class="msg" id="msg-login"></div>
     </div>
 
@@ -418,7 +417,6 @@ try{ if(window.supabase) sb = window.supabase.createClient(CFG.url, CFG.key); }c
 /* ------------------- CONNEXION ------------------- */
 el('btn-login').onclick = connexion;
 el('pass').addEventListener('keydown', e=>{ if(e.key==='Enter') connexion(); });
-el('btn-demo').onclick = ()=>{ MODE='demo'; demarrerDemo(); };
 el('btn-mfa').onclick = verifierMfa;
 el('btn-lecture').onclick = ()=> entrerApp();        // reste en aal1
 el('btn-enrol').onclick = confirmerEnrol;
@@ -522,10 +520,18 @@ async function entrerApp(){
 
 function majPillMfa(){
   const p=el('pill-mfa');
-  if(MOI.aal==='aal2'){ p.className='mfa-pill on'; p.textContent='🔒 MFA active'; }
-  else { p.className='mfa-pill off'; p.textContent='⚠ MFA inactive'; }
+  if(MOI.aal==='aal2'){ p.className='mfa-pill on'; p.textContent='🔒 MFA active'; p.style.cursor=''; p.title=''; p.onclick=null; }
+  else { p.className='mfa-pill off'; p.textContent='⚠ MFA inactive — activer'; p.style.cursor='pointer'; p.title='Cliquer pour activer la double authentification'; p.onclick=activerMfaDepuisApp; }
 }
 const peutAgir = ()=> MOI && MOI.aal==='aal2';
+// Permet d'activer la MFA sans se déconnecter : on réaffiche l'écran
+// d'activation, et à la fin entrerApp() rebascule vers l'app (en aal2).
+async function activerMfaDepuisApp(){
+  if(MODE!=='reel' || (MOI && MOI.aal==='aal2')) return;
+  el('app').style.display='none';
+  el('ecran-login').style.display='';
+  await demarrerEnrol();
+}
 
 /* ------------------- ONGLETS ------------------- */
 const VUES=['bord','avalider','personnes','dons','commandes','benevoles','candidatures','hackathons','journal','personnel'];
