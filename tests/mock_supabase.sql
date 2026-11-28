@@ -5,7 +5,9 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
 end $$;
 create schema if not exists auth;
-create table if not exists auth.users(id uuid primary key, email text);
+-- email en varchar(255) comme dans le vrai Supabase (et non text) : permet
+-- d'attraper les décalages de type dans les fonctions RETURNS TABLE.
+create table if not exists auth.users(id uuid primary key, email varchar(255));
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.uid', true),'')::uuid $$;
 -- Imitation de auth.jwt() : en vrai Supabase, les claims du jeton (dont « aal »,
 -- le niveau d'authentification) sont exposés ici. Pour les tests, on les
