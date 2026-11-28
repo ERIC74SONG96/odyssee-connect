@@ -689,6 +689,11 @@
     sac: '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M40 32c0-14 8-22 20-22s20 8 20 22" fill="none" stroke="#c9a35a" stroke-width="5"/><path d="M26 32h68l-6 60H32z" fill="#efe4cc"/><circle cx="60" cy="60" r="10" fill="#f7c51e"/><path d="M55 65c0-6 4-9 10-10-1 6-4 10-10 10z" fill="#0b4d2c"/></svg>'
   };
 
+  // Noms des anciens articles retirés du catalogue, pour afficher lisiblement
+  // les précommandes passées avant le changement de collection (espace organisateurs).
+  const ANCIENS_ARTICLES = { pack: 'Pack coureur', short: 'Short de course', gourde: 'Gourde réutilisable', sac: 'Sac écologique' };
+  const nomArticle = (id) => { const a = C.boutique.articles.find((x) => x.id === id); return a ? a.nom : (ANCIENS_ARTICLES[id] || id); };
+
   V.produits = () => `
     <div style="background:var(--vert);padding-bottom:2px">${entete('Boutique Odyssée', 'accueil')}
       <nav class="onglets" aria-label="Rayons"><a class="onglet" href="#boutique">Tenue de course</a><a class="onglet" href="#produits" aria-current="page">Produits partenaires</a></nav></div>
@@ -1640,7 +1645,7 @@
         <div class="carte ligne-adm">
           <div class="haut"><b>${esc(c.nom)}</b><span class="statut s-${esc(c.statut)}">${esc(STATUT[c.statut] || c.statut)}</span></div>
           <span class="meta">${esc(c.reference)} · ${esc(c.telephone)}${c.inscription_ref ? ` · inscription ${esc(c.inscription_ref)}` : ''} · ${dateFr(c.created_at, true)}</span>
-          <span>${(c.articles || []).map((a) => { const art = C.boutique.articles.find((x) => x.id === a.id); return `${esc(a.qte)} × ${esc(art ? art.nom : a.id)}${a.taille ? ` (${esc(a.taille)})` : ''}`; }).join(' · ')}</span>
+          <span>${(c.articles || []).map((a) => `${esc(a.qte)} × ${esc(nomArticle(a.id))}${a.taille ? ` (${esc(a.taille)})` : ''}`).join(' · ')}</span>
           <label class="champ" style="max-width:240px">Statut<select data-action-change="statut-commande" data-id="${esc(c.id)}">${['nouvelle', 'confirmee', 'payee', 'livree', 'annulee'].map((s) => `<option value="${s}" ${c.statut === s ? 'selected' : ''}>${STATUT[s]}</option>`).join('')}</select></label>
         </div>`).join('');
     }
