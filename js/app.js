@@ -666,7 +666,7 @@
       <div style="background:var(--vert);padding-bottom:2px">${entete('Boutique Odyssée', 'accueil')}
         <nav class="onglets" aria-label="Rayons"><a class="onglet" href="#boutique" aria-current="page">Tenue et goodies</a><a class="onglet" href="#produits">Produits partenaires</a></nav></div>
       <div class="grille-produits">${cartes}</div>
-      <p class="note pad" style="padding-bottom:0">Achat facultatif, séparé de l'inscription. <a href="${esc(C.boutique.catalogueUrl)}" rel="noopener">Voir toute la collection</a></p>
+      <p class="note pad" style="padding-bottom:0">Achat facultatif, séparé de l'inscription.</p>
       ${p.n ? `
       <div class="pad">
         <form data-form="commande" class="carte" novalidate>
