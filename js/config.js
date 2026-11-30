@@ -56,9 +56,8 @@ window.ODC_CONFIG = {
   fonds: { objectif: 5000000 },
 
   // Boutique : prix en FCFA, null = prix à venir.
-  // Les pièces et les photos viennent de la collection textile officielle (catalogueUrl).
+  // Les pièces et les photos viennent de la collection textile officielle.
   boutique: {
-    catalogueUrl: 'https://claude.ai/artifact/HB7WJa4Tqp4qRRhiFfWp6H',
     articles: [
       { id: 'tshirt',    nom: 'T-shirt Odyssée',   detail: 'Jersey de coton, logo et drapeaux belgo-camerounais', prix: null, tailles: true,  vedette: true, image: 'images/boutique/tshirt.webp' },
       { id: 'polo',      nom: 'Polo Odyssée',      detail: 'Piqué de coton, logo brodé — la tenue officielle',     prix: null, tailles: true,  image: 'images/boutique/polo.webp' },
@@ -79,5 +78,5 @@ window.ODC_CONFIG = {
 
   // Contact organisation
   contact: { email: 'contact@odyssee-env.org', telephone: '+237 697 89 47 34' },
-  siteUrl: 'https://claude.ai/artifact/LQ9rMdGWZ5YexymWivpiZw'
+  siteUrl: 'https://10km.odyssee-env.com'
 };
