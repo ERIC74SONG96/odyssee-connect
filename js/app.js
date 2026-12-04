@@ -108,6 +108,8 @@
     mes: (() => { const l = stockage.lire('odc_mes'); if (Array.isArray(l)) return l; const m = stockage.lire('odc_moi'); return m ? [m] : []; })(),
     annonces: [],
     evContext: null,                        // événement actif (espace #event/<slug>), ou null = Hub
+    evType: null,                           // type choisi dans le sélecteur de type (#evliste)
+    ongletHack: 'presentation',             // onglet actif de l'interface hackathon
     evs: null, evFiltre: 'avenir', acFiltre: 'toutes', resDist: '10', resSexe: 'tous', resTout: false, rapport: false, insEtape: 1, insData: null, fmFiltre: 'tous', evSel: null, contSel: null,
     impact: null, groupes: null, contenus: null, quiz: null,
     profil: stockage.lire('odc_profil'),
@@ -927,11 +929,34 @@
     return `<div class="segments" role="group">${opts.map(([v, t]) => `<button type="button" data-action="segment" data-cle="${cle}" data-v="${v}" aria-pressed="${S[cle] === v}">${t}</button>`).join('')}</div>`;
   }
 
+  function typeCarte(type, titre, sous, ico) {
+    return `<button type="button" class="carte lien-carte" style="width:100%;text-align:left;border:0;cursor:pointer" data-action="type-ev" data-type="${type}">
+      <span style="display:flex;gap:12px;align-items:center;flex:1">
+        <span class="type-ico" style="width:40px;height:40px;flex:0 0 40px;border-radius:12px;display:grid;place-items:center;background:var(--vert);color:#fff">${ico}</span>
+        <span class="pile" style="gap:2px"><b>${titre}</b><span class="note">${sous}</span></span>
+      </span><span style="color:var(--vert)">${I.fleche}</span></button>`;
+  }
   V.evenements = () => `${entete('Événements', 'accueil')}
     <div class="pad pile">
-      ${segments('evFiltre', [['avenir', 'À venir'], ['encours', 'En cours'], ['passes', 'Passés']])}
-      ${listeEvs('evenement', S.evFiltre, 'banniere')}
+      <h2 class="titre-centre" style="margin:2px 0 6px">Choisissez un type d'événement</h2>
+      ${typeCarte('course', 'Courses et marches vertes', 'Sport, santé et environnement', I.coureur)}
+      ${typeCarte('hackathon', 'Hackathons', 'Innovation et solutions durables', I.appareil)}
+      ${typeCarte('forum', 'Forums et conférences', 'Échanges et sensibilisation', I.groupe)}
+      ${typeCarte('action', "Campagnes d'action", 'Actions terrain et engagement citoyen', I.feuille)}
     </div>`;
+
+  V.evliste = () => {
+    const t = S.evType || 'hackathon';
+    const T = { course: 'Courses et marches vertes', hackathon: 'Hackathons', forum: 'Forums et conférences', action: "Campagnes d'action" };
+    const rubrique = t === 'action' ? 'action' : 'evenement';
+    const l = (S.evs || []).filter((e) => e.rubrique === rubrique && (rubrique === 'action' || e.type === t));
+    const carte = (e) => `<a class="carte lien-carte" href="${e.slug ? '#event/' + encodeURIComponent(e.slug) : '#evenement'}"${e.slug ? '' : ` data-action="ouvrir-ev" data-id="${e.id}"`}>
+        <span class="pile" style="gap:2px"><b>${esc(e.titre)}</b><span class="note">${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span></span><span style="color:var(--vert)">${I.fleche}</span></a>`;
+    return `${entete(T[t] || 'Événements', 'evenements')}
+      <div class="pad pile">
+        ${!S.evs ? '<p class="vide">Chargement…</p>' : (l.length ? l.map(carte).join('') : '<p class="vide">Rien de prévu pour le moment. Revenez bientôt.</p>')}
+      </div>`;
+  };
 
   V.actions = () => `${entete('Nos actions', 'accueil')}
     <div class="pad pile">
@@ -941,10 +966,56 @@
       <a class="btn contour" href="#projet">Proposer une action</a>
     </div>`;
 
+  // Interface dédiée d'un hackathon : héros thématisé + onglets + candidature.
+  function interfaceHackathon(e) {
+    const onglet = S.ongletHack || 'presentation';
+    const c = e.couleur || '#0b4d2c';
+    const lieu = [e.lieu, e.ville].filter(Boolean).join(', ');
+    const form = `<form data-form="participation" class="carte" novalidate>
+        <b>Candidater au hackathon</b>
+        <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
+        <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
+        <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" type="email" maxlength="120"></label></div>
+        <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le hackathon.</span></label>
+        <p class="erreur" role="alert"></p>
+        <button class="btn" type="submit">Envoyer ma candidature</button>
+      </form>`;
+    const insTab = (e.inscription === 'externe' && e.lien)
+      ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(e.lien)}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
+      : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>Candidature envoyée ! L'équipe te recontacte.</span></div>` : form);
+    const contenu = {
+      presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0"><b>90 jours</b> pour transformer une idée en solution pour la ville durable.</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}`,
+      equipes: `<p style="margin:0">Des équipes de <b>5 étudiant·e·s</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>`,
+      defis: `<p style="margin:0">Un <b>problème environnemental réel</b> de la ville. Enquête de terrain, rapport et prototype — une maquette ou un schéma suffisent.</p>`,
+      finale: `<p style="margin:0 0 8px">Présentation devant un <b>jury de professionnels</b>, et un défi surprise révélé le jour même.</p>
+        <div class="carte pile" style="gap:6px"><span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(quand(e))}</span></span>${lieu ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(lieu)}</span></span>` : ''}</div>`,
+      inscription: insTab
+    }[onglet] || '';
+    const bouton = (e.inscription === 'externe' && e.lien)
+      ? `<a class="btn j" href="${esc(e.lien)}" rel="noopener">S'inscrire au Hackathon ${I.fleche}</a>`
+      : `<button class="btn j" type="button" data-action="segment" data-cle="ongletHack" data-v="inscription">S'inscrire au Hackathon ${I.fleche}</button>`;
+    return `${entete(e.titre, 'evliste')}
+      <div style="background:linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%);color:#fff;padding:20px 18px 22px">
+        <span style="display:inline-block;background:var(--jaune);color:#1a1a1a;font-weight:700;font-size:13px;padding:4px 12px;border-radius:999px">Le défi de l'innovation verte</span>
+        <h2 style="margin:10px 0 8px;font-size:26px;line-height:1.1">${esc(e.titre)}</h2>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px;opacity:.95">
+          <span style="display:flex;gap:6px;align-items:center">${I.cal}${esc(quand(e))}</span>
+          ${lieu ? `<span style="display:flex;gap:6px;align-items:center">${I.lieu}${esc(lieu)}</span>` : ''}
+        </div>
+      </div>
+      <div class="pad pile">
+        ${segments('ongletHack', [['presentation', 'Présentation'], ['equipes', 'Équipes'], ['defis', 'Défis'], ['finale', 'Finale']])}
+        <div class="carte">${contenu}</div>
+      </div>
+      <div class="barre-bas">${bouton}</div>`;
+  }
+
   V.evenement = () => {
     const e = S.evs && S.evs.find((x) => x.id === S.evSel);
     const retour = e && e.rubrique === 'action' ? 'actions' : 'evenements';
     if (!e) return `${entete('Événement', retour)}<p class="vide">${S.evs ? 'Événement introuvable.' : 'Chargement…'}</p>`;
+    if (e.type === 'hackathon') return interfaceHackathon(e);
     const [lib] = TYPES[e.type] || TYPES.autre;
     const fini = passe(e); const plein = e.places && e.inscrits >= e.places;
     const deja = S.parts.find((p) => p.evenement_id === e.id);
@@ -2017,7 +2088,7 @@
     // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
     if (h.indexOf('event/') === 0) {
       const ev = (S.evs || []).find((e) => e.slug === h.slice(6));
-      if (ev) { S.evContext = ev; S.evSel = ev.id; return 'evenement'; }
+      if (ev) { if (ev.id !== S.evSel) S.ongletHack = 'presentation'; S.evContext = ev; S.evSel = ev.id; return 'evenement'; }
       S.evContext = null; return 'accueil';          // slug inconnu (ou événements pas encore chargés) → Hub
     }
     S.evContext = null;                               // hors espace événement : thème par défaut
@@ -2175,6 +2246,8 @@
       S.evSel = b.dataset.id; S.partFaite = null; if (location.hash === '#evenement') rendre(true); else location.hash = 'evenement';
     }
     else if (a === 'segment') { S[b.dataset.cle] = b.dataset.v; rendre(false); }
+    else if (a === 'type-ev') { S.evType = b.dataset.type; location.hash = 'evliste'; }
+    else if (a === 'ouvrir-ev') { S.evSel = b.dataset.id; location.hash = 'evenement'; }
     else if (a === 'ouvrir-contenu') { S.contSel = b.dataset.id; S.quiz = null; location.hash = 'contenu'; }
     else if (a === 'quiz-rep') {
       const c = S.contenus.find((x) => x.id === S.contSel); const k = Number(b.dataset.k);

@@ -8,11 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
-### Événements : espace par événement (étape 1) — contexte + thème
+### Événements : espace par événement + interface hackathon (étapes 1–2)
 - Nouvelle notion de **contexte d'événement** : un lien `#event/<slug>` ouvre l'espace d'un événement et met l'app à **ses couleurs** (ex. bleu pour le Brussels Green Hackathon) ; le retour au Hub remet le thème vert par défaut. Le 10 KM devient un événement comme les autres (slug `10km-yaounde-2027`) **sans changer son fonctionnement**.
 - Thème piloté en surchargeant les variables CSS existantes (`--vert`, `--vert-f`, `--jaune`) — aucune refonte de style.
+- **Sélecteur de type d'événement** dans l'onglet Événements (« Choisissez un type d'événement » : Courses, Hackathons, Forums, Campagnes d'action) → liste par type → événement.
+- **Interface dédiée pour les hackathons** (héros thématisé, onglets Présentation / Équipes / Défis / Finale, bouton « S'inscrire au Hackathon »), sur le modèle de l'interface course. Candidature native, ou lien externe (`inscription: 'externe'` + `lien`) vers un formulaire Microsoft Forms.
 - Migration `018_evenements_contexte.sql` : colonnes `slug`, `couleur`, `couleur_accent` sur `evenements` (nullables), et `evenements_publics()` les renvoie. (Numéro 018 pour ne pas entrer en collision avec un 017 en cours.)
-- Première étape de la feuille de route multi-événements ; les flux d'inscription dédiés par type (hackathon) viennent à l'étape 2.
 
 - **Seule L'Odyssée de l'environnement publie des photos dans le fil** (décision du 25/11/2026). Le public les voit, les aime et les commente. Publication immédiate par l'équipe connectée ; dépôt de photos réservé à l'équipe. Migration `006_fil_equipe.sql`, tests `tests/verifier_006.sql`.
 - Fond de carte réglable dans `js/config.js` (`carte.tuiles`, `carte.attribution`) pour passer d'OpenStreetMap (essais) au fournisseur choisi pour le jour J (#8).
