@@ -9,8 +9,8 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
 ### Événements : espace par événement + interface hackathon (étapes 1–2)
-- Nouvelle notion de **contexte d'événement** : un lien `#event/<slug>` ouvre l'espace d'un événement et met l'app à **ses couleurs** (ex. bleu pour le Brussels Green Hackathon) ; le retour au Hub remet le thème vert par défaut. Le 10 KM devient un événement comme les autres (slug `10km-yaounde-2027`) **sans changer son fonctionnement**.
-- Thème piloté en surchargeant les variables CSS existantes (`--vert`, `--vert-f`, `--jaune`) — aucune refonte de style.
+- Nouvelle notion de **contexte d'événement** : un lien `#event/<slug>` ouvre l'espace dédié d'un événement. Le **thème vert de l'Odyssée est conservé** sur toute l'app (charte unique). Le 10 KM devient un événement comme les autres (slug `10km-yaounde-2027`) **sans changer son fonctionnement**.
+- Mécanisme de thème par événement **disponible mais désactivé par défaut** (colonne `couleur` laissée vide) — à n'utiliser que si l'association le décide un jour.
 - **Sélecteur de type d'événement** dans l'onglet Événements (« Choisissez un type d'événement » : Courses, Hackathons, Forums, Campagnes d'action) → liste par type → événement.
 - **Interface dédiée pour les hackathons** (héros thématisé, onglets Présentation / Équipes / Défis / Finale, bouton « S'inscrire au Hackathon »), sur le modèle de l'interface course. Candidature native, ou lien externe (`inscription: 'externe'` + `lien`) vers un formulaire Microsoft Forms.
 - Migration `018_evenements_contexte.sql` : colonnes `slug`, `couleur`, `couleur_accent` sur `evenements` (nullables), et `evenements_publics()` les renvoie. (Numéro 018 pour ne pas entrer en collision avec un 017 en cours.)

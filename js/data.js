@@ -139,7 +139,7 @@
       e({ rubrique: 'evenement', type: 'course', titre: '10 KM de Yaoundé 2027', resume: 'Course solidaire de 3, 5 et 10 km au profit du Fonds de solidarité environnementale.',
           date_debut: '2027-07-10', date_texte: 'Samedi 10 juillet 2027 (date provisoire)', ville: 'Yaoundé', inscription: 'course20km', slug: '10km-yaounde-2027', lat: 3.8606, lng: 11.5159 }),
       e({ rubrique: 'evenement', type: 'hackathon', titre: 'Brussels Green Hackathon', resume: 'Innovation et environnement : des équipes développent des solutions pour la ville durable.',
-          date_texte: 'Samedi 24 avril 2027', ville: 'Bruxelles, Belgique', inscription: 'participation', slug: 'brussels-hackathon-2027', couleur: '#1d4f80', couleur_accent: '#f7c51e' }),
+          date_texte: 'Samedi 24 avril 2027', ville: 'Bruxelles, Belgique', inscription: 'participation', slug: 'brussels-hackathon-2027' }),
       e({ rubrique: 'action', type: 'collecte', titre: 'Exemple : collecte de déchets dans un quartier', resume: 'Une matinée de ramassage et de tri avec les habitants.',
           description: "Action d'exemple pour la démonstration. L'équipe crée les vraies actions dans l'espace organisateurs.", date_debut: '2027-03-13', ville: 'Yaoundé', places: 40, lat: 3.87, lng: 11.523 }),
       e({ rubrique: 'action', type: 'reboisement', titre: 'Exemple : journée de reboisement', resume: 'Planter et suivre de jeunes arbres avec une école.',
