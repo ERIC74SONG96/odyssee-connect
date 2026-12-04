@@ -957,9 +957,15 @@
     </div>`;
 
   // Interface dédiée d'un hackathon : héros thématisé + onglets + candidature.
+  // Visuels de héros par événement : fonctionne en démo (champ hero) comme en prod (mappage par slug, sans colonne en base).
+  const HEROS = {
+    'brussels-hackathon-2027': 'images/hero-hackathon.webp',
+    'yaounde-green-hackathon-2027': 'images/hero-hackathon-yaounde.webp'
+  };
   function interfaceHackathon(e) {
     const onglet = S.ongletHack || 'presentation';
     const c = e.couleur || '#0b4d2c';
+    const hero = e.hero || (e.slug && HEROS[e.slug]) || null;
     const lieu = [e.lieu, e.ville].filter(Boolean).join(', ');
     const form = `<form data-form="participation" class="carte" novalidate>
         <b>Candidater au hackathon</b>
@@ -986,8 +992,8 @@
       ? `<a class="btn j" href="${esc(e.lien)}" rel="noopener">S'inscrire au Hackathon ${I.fleche}</a>`
       : `<button class="btn j" type="button" data-action="segment" data-cle="ongletHack" data-v="inscription">S'inscrire au Hackathon ${I.fleche}</button>`;
     const metaDL = `<span>${I.cal}<span>${esc(quand(e))}</span></span>${lieu ? `<span>${I.lieu}<span>${esc(lieu)}</span></span>` : ''}`;
-    const heroBloc = e.hero
-      ? `<img class="hero-hack-img" src="${esc(e.hero)}" alt="${esc(e.titre)}" width="470" height="436">
+    const heroBloc = hero
+      ? `<img class="hero-hack-img" src="${esc(hero)}" alt="${esc(e.titre)}">
       <div class="hack-meta"><div class="hack-datelieu">${metaDL}</div><span class="hack-pill">Le défi de l'innovation verte</span></div>`
       : `<div class="hero-hack-grad" style="background:linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%)">
         <span class="hack-pill">Le défi de l'innovation verte</span>
