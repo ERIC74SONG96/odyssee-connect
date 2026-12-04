@@ -133,12 +133,13 @@
   function exemplesEvenements() {
     const e = (o) => Object.assign({ id: 'ex-' + Math.random().toString(16).slice(2, 10), created_at: new Date().toISOString(), resume: null, description: null,
       date_debut: null, date_fin: null, date_texte: null, lieu: null, ville: null, inscription: 'participation', lien: null, places: null, publie: true,
+      slug: null, couleur: null, couleur_accent: null,
       dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: null }, o);
     return [
       e({ rubrique: 'evenement', type: 'course', titre: '10 KM de Yaoundé 2027', resume: 'Course solidaire de 3, 5 et 10 km au profit du Fonds de solidarité environnementale.',
-          date_debut: '2027-07-10', date_texte: 'Samedi 10 juillet 2027 (date provisoire)', ville: 'Yaoundé', inscription: 'course20km', lat: 3.8606, lng: 11.5159 }),
+          date_debut: '2027-07-10', date_texte: 'Samedi 10 juillet 2027 (date provisoire)', ville: 'Yaoundé', inscription: 'course20km', slug: '10km-yaounde-2027', lat: 3.8606, lng: 11.5159 }),
       e({ rubrique: 'evenement', type: 'hackathon', titre: 'Brussels Green Hackathon', resume: 'Innovation et environnement : des équipes développent des solutions pour la ville durable.',
-          date_texte: 'Date à confirmer', ville: 'Bruxelles', inscription: 'aucune' }),
+          date_texte: 'Date à confirmer', ville: 'Bruxelles', inscription: 'participation', slug: 'brussels-hackathon-2027', couleur: '#1d4f80', couleur_accent: '#f7c51e' }),
       e({ rubrique: 'action', type: 'collecte', titre: 'Exemple : collecte de déchets dans un quartier', resume: 'Une matinée de ramassage et de tri avec les habitants.',
           description: "Action d'exemple pour la démonstration. L'équipe crée les vraies actions dans l'espace organisateurs.", date_debut: '2027-03-13', ville: 'Yaoundé', places: 40, lat: 3.87, lng: 11.523 }),
       e({ rubrique: 'action', type: 'reboisement', titre: 'Exemple : journée de reboisement', resume: 'Planter et suivre de jeunes arbres avec une école.',
@@ -522,6 +523,7 @@
         Object.assign(e, { rubrique: p.rubrique, type: p.type, titre: String(p.titre).trim(), resume: p.resume || null, description: p.description || null,
           date_debut: p.date_debut || null, date_fin: p.date_fin || null, date_texte: p.date_texte || null, lieu: p.lieu || null, ville: p.ville || null,
           inscription: p.inscription || 'participation', lien: p.lien || null, places: p.places ? parseInt(p.places, 10) : null, publie: !!p.publie,
+          slug: p.slug || null, couleur: p.couleur || null, couleur_accent: p.couleur_accent || null,
           dechets_kg: num(p.dechets_kg), recycles_kg: num(p.recycles_kg), arbres: Math.round(num(p.arbres)), sensibilises: Math.round(num(p.sensibilises)), bilan: p.bilan || null,
           image: p.image && /^https:\/\//.test(p.image) ? p.image : null,
           lat: p.lat === '' || p.lat == null ? null : Number(p.lat), lng: p.lng === '' || p.lng == null ? null : Number(p.lng) });

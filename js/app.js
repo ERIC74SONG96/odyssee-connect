@@ -107,6 +107,7 @@
     moi: null,                              // inscription affichée { reference, telephone, prenom }
     mes: (() => { const l = stockage.lire('odc_mes'); if (Array.isArray(l)) return l; const m = stockage.lire('odc_moi'); return m ? [m] : []; })(),
     annonces: [],
+    evContext: null,                        // événement actif (espace #event/<slug>), ou null = Hub
     evs: null, evFiltre: 'avenir', acFiltre: 'toutes', resDist: '10', resSexe: 'tous', resTout: false, rapport: false, insEtape: 1, insData: null, fmFiltre: 'tous', evSel: null, contSel: null,
     impact: null, groupes: null, contenus: null, quiz: null,
     profil: stockage.lire('odc_profil'),
@@ -2010,10 +2011,35 @@
   // Rendu et navigation
   // ---------------------------------------------------------------
   const ROUTES = Object.keys(V);
-  function route() { const h = location.hash.replace('#', ''); if (!h && !stockage.lire('odc_vu')) return 'bienvenue'; return ROUTES.includes(h) ? h : 'accueil'; }
+  function route() {
+    const h = location.hash.replace('#', '');
+    if (!h && !stockage.lire('odc_vu')) return 'bienvenue';
+    // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
+    if (h.indexOf('event/') === 0) {
+      const ev = (S.evs || []).find((e) => e.slug === h.slice(6));
+      if (ev) { S.evContext = ev; S.evSel = ev.id; return 'evenement'; }
+      S.evContext = null; return 'accueil';          // slug inconnu (ou événements pas encore chargés) → Hub
+    }
+    S.evContext = null;                               // hors espace événement : thème par défaut
+    return ROUTES.includes(h) ? h : 'accueil';
+  }
+
+  // Theming dynamique : surcharge les variables CSS déjà utilisées partout dans l'app.
+  const THEME_DEFAUT = { '--vert': '#0b4d2c', '--vert-f': '#083b22', '--jaune': '#f7c51e' };
+  function appliquerTheme(ev) {
+    const r = document.documentElement.style;
+    if (ev && ev.couleur) {
+      r.setProperty('--vert', ev.couleur);
+      r.setProperty('--vert-f', ev.couleur);
+      r.setProperty('--jaune', ev.couleur_accent || THEME_DEFAUT['--jaune']);
+    } else {
+      for (const k in THEME_DEFAUT) r.setProperty(k, THEME_DEFAUT[k]);
+    }
+  }
 
   function rendre(haut) {
     const r = route();
+    appliquerTheme(S.evContext);
     vue.innerHTML = V[r]();
     document.body.classList.toggle('plein-ecran', r === 'bienvenue');
     document.querySelectorAll('.tabs a').forEach((a) => {
