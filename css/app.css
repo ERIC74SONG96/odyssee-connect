@@ -264,6 +264,23 @@ body.plein-ecran main{padding-bottom:0}
 .t-moyen{font-size:30px;font-weight:700}
 .hero-tag{position:relative;margin:8px 0 0;text-align:center;color:#fff;font-weight:700;font-size:15px}
 .hero-tag i{font-style:normal;color:var(--jaune);margin:0 4px}
+.hero-hub{position:relative;padding:22px 20px 54px;background:radial-gradient(120% 85% at 50% 18%,#17683b,#0b4d2c 58%,#083b22);color:#fff;text-align:center;overflow:hidden}
+.hero-hub-logo{width:76px;height:76px;display:block;margin:0 auto 8px;position:relative;z-index:2}
+.hero-hub-nom{margin:0;display:flex;flex-direction:column;line-height:1;position:relative;z-index:2}
+.hero-hub-nom span{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-weight:800;font-size:38px;letter-spacing:.02em}
+.hero-hub-nom small{font-weight:700;font-size:18px;margin-top:2px}
+.hero-hub-slogan{margin:12px auto 0;max-width:290px;font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-style:italic;font-weight:700;font-size:21px;line-height:1.15;color:#eaf6ea;position:relative;z-index:2}
+.hero-hub-sol{position:absolute;left:0;right:0;bottom:0;width:100%;height:60px;display:block}
+.une-ev{position:relative;display:flex;align-items:center;gap:12px;min-height:84px;padding:14px;border-radius:18px;overflow:hidden;text-decoration:none;color:#fff;background:var(--vert)}
+.une-ev-fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;opacity:.5;z-index:0}
+.une-ev::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,77,44,.92),rgba(11,77,44,.42));z-index:1}
+.une-ev-ico{position:relative;z-index:2;flex:none;width:44px;height:44px;border-radius:50%;background:var(--jaune);color:var(--vert-f);display:flex;align-items:center;justify-content:center}
+.une-ev-ico svg{width:26px;height:26px}
+.une-ev-txt{position:relative;z-index:2;display:flex;flex-direction:column;line-height:1;font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-style:italic;flex:1}
+.une-ev-txt b{font-size:26px;font-weight:800}
+.une-ev-txt i{font-size:16px;font-weight:700;opacity:.95;margin:1px 0}
+.une-ev-fleche{position:relative;z-index:2;flex:none;width:34px;height:34px;border-radius:50%;background:var(--jaune);color:var(--vert-f);display:flex;align-items:center;justify-content:center}
+.une-ev-fleche svg{width:20px;height:20px}
 
 .tuiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:16px 16px 0}
 .tuiles a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;padding:12px 6px;border-radius:16px;text-decoration:none;color:var(--vert-f);font-size:12.5px;font-weight:700;text-align:center;line-height:1.2}
