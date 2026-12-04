@@ -985,15 +985,17 @@
     const bouton = (e.inscription === 'externe' && e.lien)
       ? `<a class="btn j" href="${esc(e.lien)}" rel="noopener">S'inscrire au Hackathon ${I.fleche}</a>`
       : `<button class="btn j" type="button" data-action="segment" data-cle="ongletHack" data-v="inscription">S'inscrire au Hackathon ${I.fleche}</button>`;
+    const metaDL = `<span>${I.cal}<span>${esc(quand(e))}</span></span>${lieu ? `<span>${I.lieu}<span>${esc(lieu)}</span></span>` : ''}`;
+    const heroBloc = e.hero
+      ? `<img class="hero-hack-img" src="${esc(e.hero)}" alt="${esc(e.titre)}" width="470" height="436">
+      <div class="hack-meta"><div class="hack-datelieu">${metaDL}</div><span class="hack-pill">Le défi de l'innovation verte</span></div>`
+      : `<div class="hero-hack-grad" style="background:linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%)">
+        <span class="hack-pill">Le défi de l'innovation verte</span>
+        <h2>${esc(e.titre)}</h2>
+        <div class="hack-datelieu clair">${metaDL}</div>
+      </div>`;
     return `${entete(e.titre, 'evliste')}
-      <div style="background:linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%);color:#fff;padding:20px 18px 22px">
-        <span style="display:inline-block;background:var(--jaune);color:#1a1a1a;font-weight:700;font-size:13px;padding:4px 12px;border-radius:999px">Le défi de l'innovation verte</span>
-        <h2 style="margin:10px 0 8px;font-size:26px;line-height:1.1">${esc(e.titre)}</h2>
-        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px;opacity:.95">
-          <span style="display:flex;gap:6px;align-items:center">${I.cal}${esc(quand(e))}</span>
-          ${lieu ? `<span style="display:flex;gap:6px;align-items:center">${I.lieu}${esc(lieu)}</span>` : ''}
-        </div>
-      </div>
+      ${heroBloc}
       <div class="pad pile">
         ${segments('ongletHack', [['presentation', 'Présentation'], ['equipes', 'Équipes'], ['defis', 'Défis'], ['finale', 'Finale']])}
         <div class="carte">${contenu}</div>
