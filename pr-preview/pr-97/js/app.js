@@ -274,37 +274,27 @@
         <h1>Accueil</h1>
         <a class="rond-clair" href="#actualites" aria-label="Actualités">${I.cloche}${S.annonces.length ? '<i class="pastille-rouge"></i>' : ''}</a>
       </header>
-      <section class="hero-acc" aria-label="${esc(C.evenement.nom)}">
-        <img src="images/hero-accueil.webp" alt="Coureurs aux couleurs de L'Odyssée de l'environnement devant le monument de la Réunification" width="900" height="574">
-        <div class="hero-bas">
-          <svg class="hero-courbe" viewBox="0 0 390 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60 L0 34 C120 4 260 -6 390 22 L390 60 Z" fill="#0b4d2c"/><path d="M0 40 C130 8 260 2 390 26" fill="none" stroke="#f7c51e" stroke-width="6" stroke-linecap="round"/></svg>
-          <div class="hero-titre">
-            <img class="hero-coureur" src="images/coureur-blanc.webp" alt="" width="336" height="338">
-            <p><span class="t-grand">10 KM</span><span class="t-moyen">de Yaoundé</span><span class="t-grand">2027</span></p>
-          </div>
-          <p class="hero-tag">Sport <i>•</i> Environnement <i>•</i> Solidarité</p>
-        </div>
+      <section class="hero-hub" aria-label="L'Odyssée de l'environnement">
+        <svg class="hero-hub-logo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="none" stroke="#f7c51e" stroke-width="4"/><circle cx="60" cy="60" r="48" fill="#f7c51e"/><path d="M36 84c0-30 21-46 49-49-3 30-21 49-49 49z" fill="#0b4d2c"/><path d="M42 78l34-34" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
+        <h2 class="hero-hub-nom"><span>L'ODYSSÉE</span><small>de l'environnement</small></h2>
+        <p class="hero-hub-slogan">Ensemble, agissons pour un environnement durable.</p>
+        <svg class="hero-hub-sol" viewBox="0 0 390 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 L0 36 C120 8 270 8 390 32 L390 70 Z" fill="#083b22" opacity=".55"/><path d="M0 54 C130 26 260 22 390 42" fill="none" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
       </section>
       <nav class="tuiles" aria-label="Services principaux">${tuiles.map(([h, t, ico, c]) => `<a href="#${h}" class="${c}"><span>${ico}</span>${t}</a>`).join('')}</nav>
       <a class="tous-services" href="#services">Tous les services ›</a>
-      <h2 class="titre" style="margin-top:6px">Prochain événement</h2>
+      <h2 class="titre" style="margin-top:14px">Événement à la une</h2>
       <div style="padding:0 16px">
-        <a class="carte prochain" href="#course">
-          <span class="vignette-course"><img src="images/coureur-blanc-petit.webp" alt=""></span>
-          <span class="pile" style="gap:1px;flex:1">
-            <b>${esc(C.evenement.nom)}</b>
-            <span>3 KM • 5 KM • 10 KM</span>
-            <span class="note">${esc(C.evenement.dateTexte)}${C.evenement.dateProvisoire ? ' (provisoire)' : ''}</span>
-          </span>
-          <span class="j-moins">J-${jours}</span>
-          <span aria-hidden="true" class="chevron">›</span>
+        <a class="une-ev" href="#event/10km-yaounde-2027" aria-label="10 KM de Yaoundé 2027">
+          <img class="une-ev-fond" src="images/coureurs.webp" alt="" loading="lazy">
+          <span class="une-ev-ico" aria-hidden="true">${I.coupe}</span>
+          <span class="une-ev-txt"><b>10 KM</b><i>de Yaoundé</i><b>2027</b></span>
+          <span class="une-ev-fleche" aria-hidden="true">${I.fleche}</span>
         </a>
       </div>
       ${S.fil && S.fil.filter((x) => x.statut === 'publie').length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 16px"><h2 class="titre" style="margin:14px 0 8px">Dernières photos</h2><a href="#fil" style="font-weight:700;font-size:14px">Voir le fil</a></div>
       <div class="bande-photos">${S.fil.filter((x) => x.statut === 'publie').slice(0, 6).map((x) => `<a href="#fil"><img src="${esc(D.urlPhoto(x.photo))}" alt="${esc(x.texte || 'Photo de ' + x.auteur)}" loading="lazy"><span>${esc(x.auteur)}</span></a>`).join('')}</div>` : ''}
       <div class="pad pile">
         ${compte()}
-        <a class="btn j" href="#course">Je m'inscris aux 10 KM</a>
         ${prochains.filter((e) => e !== course).length ? `<h2 class="titre" style="margin:10px 0 0">À venir</h2>${prochains.filter((e) => e !== course).slice(0, 3).map(carteEv).join('')}` : ''}
         <a class="carte pile" href="#fonds" style="text-decoration:none;color:inherit;gap:8px">
           <span style="display:flex;justify-content:space-between;gap:8px"><b>Fonds de solidarité environnementale</b><span style="color:var(--vert);font-weight:700;font-size:14px">Voir</span></span>
