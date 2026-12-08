@@ -7,6 +7,16 @@
   'use strict';
 
   var C = window.YAFE_CONFIG, D = window.YAFE_DONNEES;
+  // Démonstration intégrée dans une autre page (cadre de téléphone) :
+  // window.YAFE_HOTE = l'élément qui contient l'appli ; les calques s'y affichent et
+  // la navigation se fait sans toucher à l'adresse de la page.
+  var HOTE = window.YAFE_HOTE || null;
+  var RACINE = C.racine || '';
+  var hashDemo = '#accueil';
+  function hash() { return HOTE ? hashDemo : location.hash; }
+  function aller(h) { if (HOTE) { hashDemo = h; changement(); } else location.hash = h; }
+  function calque(el) { (HOTE || document.body).appendChild(el); }
+  function hautDePage() { if (HOTE) { var a = HOTE.querySelector('.app'); if (a) a.scrollTop = 0; } else window.scrollTo(0, 0); }
   var vue = document.getElementById('vue');
   var TZ = 'Africa/Douala';
 
@@ -27,7 +37,7 @@
   if (window.matchMedia) { var mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', function () { if (!themeChoisi) { appliquerTheme(); route(); } }); }
 
   // ============ Langue ============
-  var langue = S.lire('langue', (navigator.language || 'fr').slice(0, 2) === 'en' ? 'en' : 'fr');
+  var langue = S.lire('langue', (window.YAFE_CONFIG && YAFE_CONFIG.langue) || ((navigator.language || 'fr').slice(0, 2) === 'en' ? 'en' : 'fr'));
   var T = {
     fr: {
       accueil: 'Accueil', programme: 'Programme', plan: 'Plan', exposants: 'Exposants', infos: 'Infos',
@@ -120,7 +130,7 @@
   function toast(msg) {
     var old = $('.toast'); if (old) old.remove();
     var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
-    document.body.appendChild(d); clearTimeout(toastT); toastT = setTimeout(function () { d.remove(); }, 2800);
+    calque(d); clearTimeout(toastT); toastT = setTimeout(function () { d.remove(); }, 2800);
   }
   // Date du jour et heure à Yaoundé, quel que soit le fuseau du téléphone
   function maintenantYaounde() {
@@ -241,7 +251,7 @@
   }
 
   // ============ Gabarits communs ============
-  function logoTheme() { return 'images/logo-' + themeActif() + '.webp'; }
+  function logoTheme() { return RACINE + 'images/logo-' + themeActif() + '.webp'; }
   function annonceNonLue() { var a = contenu.annonces[0]; return !!(a && S.lire('annonceVue', '') !== String(a.id) + L(a.texte).length); }
   function boutonCloche() {
     return '<a class="icone-tete" href="#annonces" aria-label="' + esc(t('notifications')) + '">' + ico('cloche') + (annonceNonLue() ? '<span class="pastille-nb"></span>' : '') + '</a>';
@@ -327,7 +337,7 @@
       { h: '#billets', i: 'ticket', c: 't-rouge2', l: t('pass') }
     ];
     vue.innerHTML = entete(t('accueil'), '', '', true) +
-      '<section class="banniere"><span class="ruban">' + esc(t('editionRuban')) + '</span><img src="images/hero-' + themeActif() + '.webp" alt="' + esc(langue === 'en' ? 'A family enjoying YA-FE' : 'Une famille à YA-FE') + '" width="800" height="548"></section>' +
+      '<section class="banniere"><span class="ruban">' + esc(t('editionRuban')) + '</span><img src="' + RACINE + 'images/hero-' + themeActif() + '.webp" alt="' + esc(langue === 'en' ? 'A family enjoying YA-FE' : 'Une famille à YA-FE') + '" width="800" height="548"></section>' +
       '<div class="repere"><div>' + ico('programme') + '<span>' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short', year: 'numeric' })) + '<br>&gt; ' + esc(fmtJour(C.evenement.fin, { day: '2-digit', month: 'short', year: 'numeric' })) + '</span></div>' +
       '<div>' + ico('pin') + '<span>' + esc(langue === 'en' ? 'Yaoundé Conference Centre' : 'Palais des Congrès de Yaoundé') + '</span></div></div>' +
       '<nav class="tuiles" aria-label="Rubriques">' + tuiles.map(function (x) { return '<a class="' + x.c + '" href="' + x.h + '">' + ico(x.i) + esc(x.l) + '</a>'; }).join('') + '</nav>' +
@@ -701,7 +711,7 @@
     var g = GALERIE[i]; if (!g) return;
     var v = document.createElement('div'); v.className = 'visionneuse'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
     v.innerHTML = '<button class="rond" type="button" data-fermer aria-label="' + esc(t('fermer')) + '" style="background:rgba(255,255,255,.15);color:#fff">✕</button>' + photo(g.k, '', L(g.l)) + '<p>' + esc(L(g.l)) + '</p>';
-    document.body.appendChild(v); v.querySelector('button').focus();
+    calque(v); v.querySelector('button').focus();
   }
 
   // ---- Plus (et menu latéral) ----
@@ -735,7 +745,7 @@
       lienPlus('#accueil', 'accueil', 'c4', t('accueil'), '') + lienPlus('#programme', 'programme', 'c3', t('programme'), '') + lienPlus('#plan', 'plan', 'c2', t('plan'), '') +
       lienPlus('#gastronomie', 'couverts', 'c5', t('gastronomie'), '') + lienPlus('#maneges', 'roue', 'c4', t('maneges'), '') + lienPlus('#famille', 'famille', 'c3', t('famille'), '') +
       lienPlus('#galerie', 'image', 'c1', t('galerie'), '') + listePlus();
-    document.body.appendChild(voile); document.body.appendChild(tiroir);
+    calque(voile); calque(tiroir);
     var f = tiroir.querySelector('button'); if (f) f.focus();
   }
   function fermerCalques() { $$('.voile-menu, .tiroir, .visionneuse').forEach(function (e) { e.remove(); }); }
@@ -839,7 +849,7 @@
       if (c.type === 'time') v = String(v).slice(0, 5);
       return '<label class="champ">' + esc(c.l) + (c.req ? ' *' : '') + '<input name="' + c.n + '" type="' + (c.type || 'text') + '"' + (c.max ? ' maxlength="' + c.max + '"' : '') + (c.req ? ' required' : '') + ' value="' + esc(v) + '"></label>';
     }).join('') + '<p class="erreur" id="err-adm" role="alert"></p><div class="rangee"><button class="btn petit" type="submit">Enregistrer</button><button class="btn petit contour" type="button" data-annuler>Annuler</button></div></form>';
-    $('#adm').innerHTML = html; window.scrollTo(0, 0);
+    $('#adm').innerHTML = html; hautDePage();
     $('#f-adm').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, o = {};
       cfg.champs.forEach(function (c) {
@@ -908,7 +918,7 @@
     if (d.langueChoix) { langue = d.langueChoix; S.ecrire('langue', langue); document.documentElement.lang = langue; majOnglets(); var mo = !!$('.tiroir'); fermerCalques(); route(); if (mo) ouvrirMenu(); return; }
     if (d.photo != null) { ouvrirPhoto(+d.photo); return; }
     if ('langue' in d) { langue = langue === 'fr' ? 'en' : 'fr'; S.ecrire('langue', langue); document.documentElement.lang = langue; majOnglets(); route(); return; }
-    if (d.favori) { basculerFavori(d.favori); b.setAttribute('aria-pressed', estFavori(d.favori)); var h = location.hash; if (h === '#programme/favoris') route(); return; }
+    if (d.favori) { basculerFavori(d.favori); b.setAttribute('aria-pressed', estFavori(d.favori)); if (hash() === '#programme/favoris') route(); return; }
     if (d.ics) { var x = trouverCreneau(d.ics); if (x) telechargerIcs(x); return; }
     if (d.partage) { var y = trouverCreneau(d.partage); if (y) partager('YA-FE 2026 · ' + fmtJour(y.jour, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + y.h.replace(':', 'h') + ' : ' + L(y.titre), urlApp() + '#programme/' + y.jour); return; }
     if ('partagerApp' in d) { partager(t('lienPartage'), urlApp()); return; }
@@ -916,7 +926,7 @@
     if ('installer' in d) { if (invite) { invite.prompt(); invite = null; } else toast(langue === 'en' ? 'Use your browser menu: “Install app” or “Add to Home screen”.' : 'Utilisez le menu du navigateur : « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».'); return; }
     if (d.cat) { filtreCat = d.cat; route(); return; }
     if (d.catexpo) { catExpo = d.catexpo; $$('[data-catexpo]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); listerExposants(); return; }
-    if (d.zone) { location.hash = '#plan/' + (location.hash === '#plan/' + d.zone ? '' : d.zone); return; }
+    if (d.zone) { aller('#plan/' + (hash() === '#plan/' + d.zone ? '' : d.zone)); return; }
     if (d.plus || d.moins) {
       var k = d.plus || d.moins, max = k === 'v' ? JOURS.length : 20, min = k === 'v' ? 1 : 0;
       calc[k] = Math.max(min, Math.min(max, calc[k] + (d.plus ? 1 : -1))); majCalc(); return;
@@ -924,8 +934,8 @@
     if (d.rep != null && b.closest('.quiz-choix')) { repondreQuiz(+d.rep, b); return; }
     if ('quizReset' in d) { quizEtat = { i: 0, score: 0, fini: false }; $('#quiz').innerHTML = quizHtml(); return; }
     // Organisation
-    if ('deconnexion' in d) { db.auth.signOut().then(function () { location.hash = '#infos'; }); return; }
-    if (d.adm) { ongletAdm = d.adm; location.hash = '#orga/' + d.adm; return; }
+    if ('deconnexion' in d) { db.auth.signOut().then(function () { aller('#infos'); }); return; }
+    if (d.adm) { ongletAdm = d.adm; aller('#orga/' + d.adm); return; }
     if (d.nouveau) { admFormulaire(d.nouveau); return; }
     if ('annuler' in d) { admListe(ongletAdm); return; }
     var lignes = ($('#adm') || {})._lignes || [];
@@ -954,7 +964,7 @@
     $$('.tabs a').forEach(function (a) { a.lastChild.textContent = t(a.dataset.tab); });
   }
   function route() {
-    var h = (location.hash || '#accueil').slice(1).split('/'), nom = h[0], param = h[1];
+    var h = (hash() || '#accueil').slice(1).split('/'), nom = h[0], param = h[1];
     if (!ecrans[nom]) { nom = 'accueil'; param = null; }
     clearInterval(compteT);
     fermerCalques();
@@ -963,19 +973,27 @@
     document.title = (nom === 'accueil' ? '' : t(nom) + ' · ') + 'YA-FE 2026';
   }
   var dernier = '';
-  window.addEventListener('hashchange', function () {
-    var base = location.hash.split('/')[0];
+  function changement() {
+    var base = hash().split('/')[0];
     route();
-    if (base !== dernier) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); }
+    if (base !== dernier) { hautDePage(); vue.focus({ preventScroll: true }); }
     dernier = base;
-  });
+  }
+  window.addEventListener('hashchange', function () { if (!HOTE) changement(); });
+  if (HOTE) {
+    // Liens internes (#...) : navigation dans le cadre, sans changer l'adresse de la page hôte
+    HOTE.addEventListener('click', function (e) {
+      var a = e.target.closest('a[href^="#"]'); if (!a || !HOTE.contains(a)) return;
+      e.preventDefault(); aller(a.getAttribute('href'));
+    });
+  }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && db && !/^#orga/.test(location.hash)) charger().then(route);
+    if (document.visibilityState === 'visible' && db && !/^#orga/.test(hash())) charger().then(route);
   });
 
   document.documentElement.lang = langue;
   majOnglets();
   route();
-  charger().then(function () { if (!/^#(orga|exposants\/demande|eco\/signaler)/.test(location.hash)) route(); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  charger().then(function () { if (!/^#(orga|exposants\/demande|eco\/signaler)/.test(hash())) route(); });
+  if (!HOTE && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 })();

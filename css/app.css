@@ -427,3 +427,4 @@ html[data-theme=sombre] .tabs a[aria-current=page]{color:var(--actif)}
 html[data-theme=clair] .entete.maquette .logo img,html[data-theme=clair] .tiroir .haut img{mix-blend-mode:multiply}
 html[data-theme=sombre] .entete.maquette .logo img{mix-blend-mode:lighten}
 .univers-tete{background-image:linear-gradient(135deg,rgba(0,0,0,.25),rgba(0,0,0,.55))!important;background-color:var(--nuit)}
+html[data-theme=clair] .entete.maquette .logo img,html[data-theme=clair] .tiroir .haut img{mix-blend-mode:multiply}
