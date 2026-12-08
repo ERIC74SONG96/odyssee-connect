@@ -882,7 +882,8 @@
     collecte: ['#0b4d2c', '#f7c51e'], reboisement: ['#2f7a46', '#e7f3dc'], recyclage: ['#1f6b5a', '#dcf0ec'], sensibilisation: ['#7a5b00', '#fdf1c4'], autre: ['#0b4d2c', '#e3f1e6'] };
   function visuelEv(e, cls) {
     if (e.image) return `<img class="${cls}" src="${esc(e.image)}" alt="" loading="lazy">`;
-    if (e.type === 'course') return `<img class="${cls}" src="images/hero-accueil.webp" alt="" loading="lazy">`;
+    // La photo du 10 KM de Yaoundé ne sert qu'à sa course ; les autres courses (Kinshasa…) prennent la bannière.
+    if (e.type === 'course' && e.inscription === 'course20km') return `<img class="${cls}" src="images/hero-accueil.webp" alt="" loading="lazy">`;
     const [fond, clair] = BANNIERES[e.type] || BANNIERES.autre;
     return `<span class="${cls} ev-motif" style="background:${fond};color:${clair}">${(TYPES[e.type] || TYPES.autre)[1]}</span>`;
   }
@@ -1034,7 +1035,8 @@
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">Confirmer ma participation</button>
         </form>`;
-    } else if (!fini) action = `<div class="info">${I.info}<span>Pas d'inscription nécessaire. Les informations pratiques seront publiées dans les actualités.</span></div>`;
+    } else if (!fini && e.type === 'course') action = `<div class="info j">${I.info}<span>Les inscriptions ouvriront prochainement, sous réserve des autorisations. Suivez les actualités.</span></div>`;
+    else if (!fini) action = `<div class="info">${I.info}<span>Pas d'inscription nécessaire. Les informations pratiques seront publiées dans les actualités.</span></div>`;
     const bilan = e.bilan || e.dechets_kg > 0 || e.arbres > 0 || e.sensibilises > 0;
     return `${entete(lib, retour)}
       <div class="pad pile">

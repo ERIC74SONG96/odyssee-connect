@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### 10 KM de l'Odyssée de Kinshasa 2027
+- Nouvel événement **course** « 10 KM de l'Odyssée de Kinshasa 2027 » (samedi 10 juillet 2027, Kinshasa, RD Congo), ouvert par le lien `#event/10km-kinshasa-2027`.
+- **Pas d'inscription pour l'instant** (`inscription: 'aucune'`) : la page affiche « Les inscriptions ouvriront prochainement, sous réserve des autorisations ». Le flux `course20km` (FCFA, Mobile Money Cameroun) reste réservé au 10 KM de Yaoundé.
+- Une course sans inscription n'affiche plus « Pas d'inscription nécessaire » mais le message ci-dessus ; la photo du 10 KM de Yaoundé n'est plus utilisée pour les autres courses (bannière à la place).
+- Migration `020_seed_10km_kinshasa.sql` : crée l'événement (idempotente par slug). **À appliquer après 018.**
+
 ### Événements : espace par événement + interface hackathon (étapes 1–2)
 - Nouvelle notion de **contexte d'événement** : un lien `#event/<slug>` ouvre l'espace dédié d'un événement. Le **thème vert de l'Odyssée est conservé** sur toute l'app (charte unique). Le 10 KM devient un événement comme les autres (slug `10km-yaounde-2027`) **sans changer son fonctionnement**.
 - Mécanisme de thème par événement **disponible mais désactivé par défaut** (colonne `couleur` laissée vide) — à n'utiliser que si l'association le décide un jour.
