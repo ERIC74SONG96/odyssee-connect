@@ -1,0 +1,826 @@
+/*
+ * YA-FE Connect · application du festival Yaoundé en Fête
+ * Construite sur la base d'Odyssée Connect (L'Odyssée de l'environnement).
+ * JavaScript sans framework : léger, rapide sur réseau mobile, fonctionne hors connexion.
+ */
+(function () {
+  'use strict';
+
+  var C = window.YAFE_CONFIG, D = window.YAFE_DONNEES;
+  var vue = document.getElementById('vue');
+  var TZ = 'Africa/Douala';
+
+  // ============ Stockage local ============
+  var S = {
+    lire: function (k, d) { try { var v = localStorage.getItem('yafe.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    ecrire: function (k, v) { try { localStorage.setItem('yafe.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  // ============ Langue ============
+  var langue = S.lire('langue', (navigator.language || 'fr').slice(0, 2) === 'en' ? 'en' : 'fr');
+  var T = {
+    fr: {
+      accueil: 'Accueil', programme: 'Programme', plan: 'Plan', exposants: 'Exposants', infos: 'Infos',
+      billets: 'Billets', eco: 'Éco-festival', contact: 'Contact', ouverture: 'Ouverture officielle dans',
+      j: 'jours', h: 'heures', m: 'min', s: 's', jourN: 'Jour', sur: 'sur', enCours: 'Le festival bat son plein',
+      merci: 'Merci d\'avoir fêté avec nous ! À l\'année prochaine.', ceSoir: 'Ce soir au Grand Podium', ouvertureJour: 'Le jour de l\'ouverture',
+      voirTout: 'Tout voir', aConfirmer: 'À confirmer', vedette: 'Temps fort', favoris: 'Mes favoris', tout: 'Tout',
+      aucunFavori: 'Touchez l\'étoile d\'un spectacle pour le retrouver ici.', rienCeJour: 'Rien de prévu pour ce filtre ce jour-là.',
+      agenda: 'Agenda', partager: 'Partager', voirPlan: 'Sur le plan', programmeZone: 'Programme de cet espace',
+      itineraire: 'Itinéraire jusqu\'au festival', planIndicatif: 'Plan indicatif : touchez un espace pour le détail.',
+      pointsTri: 'Points de tri', chercher: 'Rechercher un exposant, un produit…', devenirExposant: 'Devenir exposant',
+      expoVide: 'La liste des exposants sera publiée ici dès leur confirmation par l\'organisation.', aucunResultat: 'Aucun exposant ne correspond.',
+      entreprise: 'Nom de l\'entreprise ou de l\'activité', nomContact: 'Votre nom', tel: 'Téléphone (WhatsApp de préférence)',
+      categorie: 'Catégorie', message: 'Votre activité en quelques mots', envoyer: 'Envoyer ma demande',
+      demandeOk: 'Demande envoyée ! L\'organisation vous recontacte.', demandeWa: 'Votre message WhatsApp est prêt : il ne reste qu\'à l\'envoyer.',
+      champsManquants: 'Merci de remplir les champs obligatoires.', telInvalide: 'Numéro de téléphone invalide.',
+      passJour: 'Pass journée', passJourTxt: 'Accès à tous les espaces pour la journée', braceletT: 'Bracelet multi-entrées', braceletTxt: 'Entrées illimitées du 18 décembre au 3 janvier',
+      gratuit: 'Gratuit', gratuitTxt: 'Enfants de moins de 10 ans accompagnés d\'un adulte', calcul: 'Calculer pour ma famille',
+      adultes: 'Adultes et enfants de 10 ans et +', petits: 'Enfants de moins de 10 ans', visites: 'Nombre de visites prévues',
+      parPers: 'par personne', conseilBracelet: 'Le bracelet est plus avantageux : vous économisez', conseilPass: 'Le pass journée suffit pour vos visites.',
+      totalPour: 'Total pour', personnes: 'personnes', personne: 'personne', egal: 'Pass et bracelet reviennent au même : le bracelet vous laisse revenir sans compter.',
+      billetsOu: 'Achat à la billetterie de l\'entrée. Les autres points de vente seront annoncés par l\'organisation.',
+      quand: 'Dates', ou: 'Lieu', horaires: 'Horaires', horairesAC: 'Horaires quotidiens à confirmer par l\'organisation',
+      faq: 'Questions fréquentes', appeler: 'Appeler l\'organisation', ecrireWa: 'Écrire sur WhatsApp', ecrireMail: 'Écrire un e-mail', siteOfficiel: 'Site officiel',
+      avis: 'Votre avis compte', avisTxt: 'Comment se passe votre YA-FE ?', avisCom: 'Un commentaire ? (facultatif)', avisOk: 'Merci pour votre avis !',
+      installer: 'Installer l\'application', installerTxt: 'Accès direct depuis l\'écran d\'accueil, même avec peu de réseau.',
+      installerIos: 'Sur iPhone : touchez Partager, puis « Sur l\'écran d\'accueil ».', partagerApp: 'Partager l\'appli', langueNom: 'English',
+      orga: 'Espace organisation', triTitre: 'Je trie, je gagne', triTxt: 'Un festival propre, c\'est l\'affaire de tous. Voici où va chaque déchet.',
+      quizTitre: 'Défi éco : 3 questions', quizBravo: 'Bravo, vous êtes Éco-festivalier !', quizRate: 'Presque ! Réessayez pour obtenir le badge.',
+      recommencer: 'Recommencer', signaler: 'Signaler un problème de propreté', signalerTxt: 'Poubelle pleine, déchets au sol, toilettes : l\'équipe éco intervient.',
+      zone: 'Espace concerné', typeSig: 'Problème', details: 'Précisions (facultatif)', signalOk: 'Merci ! L\'équipe est prévenue.',
+      dechets: 'Déchets au sol', poubelle_pleine: 'Poubelle pleine', toilettes: 'Toilettes', securite: 'Sécurité', autre: 'Autre',
+      ecoPar: 'Volet éco porté par', horsLigne: 'Hors connexion : affichage des dernières informations enregistrées.',
+      realisePar: 'Application réalisée par', pour: 'pour YA-FE 2026', copie: 'Lien copié', lienPartage: 'Découvrez le programme de YA-FE 2026 :',
+      ajoutFavori: 'Ajouté à vos favoris', retraitFavori: 'Retiré de vos favoris', depuis: 'depuis', fermer: 'Fermer'
+    },
+    en: {
+      accueil: 'Home', programme: 'Programme', plan: 'Map', exposants: 'Exhibitors', infos: 'Info',
+      billets: 'Tickets', eco: 'Eco-festival', contact: 'Contact', ouverture: 'Official opening in',
+      j: 'days', h: 'hours', m: 'min', s: 's', jourN: 'Day', sur: 'of', enCours: 'The festival is in full swing',
+      merci: 'Thank you for celebrating with us! See you next year.', ceSoir: 'Tonight on the Main Stage', ouvertureJour: 'On opening day',
+      voirTout: 'See all', aConfirmer: 'TBC', vedette: 'Highlight', favoris: 'My favourites', tout: 'All',
+      aucunFavori: 'Tap the star on a show to find it here.', rienCeJour: 'Nothing scheduled for this filter on that day.',
+      agenda: 'Calendar', partager: 'Share', voirPlan: 'On the map', programmeZone: 'What\'s on here',
+      itineraire: 'Directions to the festival', planIndicatif: 'Indicative map: tap an area for details.',
+      pointsTri: 'Sorting points', chercher: 'Search an exhibitor, a product…', devenirExposant: 'Become an exhibitor',
+      expoVide: 'The exhibitor list will be published here once confirmed by the organisers.', aucunResultat: 'No matching exhibitor.',
+      entreprise: 'Business or activity name', nomContact: 'Your name', tel: 'Phone (WhatsApp preferred)',
+      categorie: 'Category', message: 'Your activity in a few words', envoyer: 'Send my request',
+      demandeOk: 'Request sent! The organisers will get back to you.', demandeWa: 'Your WhatsApp message is ready: just send it.',
+      champsManquants: 'Please fill in the required fields.', telInvalide: 'Invalid phone number.',
+      passJour: 'Day pass', passJourTxt: 'Access to all areas for the day', braceletT: 'Multi-entry wristband', braceletTxt: 'Unlimited entry from 18 December to 3 January',
+      gratuit: 'Free', gratuitTxt: 'Children under 10 with an adult', calcul: 'Work it out for my family',
+      adultes: 'Adults and children aged 10+', petits: 'Children under 10', visites: 'Planned visits',
+      parPers: 'per person', conseilBracelet: 'The wristband is the better deal: you save', conseilPass: 'Day passes are enough for your visits.',
+      totalPour: 'Total for', personnes: 'people', personne: 'person', egal: 'Passes and wristband cost the same: the wristband lets you come back as often as you like.',
+      billetsOu: 'On sale at the entrance ticket desk. Other sales points will be announced by the organisers.',
+      quand: 'Dates', ou: 'Venue', horaires: 'Opening hours', horairesAC: 'Daily hours to be confirmed by the organisers',
+      faq: 'FAQ', appeler: 'Call the organisers', ecrireWa: 'Message on WhatsApp', ecrireMail: 'Send an email', siteOfficiel: 'Official website',
+      avis: 'Your opinion matters', avisTxt: 'How is your YA-FE going?', avisCom: 'Any comment? (optional)', avisOk: 'Thanks for your feedback!',
+      installer: 'Install the app', installerTxt: 'One tap from your home screen, even with a weak signal.',
+      installerIos: 'On iPhone: tap Share, then “Add to Home Screen”.', partagerApp: 'Share the app', langueNom: 'Français',
+      orga: 'Organisers area', triTitre: 'Sort it, win it', triTxt: 'A clean festival is everyone\'s job. Here is where each item goes.',
+      quizTitre: 'Eco challenge: 3 questions', quizBravo: 'Well done, you are an Eco-festivalgoer!', quizRate: 'Almost! Try again to earn the badge.',
+      recommencer: 'Try again', signaler: 'Report a cleanliness issue', signalerTxt: 'Full bin, litter, toilets: the eco team will step in.',
+      zone: 'Area', typeSig: 'Issue', details: 'Details (optional)', signalOk: 'Thank you! The team has been alerted.',
+      dechets: 'Litter', poubelle_pleine: 'Full bin', toilettes: 'Toilets', securite: 'Safety', autre: 'Other',
+      ecoPar: 'Eco programme run by', horsLigne: 'Offline: showing the latest saved information.',
+      realisePar: 'App built by', pour: 'for YA-FE 2026', copie: 'Link copied', lienPartage: 'Check out the YA-FE 2026 programme:',
+      ajoutFavori: 'Added to favourites', retraitFavori: 'Removed from favourites', depuis: 'from', fermer: 'Close'
+    }
+  };
+  function t(k) { return (T[langue] && T[langue][k]) || T.fr[k] || k; }
+  function L(o) { if (!o) return ''; if (typeof o === 'string') return o; return o[langue] || o.fr || ''; }
+
+  // ============ Utilitaires ============
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fcfa(n) { return Number(n).toLocaleString('fr-FR').replace(/ | /g, ' ') + ' FCFA'; }
+  function $(sel, r) { return (r || document).querySelector(sel); }
+  function $$(sel, r) { return Array.prototype.slice.call((r || document).querySelectorAll(sel)); }
+  var toastT;
+  function toast(msg) {
+    var old = $('.toast'); if (old) old.remove();
+    var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
+    document.body.appendChild(d); clearTimeout(toastT); toastT = setTimeout(function () { d.remove(); }, 2800);
+  }
+  // Date du jour et heure à Yaoundé, quel que soit le fuseau du téléphone
+  function maintenantYaounde() {
+    var p = {}; new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+    return { jour: p.year + '-' + p.month + '-' + p.day, hm: p.hour + ':' + p.minute };
+  }
+  function jours() {
+    var r = [], d = new Date(C.evenement.debut + 'T12:00:00Z'), fin = new Date(C.evenement.fin + 'T12:00:00Z');
+    while (d <= fin) { r.push(d.toISOString().slice(0, 10)); d = new Date(d.getTime() + 864e5); }
+    return r;
+  }
+  var JOURS = jours();
+  function fmtJour(iso, opts) {
+    return new Date(iso + 'T12:00:00Z').toLocaleDateString(langue === 'en' ? 'en-GB' : 'fr-FR', Object.assign({ timeZone: 'UTC' }, opts || { weekday: 'long', day: 'numeric', month: 'long' }));
+  }
+  function zone(id) { for (var i = 0; i < D.zones.length; i++) if (D.zones[i].id === id) return D.zones[i]; return null; }
+  function wa(numero, texte) { return 'https://wa.me/' + numero + '?text=' + encodeURIComponent(texte); }
+
+  // ============ Icônes ============
+  var P = {
+    accueil: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    programme: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    plan: '<path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3z"/><path d="M9 3v15M15 6v15"/>',
+    exposants: '<path d="M3 9 5 3h14l2 6"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v9h14v-9"/>',
+    infos: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/>',
+    ticket: '<path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H3z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+    micro: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
+    roue: '<circle cx="12" cy="10" r="7"/><circle cx="12" cy="10" r="1.5"/><path d="M12 3v14M5 10h14M7 5l10 10M17 5 7 15M8 22l4-5 4 5"/>',
+    boutique: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+    plat: '<path d="M3 13h18M5 13a7 7 0 0 1 14 0M12 6V4M4 17h16"/>',
+    ballon: '<path d="M12 2a6 6 0 0 1 6 6c0 4-3 7-6 7s-6-3-6-7a6 6 0 0 1 6-6z"/><path d="M12 15l-1 2h2zM12 17c0 2-2 3-2 5"/>',
+    feuille: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/>',
+    croix: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/>',
+    etoile: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+    tel: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
+    wa: '<path d="M3 21l1.7-5A9 9 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/>',
+    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/>',
+    web: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>',
+    fleche: '<path d="m9 18 6-6-6-6"/>', retour: '<path d="m15 18-6-6 6-6"/>',
+    cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/>',
+    partage: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+    loupe: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+    alerte: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    megaphone: '<path d="m3 11 18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+    installer: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>',
+    cadenas: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    medaille: '<circle cx="12" cy="9" r="6"/><path d="m9 14-2 8 5-3 5 3-2-8"/>',
+    poubelle: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+    bracelet: '<ellipse cx="12" cy="12" rx="9" ry="5"/><path d="M3 12v2c0 2.8 4 5 9 5s9-2.2 9-5v-2"/>',
+    famille: '<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 21a6 6 0 0 1 12 0M14 21a4 4 0 0 1 7 0"/>',
+    sortie: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
+  };
+  function ico(n, extra) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || '') + '>' + (P[n] || '') + '</svg>'; }
+  function icoPlein(n) { return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + P[n] + '</svg>'; }
+
+  // ============ Données : base en ligne ou contenus intégrés ============
+  var db = null;
+  if (C.supabaseUrl && C.supabaseAnonKey && window.supabase) {
+    db = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true } });
+  }
+  function programmeIntegre() {
+    var r = [];
+    JOURS.forEach(function (j) {
+      (D.tempsForts[j] || []).concat(D.quotidien).forEach(function (x, i) {
+        r.push({ id: 'p-' + j + '-' + x.h.replace(':', '') + '-' + x.zone + '-' + i, jour: j, h: x.h, zone: x.zone, cat: x.cat, titre: x.titre, texte: x.texte || null, vedette: !!x.vedette, aConfirmer: !!x.aConfirmer });
+      });
+    });
+    return r;
+  }
+  function deLigneProgramme(x) {
+    return { id: x.id, jour: x.jour, h: String(x.heure).slice(0, 5), zone: x.zone, cat: x.categorie, titre: { fr: x.titre_fr, en: x.titre_en || x.titre_fr },
+      texte: x.texte_fr ? { fr: x.texte_fr, en: x.texte_en || x.texte_fr } : null, vedette: x.vedette, aConfirmer: x.a_confirmer };
+  }
+  function deLigneExposant(x) {
+    return { id: x.id, cat: x.categorie, stand: x.stand, nom: x.nom, texte: x.texte_fr ? { fr: x.texte_fr, en: x.texte_en || x.texte_fr } : null, telephone: x.telephone };
+  }
+  var contenu = S.lire('contenu', null) || { programme: programmeIntegre(), exposants: D.exposants, annonces: [{ id: 'a0', texte: D.annonce, urgente: false }] };
+  var horsLigne = false;
+
+  function avecDelai(p, ms) { return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error('delai')); }, ms); })]); }
+  function charger() {
+    if (!db) { contenu = { programme: programmeIntegre(), exposants: D.exposants, annonces: [{ id: 'a0', texte: D.annonce, urgente: false }] }; return Promise.resolve(); }
+    return avecDelai(Promise.all([
+      db.from('programme').select('*').eq('publie', true).order('jour').order('heure'),
+      db.from('exposants').select('*').eq('publie', true).order('nom'),
+      db.from('annonces').select('*').eq('publie', true).order('cree_le', { ascending: false }).limit(3)
+    ]), 9000).then(function (r) {
+      if (r[0].error || r[1].error || r[2].error) throw (r[0].error || r[1].error || r[2].error);
+      contenu = {
+        // Programme encore vide en base : on garde le programme de départ
+        programme: r[0].data.length ? r[0].data.map(deLigneProgramme) : programmeIntegre(),
+        exposants: r[1].data.map(deLigneExposant),
+        annonces: r[2].data.length ? r[2].data.map(function (a) { return { id: a.id, texte: { fr: a.texte_fr, en: a.texte_en || a.texte_fr }, urgente: a.urgente }; }) : [{ id: 'a0', texte: D.annonce, urgente: false }]
+      };
+      S.ecrire('contenu', contenu); horsLigne = false;
+    }).catch(function () { horsLigne = true; });
+  }
+
+  // ============ Favoris ============
+  var favoris = S.lire('favoris', []);
+  function estFavori(id) { return favoris.indexOf(id) !== -1; }
+  function basculerFavori(id) {
+    var i = favoris.indexOf(id);
+    if (i === -1) { favoris.push(id); toast(t('ajoutFavori')); } else { favoris.splice(i, 1); toast(t('retraitFavori')); }
+    S.ecrire('favoris', favoris);
+  }
+
+  // ============ Gabarits communs ============
+  function entete(titre, sous, retour) {
+    return '<header class="entete">' +
+      (retour ? '<a class="rond" href="' + retour + '" aria-label="Retour">' + ico('retour') + '</a><h1>' + esc(titre) + (sous ? '<small>' + esc(sous) + '</small>' : '') + '</h1>'
+              : '<a class="logo" href="#accueil" aria-label="YA-FE, accueil"><b>YA<i>-</i>FE</b><span>Yaoundé<br>en Fête 2026</span></a>' +
+                (titre ? '<h1 class="sr">' + esc(titre) + '</h1>' : '')) +
+      '<button class="langue" type="button" data-langue aria-label="' + esc(t('langueNom')) + '">' + (langue === 'fr' ? 'EN' : 'FR') + '</button></header>' +
+      (horsLigne ? '<div class="hors-ligne">' + esc(t('horsLigne')) + '</div>' : '');
+  }
+  function confettis() {
+    var c = ['#f6b928', '#d7263d', '#ffffff', '#0f8a4a', '#9d7bff'], r = '', g = 7;
+    for (var i = 0; i < 38; i++) {
+      g = (g * 9301 + 49297) % 233280; var x = (g / 233280) * 100;
+      g = (g * 9301 + 49297) % 233280; var y = (g / 233280) * 100;
+      g = (g * 9301 + 49297) % 233280; var a = Math.round((g / 233280) * 180);
+      r += '<rect x="' + x.toFixed(1) + '%" y="' + y.toFixed(1) + '%" width="' + (i % 3 ? 6 : 4) + '" height="' + (i % 3 ? 3 : 9) + '" rx="1" fill="' + c[i % c.length] + '" opacity="' + (i % 4 ? .55 : .9) + '" transform="rotate(' + a + ')" transform-origin="center"/>';
+    }
+    return '<svg class="confettis" aria-hidden="true" preserveAspectRatio="none">' + r + '</svg>';
+  }
+  function pied() {
+    return '<footer class="pied"><div>' + esc(t('realisePar')) + ' <b>' + esc(C.eco.partenaire) + '</b> ' + esc(t('pour')) + '.</div>' +
+      '<div>' + esc(C.evenement.nomLong) + ' · ' + esc(langue === 'en' ? C.evenement.lieuEn : C.evenement.lieu) + ' · <a href="' + C.evenement.siteWeb + '" target="_blank" rel="noopener">ya-fe.com</a></div></footer>';
+  }
+  function badgeZone(z) { var o = zone(z); return o ? '<a class="lien-zone" href="#plan/' + o.id + '"><i style="background:' + o.couleur + '"></i>' + esc(L(o.nom)) + '</a>' : ''; }
+
+  function creneau(x, opts) {
+    opts = opts || {};
+    var now = maintenantYaounde(), etat = '';
+    if (x.jour < now.jour || (x.jour === now.jour && x.h < now.hm && !opts.sansEtat)) etat = (x.jour === now.jour && heurePlus(x.h, 90) > now.hm) ? ' encours' : ' passe';
+    var tags = (x.vedette ? '<span class="tag rouge">' + esc(t('vedette')) + '</span>' : '') + (x.aConfirmer ? '<span class="tag conf">' + esc(t('aConfirmer')) + '</span>' : '');
+    return '<article class="carte creneau' + (x.vedette ? ' vedette' : '') + etat + '">' +
+      '<div class="heure">' + esc(x.h.replace(':', 'h')) + (opts.avecJour ? '<small>' + esc(fmtJour(x.jour, { weekday: 'short', day: 'numeric', month: 'short' })) + '</small>' : '') + '</div>' +
+      '<div class="txt">' + (tags ? '<div class="tags">' + tags + '</div>' : '') + '<b>' + esc(L(x.titre)) + '</b>' + (x.texte ? '<p>' + esc(L(x.texte)) + '</p>' : '') + badgeZone(x.zone) +
+      '<div class="mini"><button type="button" data-ics="' + esc(x.id) + '">' + ico('cal') + esc(t('agenda')) + '</button><button type="button" data-partage="' + esc(x.id) + '">' + ico('partage') + esc(t('partager')) + '</button></div></div>' +
+      '<button class="etoile" type="button" data-favori="' + esc(x.id) + '" aria-pressed="' + estFavori(x.id) + '" aria-label="' + esc(t('favoris')) + '">' + icoPlein('etoile') + '</button></article>';
+  }
+  function heurePlus(hm, min) { var p = hm.split(':'), t2 = +p[0] * 60 + +p[1] + min; return ('0' + Math.floor(t2 / 60) % 24).slice(-2) + ':' + ('0' + t2 % 60).slice(-2); }
+  function trouverCreneau(id) { for (var i = 0; i < contenu.programme.length; i++) if (contenu.programme[i].id === id) return contenu.programme[i]; return null; }
+
+  // ============ Écrans ============
+  var ecrans = {};
+
+  // ---- Accueil ----
+  ecrans.accueil = function () {
+    var now = maintenantYaounde(), avant = now.jour < C.evenement.debut, apres = now.jour > C.evenement.fin;
+    var etat;
+    if (avant) {
+      etat = '<p style="font-weight:700;color:#fff">' + esc(t('ouverture')) + '</p><div class="compte" id="compte">' + ['j', 'h', 'm', 's'].map(function (k) { return '<div><b data-c="' + k + '">–</b><span>' + esc(t(k)) + '</span></div>'; }).join('') + '</div>';
+    } else if (apres) {
+      etat = '<p style="font-weight:700;color:#fff">' + esc(t('merci')) + '</p>';
+    } else {
+      var n = JOURS.indexOf(now.jour) + 1;
+      etat = '<div class="jour-fete"><b>' + n + '</b><span>' + esc(t('jourN')) + ' ' + n + ' ' + esc(t('sur')) + ' ' + JOURS.length + '<br><span class="direct"><i></i>' + esc(t('enCours')) + '</span></span></div>';
+    }
+    var jourRef = avant ? C.evenement.debut : (apres ? C.evenement.fin : now.jour);
+    var ceSoir = contenu.programme.filter(function (x) { return x.jour === jourRef && x.zone === 'podium'; }).sort(function (a, b) { return a.h < b.h ? -1 : 1; });
+    var ann = contenu.annonces[0];
+    var r = [
+      { h: '#programme', i: 'programme', c: 'var(--nuit)', l: t('programme') },
+      { h: '#plan', i: 'plan', c: 'var(--violet)', l: t('plan') },
+      { h: '#exposants', i: 'exposants', c: '#e07b1a', l: t('exposants') },
+      { h: '#billets', i: 'ticket', c: 'var(--rouge)', l: t('billets') },
+      { h: '#eco', i: 'feuille', c: 'var(--vert)', l: t('eco') },
+      { h: '#infos', i: 'tel', c: '#4a5568', l: t('contact') }
+    ];
+    vue.innerHTML = entete(t('accueil')) +
+      '<section class="une">' + confettis() + '<div class="corps"><span class="pastille">' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short' })) + ' → ' + esc(fmtJour(C.evenement.fin, { day: 'numeric', month: 'short', year: 'numeric' })) + '</span>' +
+      '<h2 class="titre-fete">Yaoundé<br><i>en Fête</i></h2><p>' + esc(langue === 'en' ? C.evenement.lieuEn : C.evenement.lieu) + '</p>' + etat + '</div></section>' +
+      (ann ? '<div class="annonce' + (ann.urgente ? ' urgente' : '') + '" role="note">' + ico('megaphone') + '<span>' + esc(L(ann.texte)) + '</span></div>' : '') +
+      '<nav class="raccourcis" aria-label="Raccourcis">' + r.map(function (x) { return '<a href="' + x.h + '"><span style="background:' + x.c + '">' + ico(x.i) + '</span>' + esc(x.l) + '</a>'; }).join('') + '</nav>' +
+      '<h2 class="titre">' + esc(avant ? t('ouvertureJour') : t('ceSoir')) + '<a href="#programme/' + jourRef + '">' + esc(t('voirTout')) + '</a></h2>' +
+      '<div class="pile pad" style="padding-top:0">' + (ceSoir.length ? ceSoir.map(function (x) { return creneau(x); }).join('') : '<div class="carte vide">' + esc(t('rienCeJour')) + '</div>') + '</div>' +
+      '<h2 class="titre">' + esc(t('billets')) + '<a href="#billets">' + esc(t('calcul')) + '</a></h2>' +
+      '<div class="pad" style="padding-top:0"><div class="grille2">' +
+      '<a class="carte" href="#billets" style="text-decoration:none;color:inherit"><b style="font-size:22px;font-weight:800">' + fcfa(C.tarifs.passJour) + '</b><div class="note">' + esc(t('passJour')) + '</div></a>' +
+      '<a class="carte" href="#billets" style="text-decoration:none;color:inherit"><b style="font-size:22px;font-weight:800">' + fcfa(C.tarifs.bracelet) + '</b><div class="note">' + esc(t('braceletT')) + '</div></a></div>' +
+      '<p class="note" style="margin:8px 2px 0">' + esc(t('gratuit')) + ' : ' + esc(t('gratuitTxt').toLowerCase()) + '.</p></div>' +
+      blocInstaller() + pied();
+    if (avant) demarrerCompte();
+  };
+  var compteT;
+  function demarrerCompte() {
+    clearInterval(compteT);
+    var cible = new Date(C.evenement.ouverture).getTime();
+    function maj() {
+      var el = $('#compte'); if (!el) { clearInterval(compteT); return; }
+      var d = Math.max(0, cible - Date.now()), v = { j: Math.floor(d / 864e5), h: Math.floor(d / 36e5) % 24, m: Math.floor(d / 6e4) % 60, s: Math.floor(d / 1e3) % 60 };
+      Object.keys(v).forEach(function (k) { var b = el.querySelector('[data-c=' + k + ']'); if (b) b.textContent = k === 'j' ? v[k] : ('0' + v[k]).slice(-2); });
+      if (d === 0) { clearInterval(compteT); route(); }
+    }
+    maj(); compteT = setInterval(maj, 1000);
+  }
+
+  // ---- Programme ----
+  var filtreCat = 'tout';
+  ecrans.programme = function (param) {
+    var now = maintenantYaounde();
+    var choix = param === 'favoris' ? 'favoris' : (JOURS.indexOf(param) !== -1 ? param : (JOURS.indexOf(now.jour) !== -1 ? now.jour : JOURS[0]));
+    var liste;
+    if (choix === 'favoris') {
+      liste = contenu.programme.filter(function (x) { return estFavori(x.id); });
+    } else {
+      liste = contenu.programme.filter(function (x) { return x.jour === choix && (filtreCat === 'tout' || x.cat === filtreCat); });
+    }
+    liste.sort(function (a, b) { return (a.jour + a.h) < (b.jour + b.h) ? -1 : 1; });
+    var chips = '<a class="jour" href="#programme/favoris" aria-pressed="' + (choix === 'favoris') + '" style="width:64px">' + '<small>★</small><b style="font-size:14px;line-height:1.6">' + favoris.length + '</b><em>' + esc(langue === 'en' ? 'Faves' : 'Favoris') + '</em></a>' +
+      JOURS.map(function (j) {
+        var d = new Date(j + 'T12:00:00Z');
+        return '<a class="jour" href="#programme/' + j + '" aria-pressed="' + (choix === j) + '"' + (j === now.jour ? ' aria-current="date"' : '') + '><small>' + esc(fmtJour(j, { weekday: 'short' }).replace('.', '')) + '</small><b>' + d.getUTCDate() + '</b><em>' + esc(fmtJour(j, { month: 'short' }).replace('.', '')) + '</em></a>';
+      }).join('');
+    var cats = choix === 'favoris' ? '' : '<div class="puces" role="group" aria-label="Filtrer">' + ['tout'].concat(Object.keys(D.cats)).map(function (k) {
+      return '<button class="puce" type="button" data-cat="' + k + '" aria-pressed="' + (filtreCat === k) + '">' + esc(k === 'tout' ? t('tout') : L(D.cats[k])) + '</button>';
+    }).join('') + '</div>';
+    vue.innerHTML = entete(t('programme')) +
+      '<div class="jours" id="jours">' + chips + '</div>' + cats +
+      '<h2 class="titre" style="margin-top:12px">' + esc(choix === 'favoris' ? t('favoris') : fmtJour(choix)) + '</h2>' +
+      '<div class="pile pad" style="padding-top:0">' + (liste.length ? liste.map(function (x) { return creneau(x, { avecJour: choix === 'favoris' }); }).join('')
+        : '<div class="carte vide">' + ico('etoile') + esc(choix === 'favoris' ? t('aucunFavori') : t('rienCeJour')) + '</div>') + '</div>' +
+      (liste.some(function (x) { return x.aConfirmer; }) ? '<p class="note pad" style="padding-top:0">' + esc(langue === 'en' ? 'Items marked TBC are awaiting final confirmation by the organisers.' : 'Les éléments « À confirmer » attendent la validation finale de l\'organisation.') + '</p>' : '');
+    var actif = $('#jours [aria-pressed=true]'); if (actif && actif.scrollIntoView) actif.scrollIntoView({ inline: 'center', block: 'nearest' });
+  };
+
+  // ---- Plan ----
+  ecrans.plan = function (param) {
+    var sel = zone(param);
+    var svg = '<svg viewBox="0 0 360 480" role="img" aria-label="' + esc(t('plan')) + '">' +
+      '<rect x="4" y="4" width="352" height="472" rx="22" fill="#f1eff8" stroke="#d8d4ea" stroke-width="2"/>' +
+      D.zones.map(function (z) {
+        return '<g class="zone' + (sel && sel.id === z.id ? ' active' : '') + '" data-zone="' + z.id + '" tabindex="0" role="button" aria-label="' + esc(L(z.nom)) + '">' +
+          '<rect x="' + z.x + '" y="' + z.y + '" width="' + z.l + '" height="' + z.h + '" rx="12" fill="' + z.couleur + '"/>' +
+          '<g transform="translate(' + (z.x + z.l / 2 - 11) + ',' + (z.y + z.h / 2 - (z.h > 60 ? 20 : 15)) + ')" stroke="#fff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + P[z.icone] + '</g>' +
+          '<text x="' + (z.x + z.l / 2) + '" y="' + (z.y + z.h / 2 + (z.h > 60 ? 18 : 16)) + '" text-anchor="middle" font-size="' + (z.l < 100 ? 10 : 12) + '" font-weight="800" fill="#fff" font-family="Inter,sans-serif">' + esc(L(z.nom).length > 18 && z.l < 130 ? L(z.nom).split(' ')[0] : L(z.nom)) + '</text></g>';
+      }).join('') +
+      D.pointsTri.map(function (p) { return '<g aria-hidden="true"><circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="#0f8a4a" stroke="#fff" stroke-width="2.5"/><path d="M' + (p[0] - 3.5) + ' ' + p[1] + 'l2.5 2.5 4.5-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>'; }).join('') +
+      '</svg>';
+    var prog = sel ? contenu.programme.filter(function (x) { var now = maintenantYaounde(); return x.zone === sel.id && x.jour >= (now.jour < C.evenement.debut ? C.evenement.debut : now.jour); }).sort(function (a, b) { return (a.jour + a.h) < (b.jour + b.h) ? -1 : 1; }).slice(0, 4) : [];
+    vue.innerHTML = entete(t('plan')) +
+      '<div class="plan' + (sel ? ' choisi' : '') + '">' + svg + '</div>' +
+      '<p class="note pad" style="padding-bottom:0">' + esc(t('planIndicatif')) + ' <span style="color:var(--vert);font-weight:700">● ' + esc(t('pointsTri')) + '</span></p>' +
+      (sel ? '<section class="carte fiche-zone" aria-live="polite"><h3><i style="background:' + sel.couleur + '"></i>' + esc(L(sel.nom)) + '</h3><p>' + esc(L(sel.texte)) + '</p>' +
+        (prog.length ? '<div class="pile">' + prog.map(function (x) { return '<div class="note"><b style="color:var(--encre)">' + esc(fmtJour(x.jour, { weekday: 'short', day: 'numeric', month: 'short' })) + ' · ' + esc(x.h.replace(':', 'h')) + '</b> — ' + esc(L(x.titre)) + '</div>'; }).join('') + '</div>' : '') +
+        (sel.id === 'exposants' || sel.id === 'saveurs' ? '<a class="btn petit contour" style="margin-top:10px" href="#exposants">' + esc(t('exposants')) + '</a>' : '') +
+        (sel.id === 'eco' ? '<a class="btn petit vert" style="margin-top:10px" href="#eco">' + esc(t('eco')) + '</a>' : '') +
+        '</section>' : '') +
+      '<div class="legende">' + D.zones.map(function (z) { return '<button type="button" data-zone="' + z.id + '"><i style="background:' + z.couleur + '"></i>' + esc(L(z.nom)) + '</button>'; }).join('') + '</div>' +
+      '<div class="pad"><a class="btn" href="' + C.evenement.itineraire + '" target="_blank" rel="noopener">' + ico('pin') + esc(t('itineraire')) + '</a></div>';
+  };
+
+  // ---- Exposants ----
+  var rechercheExpo = '', catExpo = 'tout';
+  var couleurCat = { artisanat: '#e07b1a', mode: '#7b2cbf', local: '#8a5a2b', beaute: '#d63384', saveurs: '#0f8a4a', services: '#4a5568', eco: '#2e9e5b' };
+  var icoCat = { artisanat: 'boutique', mode: 'boutique', local: 'feuille', beaute: 'etoile', saveurs: 'plat', services: 'tel', eco: 'feuille' };
+  ecrans.exposants = function (param) {
+    if (param === 'demande') return ecranDemandeExposant();
+    vue.innerHTML = entete(t('exposants')) +
+      '<div class="recherche">' + ico('loupe') + '<label class="sr" for="q">' + esc(t('chercher')) + '</label><input id="q" type="search" placeholder="' + esc(t('chercher')) + '" value="' + esc(rechercheExpo) + '" autocomplete="off"></div>' +
+      '<div class="puces" role="group" aria-label="Catégories" style="margin-top:8px">' + ['tout'].concat(Object.keys(D.catsExposants)).map(function (k) {
+        return '<button class="puce" type="button" data-catexpo="' + k + '" aria-pressed="' + (catExpo === k) + '">' + esc(k === 'tout' ? t('tout') : L(D.catsExposants[k])) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="pile pad" id="liste-expo"></div>' +
+      '<div class="pad" style="padding-top:0"><div class="carte pile"><b style="font-size:16px">' + esc(t('devenirExposant')) + '</b><p class="note" style="margin:0">' + esc(langue === 'en' ? 'Showcase your products to thousands of families over the holidays.' : 'Présentez vos produits à des milliers de familles pendant les fêtes.') + '</p><a class="btn or" href="#exposants/demande">' + esc(t('devenirExposant')) + '</a></div></div>';
+    listerExposants();
+    $('#q').addEventListener('input', function (e) { rechercheExpo = e.target.value; listerExposants(); });
+  };
+  function sansAccents(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function listerExposants() {
+    var q = sansAccents(rechercheExpo.trim());
+    var l = contenu.exposants.filter(function (x) {
+      return (catExpo === 'tout' || x.cat === catExpo) && (!q || sansAccents(L(x.nom) + ' ' + L(x.texte) + ' ' + (x.stand || '') + ' ' + L(D.catsExposants[x.cat])).indexOf(q) !== -1);
+    });
+    var cible = $('#liste-expo'); if (!cible) return;
+    if (!contenu.exposants.length) { cible.innerHTML = '<div class="carte vide">' + ico('exposants') + esc(t('expoVide')) + '</div>'; return; }
+    cible.innerHTML = l.length ? l.map(function (x) {
+      var zid = D.zoneDeCat[x.cat] || 'exposants';
+      return '<article class="carte expo"><span class="ico" style="background:' + (couleurCat[x.cat] || 'var(--nuit)') + '">' + ico(icoCat[x.cat] || 'boutique') + '</span><div class="txt"><b>' + esc(L(x.nom)) + '</b>' +
+        '<span class="meta">' + esc(L(D.catsExposants[x.cat])) + '</span>' + (x.texte ? '<p>' + esc(L(x.texte)) + '</p>' : '') +
+        '<div class="mini"><a href="#plan/' + zid + '">' + ico('pin') + esc(t('voirPlan')) + '</a>' + (x.telephone ? '<a href="tel:' + esc(x.telephone.replace(/\s/g, '')) + '">' + ico('tel') + esc(x.telephone) + '</a>' : '') + '</div></div>' +
+        (x.stand ? '<span class="stand">' + esc(x.stand) + '</span>' : '') + '</article>';
+    }).join('') : '<div class="carte vide">' + esc(t('aucunResultat')) + '</div>';
+  }
+  function ecranDemandeExposant() {
+    vue.innerHTML = entete(t('devenirExposant'), 'YA-FE 2026', '#exposants') +
+      '<form class="pad" id="f-expo" novalidate>' +
+      champ('entreprise', t('entreprise'), 'text', true, 120) + champ('contact', t('nomContact'), 'text', true, 80) + champ('telephone', t('tel'), 'tel', true, 20, '+237 6XX XX XX XX') +
+      '<label class="champ">' + esc(t('categorie')) + ' *<select name="categorie" required>' + Object.keys(D.catsExposants).map(function (k) { return '<option value="' + k + '">' + esc(L(D.catsExposants[k])) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="champ">' + esc(t('message')) + '<textarea name="message" maxlength="600"></textarea></label>' +
+      '<p class="erreur" id="err" role="alert"></p><button class="btn or" type="submit">' + esc(t('envoyer')) + '</button>' +
+      '<p class="note">' + esc(langue === 'en' ? 'Your request goes directly to the YA-FE organisers.' : 'Votre demande est transmise directement à l\'organisation de YA-FE.') + '</p></form>';
+    $('#f-expo').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = e.target, v = donneesForm(f), err = $('#err');
+      if (!v.entreprise || !v.contact || !v.telephone) { err.textContent = t('champsManquants'); return; }
+      var tel = v.telephone.replace(/[^+0-9 ]/g, '').trim();
+      if (!/^[+0-9 ]{8,20}$/.test(tel)) { err.textContent = t('telInvalide'); return; }
+      err.textContent = '';
+      var texte = 'Demande exposant YA-FE 2026\nEntreprise : ' + v.entreprise + '\nContact : ' + v.contact + '\nTéléphone : ' + tel + '\nCatégorie : ' + L(D.catsExposants[v.categorie]) + (v.message ? '\nActivité : ' + v.message : '');
+      envoyer('demandes_exposant', { entreprise: v.entreprise, contact: v.contact, telephone: tel, categorie: v.categorie, message: v.message || null }, f,
+        function () { succes(t('demandeOk'), '#exposants'); },
+        function () { window.open(wa(C.contact.whatsapp, texte), '_blank', 'noopener'); succes(t('demandeWa'), '#exposants'); });
+    });
+  }
+  function champ(nom, label, type, requis, max, ph) {
+    return '<label class="champ">' + esc(label) + (requis ? ' *' : '') + '<input name="' + nom + '" type="' + type + '"' + (requis ? ' required' : '') + ' maxlength="' + max + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (type === 'tel' ? ' inputmode="tel" autocomplete="tel"' : '') + '></label>';
+  }
+  function donneesForm(f) { var o = {}; new FormData(f).forEach(function (v, k) { o[k] = typeof v === 'string' ? v.trim() : v; }); return o; }
+  // Envoi en base si elle est branchée ; sinon (ou en cas d'échec) repli WhatsApp
+  function envoyer(table, ligne, form, ok, repli) {
+    var b = form && form.querySelector('[type=submit]'); if (b) b.disabled = true;
+    if (!db) { repli(); return; }
+    avecDelai(db.from(table).insert(ligne), 9000).then(function (r) { if (r.error) throw r.error; ok(); })
+      .catch(function () { if (b) b.disabled = false; repli(); });
+  }
+  function succes(msg, retour) {
+    vue.innerHTML = entete('', '', retour) + '<div class="pad"><div class="carte badge-eco"><div class="medaille" style="background:var(--nuit);box-shadow:0 0 0 6px var(--nuit-c),0 0 0 9px var(--or)">' + ico('etoile') + '</div><b style="font-size:18px">' + esc(msg) + '</b><a class="btn" href="' + retour + '">OK</a></div></div>';
+  }
+
+  // ---- Billets ----
+  var calc = S.lire('calc', { a: 2, p: 1, v: 2 });
+  ecrans.billets = function () {
+    vue.innerHTML = entete(t('billets'), C.evenement.nom, '#accueil') +
+      '<div class="pile pad">' +
+      '<div class="carte tarif"><span class="bracelet" style="background:var(--nuit-c);color:var(--nuit)">' + ico('ticket') + '</span><div class="txt"><b>' + esc(t('passJour')) + '</b><span>' + esc(t('passJourTxt')) + '</span></div><div class="prix">' + Number(C.tarifs.passJour).toLocaleString('fr-FR') + '<small> FCFA</small></div></div>' +
+      '<div class="carte tarif"><span class="bracelet" style="background:var(--or-c);color:#8a6200">' + ico('bracelet') + '</span><div class="txt"><b>' + esc(t('braceletT')) + '</b><span>' + esc(t('braceletTxt')) + '</span></div><div class="prix">' + Number(C.tarifs.bracelet).toLocaleString('fr-FR') + '<small> FCFA</small></div></div>' +
+      '<div class="carte tarif"><span class="bracelet" style="background:var(--vert-c);color:var(--vert)">' + ico('famille') + '</span><div class="txt"><b>' + esc(t('gratuit')) + '</b><span>' + esc(t('gratuitTxt')) + '</span></div><div class="prix" style="color:var(--vert)">0<small> FCFA</small></div></div>' +
+      '<div class="info">' + ico('info') + '<p>' + esc(t('billetsOu')) + '</p></div></div>' +
+      '<h2 class="titre">' + esc(t('calcul')) + '</h2>' +
+      '<div class="pad" style="padding-top:0"><div class="carte">' +
+      compteur('a', t('adultes'), fcfa(C.tarifs.passJour) + ' / ' + (langue === 'en' ? 'visit' : 'visite')) + compteur('p', t('petits'), t('gratuit')) + compteur('v', t('visites'), '1 → ' + JOURS.length) +
+      '</div><div class="resultat" id="res" style="margin-top:10px" aria-live="polite"></div></div>';
+    majCalc();
+  };
+  function compteur(k, label, sous) {
+    return '<div class="compteur"><div>' + esc(label) + '<small>' + esc(sous) + '</small></div><div class="qte"><button type="button" data-moins="' + k + '" aria-label="−">−</button><output id="o-' + k + '">' + calc[k] + '</output><button type="button" data-plus="' + k + '" aria-label="+">+</button></div></div>';
+  }
+  function majCalc() {
+    ['a', 'p', 'v'].forEach(function (k) { var o = $('#o-' + k); if (o) o.textContent = calc[k]; });
+    var res = $('#res'); if (!res) return;
+    var pass = calc.a * calc.v * C.tarifs.passJour, brac = calc.a * C.tarifs.bracelet, best = Math.min(pass, brac), n = calc.a + calc.p;
+    var conseil = calc.a === 0 ? '' : (brac < pass ? t('conseilBracelet') + ' ' + fcfa(pass - brac) + '.' : (brac === pass ? t('egal') : t('conseilPass')));
+    res.innerHTML = '<p>' + esc(t('totalPour')) + ' ' + n + ' ' + esc(n > 1 ? t('personnes') : t('personne')) + '</p><div class="total">' + fcfa(best) + '</div>' +
+      (conseil ? '<p>' + esc(conseil) + '</p>' : '') + (calc.p ? '<p>' + calc.p + ' × ' + esc(t('gratuit').toLowerCase()) + ' (−' + C.tarifs.gratuitMoinsDe + ' ' + (langue === 'en' ? 'yrs' : 'ans') + ')</p>' : '');
+    S.ecrire('calc', calc);
+  }
+
+  // ---- Infos ----
+  ecrans.infos = function () {
+    var e = C.evenement;
+    vue.innerHTML = entete(t('infos')) +
+      '<div class="pile pad">' +
+      '<div class="carte pile" style="gap:8px">' +
+      '<div><span class="meta">' + esc(t('quand')) + '</span><br><b>' + esc(fmtJour(e.debut, { day: 'numeric', month: 'long', year: 'numeric' })) + ' → ' + esc(fmtJour(e.fin, { day: 'numeric', month: 'long', year: 'numeric' })) + '</b></div>' +
+      '<div><span class="meta">' + esc(t('ou')) + '</span><br><b>' + esc(langue === 'en' ? e.lieuEn : e.lieu) + '</b></div>' +
+      '<div><span class="meta">' + esc(t('horaires')) + '</span><br><b>' + esc(e.horaires ? L(e.horaires) : t('horairesAC')) + '</b></div>' +
+      '<a class="btn petit contour" style="width:100%" href="' + e.itineraire + '" target="_blank" rel="noopener">' + ico('pin') + esc(t('itineraire')) + '</a></div>' +
+      lienLigne('#billets', 'ticket', t('billets'), fcfa(C.tarifs.passJour) + ' · ' + fcfa(C.tarifs.bracelet)) +
+      lienLigne('#eco', 'feuille', t('eco'), t('triTitre')) +
+      '</div>' +
+      '<h2 class="titre">' + esc(t('contact')) + '</h2><div class="pile pad" style="padding-top:0">' +
+      lienLigne('tel:' + C.contact.telephone.replace(/\s/g, ''), 'tel', t('appeler'), C.contact.telephone) +
+      lienLigne(wa(C.contact.whatsapp, 'Bonjour YA-FE, '), 'wa', t('ecrireWa'), C.contact.telephone, true) +
+      lienLigne('mailto:' + C.contact.email, 'mail', t('ecrireMail'), C.contact.email) +
+      lienLigne(e.siteWeb, 'web', t('siteOfficiel'), 'ya-fe.com', true) + '</div>' +
+      '<h2 class="titre">' + esc(t('faq')) + '</h2><div class="pile pad" style="padding-top:0">' +
+      D.faq.map(function (f) { return '<details class="faq"><summary>' + esc(L(f.q)) + '</summary><p>' + esc(L(f.r)) + '</p></details>'; }).join('') + '</div>' +
+      '<h2 class="titre">' + esc(t('avis')) + '</h2><div class="pad" style="padding-top:0">' + blocAvis() + '</div>' +
+      blocInstaller() +
+      '<div class="pad"><a class="ligne-lien" href="#orga"><span class="ico">' + ico('cadenas') + '</span><span class="txt"><b>' + esc(t('orga')) + '</b></span>' + ico('fleche') + '</a></div>' +
+      pied();
+    brancherAvis();
+  };
+  function lienLigne(href, i, titre, sous, externe) {
+    return '<a class="ligne-lien" href="' + esc(href) + '"' + (externe ? ' target="_blank" rel="noopener"' : '') + '><span class="ico">' + ico(i) + '</span><span class="txt"><b>' + esc(titre) + '</b>' + (sous ? '<span>' + esc(sous) + '</span>' : '') + '</span>' + ico('fleche') + '</a>';
+  }
+  function blocAvis() {
+    if (S.lire('avisDonne', false)) return '<div class="carte vide">' + ico('etoile') + esc(t('avisOk')) + '</div>';
+    return '<form class="carte" id="f-avis"><p style="margin:0;text-align:center;font-weight:700">' + esc(t('avisTxt')) + '</p><div class="etoiles" role="radiogroup">' +
+      [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-note="' + n + '" aria-pressed="false" aria-label="' + n + '/5">' + icoPlein('etoile') + '</button>'; }).join('') + '</div>' +
+      '<label class="champ">' + esc(t('avisCom')) + '<textarea name="commentaire" maxlength="500" rows="2"></textarea></label><button class="btn" type="submit" disabled>' + esc(t('envoyer')) + '</button></form>';
+  }
+  function brancherAvis() {
+    var f = $('#f-avis'); if (!f) return; var note = 0;
+    $$('[data-note]', f).forEach(function (b) {
+      b.addEventListener('click', function () {
+        note = +b.dataset.note;
+        $$('[data-note]', f).forEach(function (x) { x.setAttribute('aria-pressed', +x.dataset.note <= note); });
+        f.querySelector('[type=submit]').disabled = false;
+      });
+    });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); if (!note) return;
+      var com = f.commentaire.value.trim();
+      function fin() { S.ecrire('avisDonne', true); toast(t('avisOk')); f.outerHTML = blocAvis(); }
+      envoyer('avis', { note: note, commentaire: com || null, langue: langue }, f, fin, function () {
+        if (com || note <= 2) window.open(wa(C.contact.whatsapp, 'Avis YA-FE 2026 : ' + note + '/5' + (com ? '\n' + com : '')), '_blank', 'noopener');
+        fin();
+      });
+    });
+  }
+
+  // ---- Installer / partager ----
+  var invite = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); invite = e; });
+  function estInstallee() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone; }
+  function blocInstaller() {
+    if (estInstallee()) return '<div class="pad"><button class="btn contour" type="button" data-partager-app>' + ico('partage') + esc(t('partagerApp')) + '</button></div>';
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    return '<div class="pad"><div class="carte pile"><b>' + esc(t('installer')) + '</b><p class="note" style="margin:0">' + esc(t('installerTxt')) + (ios ? ' ' + esc(t('installerIos')) : '') + '</p>' +
+      '<div class="rangee">' + (ios ? '' : '<button class="btn petit" type="button" data-installer>' + ico('installer') + esc(t('installer')) + '</button>') +
+      '<button class="btn petit contour" type="button" data-partager-app>' + ico('partage') + esc(t('partagerApp')) + '</button></div></div></div>';
+  }
+  function partager(texte, url) {
+    if (navigator.share) { navigator.share({ title: 'YA-FE 2026', text: texte, url: url }).catch(function () {}); return; }
+    window.open('https://wa.me/?text=' + encodeURIComponent(texte + ' ' + url), '_blank', 'noopener');
+  }
+  function urlApp() { return C.urlPublique || (location.origin + location.pathname); }
+
+  // ---- Agenda (.ics) ----
+  function telechargerIcs(x) {
+    var p = x.jour.split('-'), h = x.h.split(':');
+    // Yaoundé = UTC+1 toute l'année
+    var debut = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], +h[0] - 1, +h[1])), fin = new Date(debut.getTime() + 36e5);
+    function f(d) { return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+    var z = zone(x.zone);
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//YA-FE Connect//FR', 'BEGIN:VEVENT', 'UID:' + x.id + '@yafe', 'DTSTAMP:' + f(new Date()), 'DTSTART:' + f(debut), 'DTEND:' + f(fin),
+      'SUMMARY:' + ('YA-FE · ' + L(x.titre)).replace(/[,;]/g, ' '), 'LOCATION:' + (C.evenement.lieu + (z ? ' - ' + L(z.nom) : '')).replace(/[,;]/g, ' '),
+      'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:YA-FE', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'yafe-' + x.jour + '-' + x.h.replace(':', 'h') + '.ics';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // ---- Éco-festival ----
+  var quizEtat = { i: 0, score: 0, fini: false };
+  ecrans.eco = function (param) {
+    if (param === 'signaler') return ecranSignaler();
+    var badge = S.lire('badgeEco', false);
+    vue.innerHTML = entete(t('eco'), C.eco.partenaire, '#accueil') +
+      '<section class="eco-tete"><h2 class="titre-fete">' + esc(t('triTitre')) + '</h2><p>' + esc(t('triTxt')) + '</p></section>' +
+      '<div class="pile pad">' + D.tri.map(function (b) { return '<div class="carte bac"><i style="background:' + b.couleur + '"></i><div><b>' + esc(L(b.bac)) + '</b><span>' + esc(L(b.ex)) + '</span></div></div>'; }).join('') +
+      '<a class="btn petit contour" style="width:100%" href="#plan/eco">' + ico('plan') + esc(t('pointsTri')) + '</a></div>' +
+      '<h2 class="titre">' + esc(t('quizTitre')) + '</h2><div class="pad" style="padding-top:0" id="quiz">' + (badge ? badgeEco() : quizHtml()) + '</div>' +
+      '<h2 class="titre">' + esc(t('signaler')) + '</h2><div class="pad" style="padding-top:0"><div class="carte pile"><p class="note" style="margin:0">' + esc(t('signalerTxt')) + '</p><a class="btn rouge" href="#eco/signaler">' + ico('alerte') + esc(t('signaler')) + '</a></div></div>' +
+      '<p class="note pad">' + esc(t('ecoPar')) + ' <b>' + esc(C.eco.partenaire) + '</b> · <a href="mailto:' + C.eco.email + '">' + esc(C.eco.email) + '</a></p>';
+  };
+  function quizHtml() {
+    if (quizEtat.fini) return '<div class="carte pile" style="text-align:center"><b>' + esc(t('quizRate')) + ' (' + quizEtat.score + '/' + D.quiz.length + ')</b><button class="btn" type="button" data-quiz-reset>' + esc(t('recommencer')) + '</button></div>';
+    var q = D.quiz[quizEtat.i];
+    return '<div class="carte"><p class="meta" style="margin:0 0 4px">' + (quizEtat.i + 1) + ' / ' + D.quiz.length + '</p><p class="quiz-q">' + esc(L(q.q)) + '</p><div class="quiz-choix">' +
+      q.choix.map(function (c, k) { return '<button type="button" data-rep="' + k + '"><i style="background:' + D.tri[c].couleur + '"></i>' + esc(L(D.tri[c].bac)) + '</button>'; }).join('') + '</div></div>';
+  }
+  function badgeEco() {
+    return '<div class="carte badge-eco"><div class="medaille">' + ico('feuille') + '</div><b style="font-size:18px">' + esc(t('quizBravo')) + '</b><span class="tag" style="align-self:center;background:var(--vert-c);color:var(--vert)">YA-FE 2026</span>' +
+      '<button class="btn vert petit" type="button" data-partage-badge>' + ico('partage') + esc(t('partager')) + '</button></div>';
+  }
+  function repondreQuiz(k, bouton) {
+    var q = D.quiz[quizEtat.i], bon = k === q.bon;
+    $$('[data-rep]').forEach(function (b) { b.disabled = true; if (+b.dataset.rep === q.bon) b.classList.add('bon'); });
+    if (!bon) bouton.classList.add('faux'); else quizEtat.score++;
+    setTimeout(function () {
+      quizEtat.i++;
+      if (quizEtat.i >= D.quiz.length) {
+        if (quizEtat.score === D.quiz.length) { S.ecrire('badgeEco', true); $('#quiz').innerHTML = badgeEco(); return; }
+        quizEtat.fini = true;
+      }
+      $('#quiz').innerHTML = quizHtml();
+    }, 900);
+  }
+  function ecranSignaler() {
+    var types = ['dechets', 'poubelle_pleine', 'toilettes', 'securite', 'autre'];
+    vue.innerHTML = entete(t('signaler'), t('eco'), '#eco') +
+      '<form class="pad" id="f-sig" novalidate>' +
+      '<label class="champ">' + esc(t('zone')) + ' *<select name="zone" required>' + D.zones.map(function (z) { return '<option value="' + z.id + '">' + esc(L(z.nom)) + '</option>'; }).join('') + '</select></label>' +
+      '<fieldset style="border:0;padding:0;margin:0"><legend style="font-size:13px;font-weight:700;margin-bottom:6px">' + esc(t('typeSig')) + ' *</legend><div class="puces" style="padding:0;flex-wrap:wrap">' +
+      types.map(function (k, i) { return '<button class="puce" type="button" data-type="' + k + '" aria-pressed="' + (i === 0) + '">' + esc(t(k)) + '</button>'; }).join('') + '</div></fieldset>' +
+      '<label class="champ">' + esc(t('details')) + '<textarea name="details" maxlength="300" rows="2"></textarea></label>' +
+      '<button class="btn rouge" type="submit">' + ico('alerte') + esc(t('envoyer')) + '</button></form>';
+    var f = $('#f-sig'), type = 'dechets';
+    $$('[data-type]', f).forEach(function (b) { b.addEventListener('click', function () { type = b.dataset.type; $$('[data-type]', f).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); }); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = donneesForm(f), z = zone(v.zone);
+      var texte = 'Signalement YA-FE 2026\nEspace : ' + L(z.nom) + '\nProblème : ' + T.fr[type] + (v.details ? '\nPrécisions : ' + v.details : '');
+      envoyer('signalements', { zone: v.zone, type: type, details: v.details || null }, f,
+        function () { succes(t('signalOk'), '#eco'); },
+        function () { window.open(wa(C.eco.whatsapp, texte), '_blank', 'noopener'); succes(t('signalOk'), '#eco'); });
+    });
+  }
+
+  // ============ Espace organisation ============
+  var ongletAdm = 'annonces', session = null;
+  var TABLES = {
+    annonces: { titre: 'Annonces', ordre: ['cree_le', false], champs: [
+      { n: 'texte_fr', l: 'Texte (français)', type: 'textarea', req: true, max: 300 }, { n: 'texte_en', l: 'Texte (anglais)', type: 'textarea', max: 300 },
+      { n: 'urgente', l: 'Urgente (bandeau rouge)', type: 'bool' }, { n: 'publie', l: 'Publiée', type: 'bool', def: true }],
+      resume: function (x) { return x.texte_fr; }, meta: function (x) { return (x.urgente ? 'URGENTE · ' : '') + new Date(x.cree_le).toLocaleString('fr-FR'); } },
+    programme: { titre: 'Programme', ordre: ['jour', true], champs: [
+      { n: 'jour', l: 'Jour', type: 'jour', req: true }, { n: 'heure', l: 'Heure', type: 'time', req: true },
+      { n: 'zone', l: 'Espace', type: 'select', req: true, options: function () { return D.zones.map(function (z) { return [z.id, z.nom.fr]; }); } },
+      { n: 'categorie', l: 'Catégorie', type: 'select', req: true, options: function () { return Object.keys(D.cats).map(function (k) { return [k, D.cats[k].fr]; }); } },
+      { n: 'titre_fr', l: 'Titre (français)', req: true, max: 120 }, { n: 'titre_en', l: 'Titre (anglais)', max: 120 },
+      { n: 'texte_fr', l: 'Description (français)', type: 'textarea', max: 400 }, { n: 'texte_en', l: 'Description (anglais)', type: 'textarea', max: 400 },
+      { n: 'vedette', l: 'Temps fort', type: 'bool' }, { n: 'a_confirmer', l: 'À confirmer', type: 'bool' }, { n: 'publie', l: 'Publié', type: 'bool', def: true }],
+      resume: function (x) { return x.titre_fr; }, meta: function (x) { return fmtJour(x.jour, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + String(x.heure).slice(0, 5) + ' · ' + (zone(x.zone) ? zone(x.zone).nom.fr : x.zone) + (x.publie ? '' : ' · non publié'); } },
+    exposants: { titre: 'Exposants', ordre: ['nom', true], champs: [
+      { n: 'nom', l: 'Nom', req: true, max: 120 },
+      { n: 'categorie', l: 'Catégorie', type: 'select', req: true, options: function () { return Object.keys(D.catsExposants).map(function (k) { return [k, D.catsExposants[k].fr]; }); } },
+      { n: 'stand', l: 'Stand', max: 20 }, { n: 'telephone', l: 'Téléphone public', max: 30 },
+      { n: 'texte_fr', l: 'Description (français)', type: 'textarea', max: 300 }, { n: 'texte_en', l: 'Description (anglais)', type: 'textarea', max: 300 },
+      { n: 'publie', l: 'Publié', type: 'bool', def: true }],
+      resume: function (x) { return x.nom; }, meta: function (x) { return (D.catsExposants[x.categorie] ? D.catsExposants[x.categorie].fr : '') + (x.stand ? ' · stand ' + x.stand : '') + (x.publie ? '' : ' · non publié'); } }
+  };
+  ecrans.orga = function (param) {
+    if (!db) {
+      vue.innerHTML = entete(t('orga'), '', '#infos') + '<div class="pile pad"><div class="info or">' + ico('cadenas') + '<p>L\'espace organisation s\'active dès que la base de données YA-FE est branchée (adresse et clé publique dans <b>js/config.js</b>). Voir <b>docs/mise-en-ligne.md</b>.</p></div>' +
+        '<div class="carte note">En attendant, l\'application fonctionne déjà : les demandes d\'exposants, les avis et les signalements arrivent par WhatsApp à l\'organisation et à l\'équipe éco.</div></div>';
+      return;
+    }
+    db.auth.getSession().then(function (r) {
+      session = r.data && r.data.session;
+      if (!session) return ecranConnexion();
+      db.rpc('est_organisateur').then(function (x) {
+        if (!x.data) { vue.innerHTML = entete(t('orga'), '', '#infos') + '<div class="pad"><div class="info rouge">' + ico('alerte') + '<p>Ce compte n\'est pas enregistré comme organisateur.</p></div><button class="btn contour" style="margin-top:12px" type="button" data-deconnexion>Se déconnecter</button></div>'; return; }
+        if (param && TABLES[param] || ['demandes', 'avis', 'signalements'].indexOf(param) !== -1) ongletAdm = param;
+        ecranAdmin();
+      });
+    });
+  };
+  function ecranConnexion() {
+    vue.innerHTML = entete(t('orga'), 'Connexion', '#infos') +
+      '<form class="pad" id="f-cnx"><label class="champ">E-mail<input name="email" type="email" required autocomplete="username"></label>' +
+      '<label class="champ">Mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label><p class="erreur" id="err" role="alert"></p>' +
+      '<button class="btn" type="submit">' + ico('cadenas') + 'Se connecter</button></form>';
+    $('#f-cnx').addEventListener('submit', function (e) {
+      e.preventDefault(); var f = e.target, b = f.querySelector('button'); b.disabled = true;
+      db.auth.signInWithPassword({ email: f.email.value.trim(), password: f.mdp.value }).then(function (r) {
+        b.disabled = false; if (r.error) { $('#err').textContent = 'Identifiants incorrects.'; return; } route();
+      });
+    });
+  }
+  function ecranAdmin() {
+    var onglets = [['annonces', 'Annonces'], ['programme', 'Programme'], ['exposants', 'Exposants'], ['demandes', 'Demandes'], ['signalements', 'Signalements'], ['avis', 'Avis']];
+    vue.innerHTML = entete(t('orga'), session.user.email, '#infos') +
+      '<div class="onglets-adm" role="tablist">' + onglets.map(function (o) { return '<button type="button" data-adm="' + o[0] + '" aria-pressed="' + (ongletAdm === o[0]) + '">' + o[1] + '<span class="nb" data-nb="' + o[0] + '" hidden></span></button>'; }).join('') + '</div>' +
+      '<div id="adm" class="pile pad"><div class="vide">…</div></div>' +
+      '<div class="pad"><button class="btn contour petit" type="button" data-deconnexion>' + ico('sortie') + 'Se déconnecter</button></div>';
+    compteurs();
+    if (TABLES[ongletAdm]) admListe(ongletAdm); else if (ongletAdm === 'demandes') admDemandes(); else if (ongletAdm === 'signalements') admSignalements(); else admAvis();
+  }
+  function compteurs() {
+    db.from('demandes_exposant').select('id', { count: 'exact', head: true }).eq('statut', 'nouvelle').then(function (r) { var b = $('[data-nb=demandes]'); if (b && r.count) { b.textContent = r.count; b.hidden = false; } });
+    db.from('signalements').select('id', { count: 'exact', head: true }).eq('traite', false).then(function (r) { var b = $('[data-nb=signalements]'); if (b && r.count) { b.textContent = r.count; b.hidden = false; } });
+  }
+  function admListe(nom) {
+    var cfg = TABLES[nom], cible = $('#adm');
+    db.from(nom).select('*').order(cfg.ordre[0], { ascending: cfg.ordre[1] }).order(nom === 'programme' ? 'heure' : 'id').then(function (r) {
+      if (r.error) { cible.innerHTML = '<div class="info rouge">' + esc(r.error.message) + '</div>'; return; }
+      var html = '<button class="btn or" type="button" data-nouveau="' + nom + '">+ Ajouter</button>';
+      if (nom === 'programme' && !r.data.length) html += '<div class="carte pile"><b>Programme vide en base</b><p class="note" style="margin:0">Le public voit le programme de départ. Importez-le pour le modifier ligne par ligne.</p><button class="btn petit contour" type="button" data-importer>Importer le programme de départ (' + programmeIntegre().length + ' lignes)</button></div>';
+      html += r.data.length ? r.data.map(function (x) {
+        return '<article class="carte ligne-adm"><div class="haut"><b>' + esc(cfg.resume(x)) + '</b></div><span class="meta">' + esc(cfg.meta(x)) + '</span>' +
+          '<div class="mini"><button type="button" data-modifier="' + nom + '" data-id="' + x.id + '">Modifier</button><button type="button" data-basculer="' + nom + '" data-id="' + x.id + '" data-val="' + !x.publie + '">' + (x.publie ? 'Masquer' : 'Publier') + '</button><button type="button" data-supprimer="' + nom + '" data-id="' + x.id + '" style="color:var(--rouge)">Supprimer</button></div></article>';
+      }).join('') : '<div class="carte vide">Aucune ligne pour l\'instant.</div>';
+      cible.innerHTML = html;
+      cible._lignes = r.data;
+    });
+  }
+  function admFormulaire(nom, ligne) {
+    var cfg = TABLES[nom], x = ligne || {};
+    var html = '<form class="carte" id="f-adm"><b style="font-size:16px">' + (ligne ? 'Modifier' : 'Ajouter') + ' · ' + cfg.titre + '</b>' + cfg.champs.map(function (c) {
+      var v = x[c.n] != null ? x[c.n] : (c.def != null ? c.def : '');
+      if (c.type === 'bool') return '<label class="case"><input type="checkbox" name="' + c.n + '"' + (v ? ' checked' : '') + '>' + esc(c.l) + '</label>';
+      if (c.type === 'textarea') return '<label class="champ">' + esc(c.l) + (c.req ? ' *' : '') + '<textarea name="' + c.n + '" maxlength="' + c.max + '"' + (c.req ? ' required' : '') + ' rows="2">' + esc(v) + '</textarea></label>';
+      if (c.type === 'select' || c.type === 'jour') {
+        var opts = c.type === 'jour' ? JOURS.map(function (j) { return [j, fmtJour(j, { weekday: 'short', day: 'numeric', month: 'short' })]; }) : c.options();
+        return '<label class="champ">' + esc(c.l) + (c.req ? ' *' : '') + '<select name="' + c.n + '"' + (c.req ? ' required' : '') + '>' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+      }
+      if (c.type === 'time') v = String(v).slice(0, 5);
+      return '<label class="champ">' + esc(c.l) + (c.req ? ' *' : '') + '<input name="' + c.n + '" type="' + (c.type || 'text') + '"' + (c.max ? ' maxlength="' + c.max + '"' : '') + (c.req ? ' required' : '') + ' value="' + esc(v) + '"></label>';
+    }).join('') + '<p class="erreur" id="err-adm" role="alert"></p><div class="rangee"><button class="btn petit" type="submit">Enregistrer</button><button class="btn petit contour" type="button" data-annuler>Annuler</button></div></form>';
+    $('#adm').innerHTML = html; window.scrollTo(0, 0);
+    $('#f-adm').addEventListener('submit', function (e) {
+      e.preventDefault(); var f = e.target, o = {};
+      cfg.champs.forEach(function (c) {
+        if (c.type === 'bool') o[c.n] = f[c.n].checked;
+        else { var val = f[c.n].value.trim(); o[c.n] = val === '' ? null : val; }
+      });
+      if (nom !== 'annonces') o.maj_le = new Date().toISOString();
+      var manque = cfg.champs.filter(function (c) { return c.req && !o[c.n]; });
+      if (manque.length) { $('#err-adm').textContent = 'Champ obligatoire : ' + manque[0].l; return; }
+      var req = ligne ? db.from(nom).update(o).eq('id', ligne.id) : db.from(nom).insert(o);
+      req.then(function (r) { if (r.error) { $('#err-adm').textContent = r.error.message; return; } toast('Enregistré'); admListe(nom); charger(); });
+    });
+  }
+  function admDemandes() {
+    db.from('demandes_exposant').select('*').order('cree_le', { ascending: false }).then(function (r) {
+      var c = $('#adm'); if (r.error) { c.innerHTML = '<div class="info rouge">' + esc(r.error.message) + '</div>'; return; }
+      c._lignes = r.data;
+      c.innerHTML = (r.data.length ? '<button class="btn petit contour" type="button" data-csv="demandes_exposant">Exporter en CSV</button>' : '') + (r.data.length ? r.data.map(function (x) {
+        return '<article class="carte ligne-adm"><div class="haut"><b>' + esc(x.entreprise) + '</b><span class="statut st-' + x.statut + '">' + x.statut + '</span></div>' +
+          '<span class="meta">' + esc(x.contact) + ' · <a href="tel:' + esc(x.telephone.replace(/\s/g, '')) + '">' + esc(x.telephone) + '</a> · ' + esc(D.catsExposants[x.categorie].fr) + ' · ' + new Date(x.cree_le).toLocaleDateString('fr-FR') + '</span>' +
+          (x.message ? '<p class="note" style="margin:4px 0 0">' + esc(x.message) + '</p>' : '') +
+          '<div class="mini"><a href="' + wa(x.telephone.replace(/[^0-9]/g, ''), 'Bonjour ' + x.contact + ', ici l\'organisation de YA-FE 2026 au sujet de votre demande d\'exposant.') + '" target="_blank" rel="noopener">' + ico('wa') + 'WhatsApp</a>' +
+          ['contactee', 'acceptee', 'refusee'].map(function (s) { return '<button type="button" data-statut="' + s + '" data-id="' + x.id + '">' + s + '</button>'; }).join('') + '</div></article>';
+      }).join('') : '<div class="carte vide">Aucune demande pour l\'instant.</div>');
+    });
+  }
+  function admSignalements() {
+    db.from('signalements').select('*').order('traite').order('cree_le', { ascending: false }).limit(200).then(function (r) {
+      var c = $('#adm'); if (r.error) { c.innerHTML = '<div class="info rouge">' + esc(r.error.message) + '</div>'; return; }
+      c._lignes = r.data;
+      c.innerHTML = (r.data.length ? '<button class="btn petit contour" type="button" data-csv="signalements">Exporter en CSV</button>' : '') + (r.data.length ? r.data.map(function (x) {
+        var z = zone(x.zone);
+        return '<article class="carte ligne-adm"' + (x.traite ? ' style="opacity:.55"' : '') + '><div class="haut"><b>' + esc(T.fr[x.type]) + ' · ' + esc(z ? z.nom.fr : x.zone) + '</b><span class="meta">' + new Date(x.cree_le).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</span></div>' +
+          (x.details ? '<p class="note" style="margin:0">' + esc(x.details) + '</p>' : '') +
+          (x.traite ? '' : '<div class="mini"><button type="button" data-traite="' + x.id + '">Marquer traité</button></div>') + '</article>';
+      }).join('') : '<div class="carte vide">Aucun signalement.</div>');
+    });
+  }
+  function admAvis() {
+    db.from('avis').select('*').order('cree_le', { ascending: false }).limit(1000).then(function (r) {
+      var c = $('#adm'); if (r.error) { c.innerHTML = '<div class="info rouge">' + esc(r.error.message) + '</div>'; return; }
+      c._lignes = r.data;
+      var n = r.data.length, moy = n ? r.data.reduce(function (s, x) { return s + x.note; }, 0) / n : 0;
+      c.innerHTML = '<div class="stats"><div class="stat"><b>' + (n ? moy.toFixed(1).replace('.', ',') : '–') + ' / 5</b><span>Note moyenne</span></div><div class="stat"><b>' + n + '</b><span>Avis reçus</span></div></div>' +
+        (n ? '<button class="btn petit contour" type="button" data-csv="avis">Exporter en CSV</button>' : '') +
+        r.data.filter(function (x) { return x.commentaire; }).slice(0, 50).map(function (x) {
+          return '<article class="carte ligne-adm"><div class="haut"><b style="color:var(--or)">' + '★★★★★'.slice(0, x.note) + '<span style="color:#d4d0e6">' + '★★★★★'.slice(x.note) + '</span></b><span class="meta">' + new Date(x.cree_le).toLocaleDateString('fr-FR') + '</span></div><p class="note" style="margin:0">' + esc(x.commentaire) + '</p></article>';
+        }).join('');
+    });
+  }
+  function exporterCsv(nom, lignes) {
+    if (!lignes || !lignes.length) return;
+    var cols = Object.keys(lignes[0]);
+    var csv = '﻿' + [cols.join(';')].concat(lignes.map(function (l) { return cols.map(function (c) { var v = l[c] == null ? '' : String(l[c]); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }).join(';'); })).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'yafe-' + nom + '-' + maintenantYaounde().jour + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // ============ Événements (délégation) ============
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button, [data-zone]'); if (!b) return;
+    var d = b.dataset;
+    if ('langue' in d) { langue = langue === 'fr' ? 'en' : 'fr'; S.ecrire('langue', langue); document.documentElement.lang = langue; majOnglets(); route(); return; }
+    if (d.favori) { basculerFavori(d.favori); b.setAttribute('aria-pressed', estFavori(d.favori)); var h = location.hash; if (h === '#programme/favoris') route(); return; }
+    if (d.ics) { var x = trouverCreneau(d.ics); if (x) telechargerIcs(x); return; }
+    if (d.partage) { var y = trouverCreneau(d.partage); if (y) partager('YA-FE 2026 · ' + fmtJour(y.jour, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + y.h.replace(':', 'h') + ' : ' + L(y.titre), urlApp() + '#programme/' + y.jour); return; }
+    if ('partagerApp' in d) { partager(t('lienPartage'), urlApp()); return; }
+    if ('partageBadge' in d) { partager(t('quizBravo') + ' #YAFE2026', urlApp() + '#eco'); return; }
+    if ('installer' in d) { if (invite) { invite.prompt(); invite = null; } else toast(langue === 'en' ? 'Use your browser menu: “Install app” or “Add to Home screen”.' : 'Utilisez le menu du navigateur : « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».'); return; }
+    if (d.cat) { filtreCat = d.cat; route(); return; }
+    if (d.catexpo) { catExpo = d.catexpo; $$('[data-catexpo]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); listerExposants(); return; }
+    if (d.zone) { location.hash = '#plan/' + (location.hash === '#plan/' + d.zone ? '' : d.zone); return; }
+    if (d.plus || d.moins) {
+      var k = d.plus || d.moins, max = k === 'v' ? JOURS.length : 20, min = k === 'v' ? 1 : 0;
+      calc[k] = Math.max(min, Math.min(max, calc[k] + (d.plus ? 1 : -1))); majCalc(); return;
+    }
+    if (d.rep != null && b.closest('.quiz-choix')) { repondreQuiz(+d.rep, b); return; }
+    if ('quizReset' in d) { quizEtat = { i: 0, score: 0, fini: false }; $('#quiz').innerHTML = quizHtml(); return; }
+    // Organisation
+    if ('deconnexion' in d) { db.auth.signOut().then(function () { location.hash = '#infos'; }); return; }
+    if (d.adm) { ongletAdm = d.adm; location.hash = '#orga/' + d.adm; return; }
+    if (d.nouveau) { admFormulaire(d.nouveau); return; }
+    if ('annuler' in d) { admListe(ongletAdm); return; }
+    var lignes = ($('#adm') || {})._lignes || [];
+    function ligne(id) { for (var i = 0; i < lignes.length; i++) if (String(lignes[i].id) === id) return lignes[i]; }
+    if (d.modifier) { admFormulaire(d.modifier, ligne(d.id)); return; }
+    if (d.basculer) { db.from(d.basculer).update({ publie: d.val === 'true' }).eq('id', d.id).then(function (r) { if (r.error) return toast(r.error.message); admListe(d.basculer); charger(); }); return; }
+    if (d.supprimer) { if (!confirm('Supprimer définitivement ?')) return; db.from(d.supprimer).delete().eq('id', d.id).then(function (r) { if (r.error) return toast(r.error.message); toast('Supprimé'); admListe(d.supprimer); charger(); }); return; }
+    if (d.statut) { db.from('demandes_exposant').update({ statut: d.statut }).eq('id', d.id).then(function (r) { if (r.error) return toast(r.error.message); admDemandes(); compteurs(); }); return; }
+    if (d.traite) { db.from('signalements').update({ traite: true }).eq('id', d.traite).then(function (r) { if (r.error) return toast(r.error.message); admSignalements(); compteurs(); }); return; }
+    if (d.csv) { exporterCsv(d.csv, lignes); return; }
+    if ('importer' in d) {
+      b.disabled = true;
+      var rows = programmeIntegre().map(function (x) { return { jour: x.jour, heure: x.h, zone: x.zone, categorie: x.cat, titre_fr: x.titre.fr, titre_en: x.titre.en, texte_fr: x.texte ? x.texte.fr : null, texte_en: x.texte ? x.texte.en : null, vedette: x.vedette, a_confirmer: x.aConfirmer, publie: true }; });
+      db.from('programme').insert(rows).then(function (r) { if (r.error) { b.disabled = false; return toast(r.error.message); } toast('Programme importé'); admListe('programme'); charger(); });
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    var z = e.target.closest && e.target.closest('g[data-zone]');
+    if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); z.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+  });
+
+  // ============ Navigation ============
+  var ONGLETS = { accueil: 'accueil', programme: 'programme', plan: 'plan', exposants: 'exposants', infos: 'infos', billets: 'infos', eco: 'accueil', orga: 'infos' };
+  function majOnglets() {
+    $$('.tabs a').forEach(function (a) { a.lastChild.textContent = t(a.dataset.tab); });
+  }
+  function route() {
+    var h = (location.hash || '#accueil').slice(1).split('/'), nom = h[0], param = h[1];
+    if (!ecrans[nom]) { nom = 'accueil'; param = null; }
+    clearInterval(compteT);
+    ecrans[nom](param);
+    $$('.tabs a').forEach(function (a) { if (a.dataset.tab === ONGLETS[nom]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.title = (nom === 'accueil' ? '' : t(nom) + ' · ') + 'YA-FE 2026';
+  }
+  var dernier = '';
+  window.addEventListener('hashchange', function () {
+    var base = location.hash.split('/')[0];
+    route();
+    if (base !== dernier) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); }
+    dernier = base;
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && db && !/^#orga/.test(location.hash)) charger().then(route);
+  });
+
+  document.documentElement.lang = langue;
+  majOnglets();
+  route();
+  charger().then(function () { if (!/^#(orga|exposants\/demande|eco\/signaler)/.test(location.hash)) route(); });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
