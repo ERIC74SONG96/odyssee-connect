@@ -23,6 +23,17 @@ Toute l'application existe en **français et en anglais** (bouton EN/FR en haut)
 
 ## Design
 
+L'appli suit la maquette validée en décembre 2026 :
+- en-tête avec menu, logo et cloche des annonces ;
+- ruban « Édition 2026 » et bannière famille ;
+- dates et lieu ;
+- six tuiles : Programme, Exposants, Gastronomie, Jeux & Manèges, Activités familiales, Pass & Accès ;
+- barre du bas : Accueil, Programme, Plan, Galerie, Plus ;
+- **mode sombre et mode clair**. Par défaut, l'appli suit le réglage du téléphone ; le visiteur peut changer de mode dans Plus ou dans le menu.
+
+La bannière et le logo d'en-tête (`images/`) sont découpés dans la maquette. Il faudra les remplacer par les fichiers en haute définition.
+
+
 L'appli reprend la charte de ya-fe.com :
 - le logo officiel ;
 - la police Poppins ;

@@ -16,6 +16,16 @@
     ecrire: function (k, v) { try { localStorage.setItem('yafe.' + k, JSON.stringify(v)); } catch (e) {} }
   };
 
+  // ============ Thème (sombre / clair) ============
+  var themeChoisi = S.lire('theme', null);
+  function themeActif() { return themeChoisi || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'sombre' : 'clair'); }
+  function appliquerTheme() {
+    var th = themeActif(); document.documentElement.dataset.theme = th;
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = th === 'sombre' ? '#07081e' : '#f4f6fa';
+  }
+  appliquerTheme();
+  if (window.matchMedia) { var mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', function () { if (!themeChoisi) { appliquerTheme(); route(); } }); }
+
   // ============ Langue ============
   var langue = S.lire('langue', (navigator.language || 'fr').slice(0, 2) === 'en' ? 'en' : 'fr');
   var T = {
@@ -52,7 +62,11 @@
       dechets: 'Déchets au sol', poubelle_pleine: 'Poubelle pleine', toilettes: 'Toilettes', securite: 'Sécurité', autre: 'Autre',
       ecoPar: 'Volet éco porté par', horsLigne: 'Hors connexion : affichage des dernières informations enregistrées.',
       realisePar: 'Application réalisée par', pour: 'pour YA-FE 2026', copie: 'Lien copié', lienPartage: 'Découvrez le programme de YA-FE 2026 :',
-      ajoutFavori: 'Ajouté à vos favoris', retraitFavori: 'Retiré de vos favoris', depuis: 'depuis', fermer: 'Fermer'
+      ajoutFavori: 'Ajouté à vos favoris', retraitFavori: 'Retiré de vos favoris', depuis: 'depuis', fermer: 'Fermer',
+      galerie: 'Galerie', plus: 'Plus', gastronomie: 'Gastronomie', maneges: 'Jeux & Manèges', famille: 'Activités familiales', pass: 'Pass & Accès',
+      menu: 'Menu', notifications: 'Annonces', aucuneAnnonce: 'Aucune annonce pour le moment.', modes: 'Mode d\'affichage', sombre: 'Mode sombre', clair: 'Mode clair',
+      langueTitre: 'Langue', editionRuban: 'Édition 2026', voirExposants: 'Voir les exposants', voirSurPlan: 'Voir sur le plan', aVenir: 'À venir dans cet espace',
+      galerieTxt: 'Les images de YA-FE. Touchez une photo pour l\'agrandir.', galerieSite: 'Plus de photos sur ya-fe.com', infosPratiques: 'Infos pratiques'
     },
     en: {
       accueil: 'Home', programme: 'Programme', plan: 'Map', exposants: 'Exhibitors', infos: 'Info',
@@ -87,7 +101,11 @@
       dechets: 'Litter', poubelle_pleine: 'Full bin', toilettes: 'Toilets', securite: 'Safety', autre: 'Other',
       ecoPar: 'Eco programme run by', horsLigne: 'Offline: showing the latest saved information.',
       realisePar: 'App built by', pour: 'for YA-FE 2026', copie: 'Link copied', lienPartage: 'Check out the YA-FE 2026 programme:',
-      ajoutFavori: 'Added to favourites', retraitFavori: 'Removed from favourites', depuis: 'from', fermer: 'Close'
+      ajoutFavori: 'Added to favourites', retraitFavori: 'Removed from favourites', depuis: 'from', fermer: 'Close',
+      galerie: 'Gallery', plus: 'More', gastronomie: 'Food', maneges: 'Games & Rides', famille: 'Family activities', pass: 'Passes & Entry',
+      menu: 'Menu', notifications: 'Announcements', aucuneAnnonce: 'No announcements yet.', modes: 'Display mode', sombre: 'Dark mode', clair: 'Light mode',
+      langueTitre: 'Language', editionRuban: '2026 Edition', voirExposants: 'See exhibitors', voirSurPlan: 'See on the map', aVenir: 'Coming up here',
+      galerieTxt: 'YA-FE in pictures. Tap a photo to enlarge it.', galerieSite: 'More photos on ya-fe.com', infosPratiques: 'Practical info'
     }
   };
   function t(k) { return (T[langue] && T[langue][k]) || T.fr[k] || k; }
@@ -158,7 +176,14 @@
     poubelle: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
     bracelet: '<ellipse cx="12" cy="12" rx="9" ry="5"/><path d="M3 12v2c0 2.8 4 5 9 5s9-2.2 9-5v-2"/>',
     famille: '<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 21a6 6 0 0 1 12 0M14 21a4 4 0 0 1 7 0"/>',
-    sortie: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
+    sortie: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+    menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+    cloche: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    couverts: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>',
+    lune: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+    soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    langue: '<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/>'
   };
   function ico(n, extra) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || '') + '>' + (P[n] || '') + '</svg>'; }
   function icoPlein(n) { return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + P[n] + '</svg>'; }
@@ -216,13 +241,21 @@
   }
 
   // ============ Gabarits communs ============
-  function entete(titre, sous, retour) {
-    return '<header class="entete">' +
-      (retour ? '<a class="rond" href="' + retour + '" aria-label="Retour">' + ico('retour') + '</a><h1>' + esc(titre) + (sous ? '<small>' + esc(sous) + '</small>' : '') + '</h1>'
-              : '<a class="logo" href="#accueil" aria-label="YA-FE, accueil">' + (visuel('logo') ? '<img src="' + esc(visuel('logo')) + '" alt="YA-FE, Yaoundé en Fête" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<b class=repli>YA-FE</b>\'">' : '<b class="repli">YA-FE</b>') + '<span>' + esc(C.evenement.edition || '') + ' ' + (langue === 'en' ? 'edition' : 'édition') + '<br>' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short' })) + ' → ' + esc(fmtJour(C.evenement.fin, { day: 'numeric', month: 'short' })) + '</span></a>' +
-                (titre ? '<h1 class="sr">' + esc(titre) + '</h1>' : '')) +
-      '<button class="langue" type="button" data-langue aria-label="' + esc(t('langueNom')) + '">' + (langue === 'fr' ? 'EN' : 'FR') + '</button></header>' +
-      (horsLigne ? '<div class="hors-ligne">' + esc(t('horsLigne')) + '</div>' : '');
+  function logoTheme() { return 'images/logo-' + themeActif() + '.webp'; }
+  function annonceNonLue() { var a = contenu.annonces[0]; return !!(a && S.lire('annonceVue', '') !== String(a.id) + L(a.texte).length); }
+  function boutonCloche() {
+    return '<a class="icone-tete" href="#annonces" aria-label="' + esc(t('notifications')) + '">' + ico('cloche') + (annonceNonLue() ? '<span class="pastille-nb"></span>' : '') + '</a>';
+  }
+  // grand : logo centré (accueil) ; sinon titre ; retour : flèche de retour
+  function entete(titre, sous, retour, grand) {
+    var bandeau = horsLigne ? '<div class="hors-ligne">' + esc(t('horsLigne')) + '</div>' : '';
+    if (retour) {
+      return '<header class="entete retour"><a class="rond" href="' + retour + '" aria-label="Retour">' + ico('retour') + '</a><h1>' + esc(titre) + (sous ? '<small>' + esc(sous) + '</small>' : '') + '</h1>' + boutonCloche() + '</header>' + bandeau;
+    }
+    return '<header class="entete maquette"><button class="icone-tete" type="button" data-menu aria-label="' + esc(t('menu')) + '">' + ico('menu') + '</button>' +
+      (grand ? '<a class="logo" href="#accueil" aria-label="YA-FE, Yaoundé en Fête"><img src="' + logoTheme() + '" alt="YA-FE, Yaoundé en Fête" width="240" height="118"></a><h1 class="sr">' + esc(titre) + '</h1>'
+             : '<h1 style="margin:0;text-align:center;font-size:19px;font-weight:800">' + esc(titre) + '</h1>') +
+      boutonCloche() + '</header>' + bandeau;
   }
   function confettis() {
     var c = ['#e31b23', '#54b847', '#ffffff', '#e5007d', '#f6b928', '#2b3fd6'], r = '', g = 7;
@@ -285,19 +318,21 @@
     var jourRef = avant ? C.evenement.debut : (apres ? C.evenement.fin : now.jour);
     var ceSoir = contenu.programme.filter(function (x) { return x.jour === jourRef && x.zone === 'podium'; }).sort(function (a, b) { return a.h < b.h ? -1 : 1; });
     var ann = contenu.annonces[0];
-    var r = [
-      { h: '#programme', i: 'programme', c: 'var(--royal)', l: t('programme') },
-      { h: '#plan', i: 'plan', c: 'var(--magenta)', l: t('plan') },
-      { h: '#exposants', i: 'exposants', c: 'var(--vert-v)', l: t('exposants') },
-      { h: '#billets', i: 'ticket', c: 'var(--rouge)', l: t('billets') },
-      { h: '#eco', i: 'feuille', c: 'var(--vert)', l: t('eco') },
-      { h: '#infos', i: 'tel', c: 'var(--nuit)', l: t('contact') }
+    var tuiles = [
+      { h: '#programme', i: 'programme', c: 't-vert', l: t('programme') },
+      { h: '#exposants', i: 'exposants', c: 't-rouge', l: t('exposants') },
+      { h: '#gastronomie', i: 'couverts', c: 't-jaune', l: t('gastronomie') },
+      { h: '#maneges', i: 'roue', c: 't-bleu', l: t('maneges') },
+      { h: '#famille', i: 'famille', c: 't-vert', l: t('famille') },
+      { h: '#billets', i: 'ticket', c: 't-rouge2', l: t('pass') }
     ];
-    vue.innerHTML = entete(t('accueil')) +
-      '<section class="une">' + confettis() + photo('affiche', 'affiche', '') + '<div class="voile"></div><div class="corps"><span class="pastille">' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short' })) + ' → ' + esc(fmtJour(C.evenement.fin, { day: 'numeric', month: 'short', year: 'numeric' })) + '</span>' +
-      '<h2 class="titre-fete">Yaoundé<br><i>en Fête</i></h2><p><b>' + esc(langue === 'en' ? 'The great family festival' : 'La grande fête des familles') + '</b> · ' + esc(langue === 'en' ? C.evenement.lieuEn : C.evenement.lieu) + '</p>' + etat + '</div></section>' +
+    vue.innerHTML = entete(t('accueil'), '', '', true) +
+      '<section class="banniere"><span class="ruban">' + esc(t('editionRuban')) + '</span><img src="images/hero-' + themeActif() + '.webp" alt="' + esc(langue === 'en' ? 'A family enjoying YA-FE' : 'Une famille à YA-FE') + '" width="800" height="548"></section>' +
+      '<div class="repere"><div>' + ico('programme') + '<span>' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short', year: 'numeric' })) + '<br>&gt; ' + esc(fmtJour(C.evenement.fin, { day: '2-digit', month: 'short', year: 'numeric' })) + '</span></div>' +
+      '<div>' + ico('pin') + '<span>' + esc(langue === 'en' ? 'Yaoundé Conference Centre' : 'Palais des Congrès de Yaoundé') + '</span></div></div>' +
+      '<nav class="tuiles" aria-label="Rubriques">' + tuiles.map(function (x) { return '<a class="' + x.c + '" href="' + x.h + '">' + ico(x.i) + esc(x.l) + '</a>'; }).join('') + '</nav>' +
       (ann ? '<div class="annonce' + (ann.urgente ? ' urgente' : '') + '" role="note">' + ico('megaphone') + '<span>' + esc(L(ann.texte)) + '</span></div>' : '') +
-      '<nav class="raccourcis" aria-label="Raccourcis">' + r.map(function (x) { return '<a href="' + x.h + '"><span style="background:' + x.c + '">' + ico(x.i) + '</span>' + esc(x.l) + '</a>'; }).join('') + '</nav>' +
+      '<section class="une compacte">' + confettis() + '<div class="corps">' + etat + '</div></section>' +
       '<h2 class="titre">' + esc(avant ? t('ouvertureJour') : t('ceSoir')) + '<a href="#programme/' + jourRef + '">' + esc(t('voirTout')) + '</a></h2>' +
       '<div class="pile pad" style="padding-top:0">' + (ceSoir.length ? ceSoir.map(function (x) { return creneau(x); }).join('') : '<div class="carte vide">' + esc(t('rienCeJour')) + '</div>') + '</div>' +
       '<div class="acces"><h3>🎟️ ' + esc(langue === 'en' ? 'Entry' : 'Modalités d\'accès') + '</h3><div class="grille2">' +
@@ -383,7 +418,7 @@
   var icoCat = { artisanat: 'boutique', mode: 'boutique', local: 'feuille', beaute: 'etoile', saveurs: 'plat', services: 'tel', eco: 'feuille' };
   ecrans.exposants = function (param) {
     if (param === 'demande') return ecranDemandeExposant();
-    vue.innerHTML = entete(t('exposants')) +
+    vue.innerHTML = entete(t('exposants'), '', '#accueil') +
       '<div class="recherche">' + ico('loupe') + '<label class="sr" for="q">' + esc(t('chercher')) + '</label><input id="q" type="search" placeholder="' + esc(t('chercher')) + '" value="' + esc(rechercheExpo) + '" autocomplete="off"></div>' +
       '<div class="puces" role="group" aria-label="Catégories" style="margin-top:8px">' + ['tout'].concat(Object.keys(D.catsExposants)).map(function (k) {
         return '<button class="puce" type="button" data-catexpo="' + k + '" aria-pressed="' + (catExpo === k) + '">' + esc(k === 'tout' ? t('tout') : L(D.catsExposants[k])) + '</button>';
@@ -448,7 +483,7 @@
   // ---- Billets ----
   var calc = S.lire('calc', { a: 2, p: 1, v: 2 });
   ecrans.billets = function () {
-    vue.innerHTML = entete(t('billets'), C.evenement.nom, '#accueil') +
+    vue.innerHTML = entete(t('pass'), C.evenement.nom, '#accueil') +
       '<div class="pile pad">' +
       '<div class="carte tarif"><span class="bracelet" style="background:var(--nuit-c);color:var(--nuit)">' + ico('ticket') + '</span><div class="txt"><b>' + esc(t('passJour')) + '</b><span>' + esc(t('passJourTxt')) + '</span></div><div class="prix">' + Number(C.tarifs.passJour).toLocaleString('fr-FR') + '<small> FCFA</small></div></div>' +
       '<div class="carte tarif"><span class="bracelet" style="background:var(--or-c);color:#8a6200">' + ico('bracelet') + '</span><div class="txt"><b>' + esc(t('braceletT')) + '</b><span>' + esc(t('braceletTxt')) + '</span></div><div class="prix">' + Number(C.tarifs.bracelet).toLocaleString('fr-FR') + '<small> FCFA</small></div></div>' +
@@ -476,7 +511,7 @@
   // ---- Infos ----
   ecrans.infos = function () {
     var e = C.evenement;
-    vue.innerHTML = entete(t('infos')) +
+    vue.innerHTML = entete(t('infosPratiques'), C.evenement.nom, '#plus') +
       '<div class="pile pad">' +
       '<div class="carte pile" style="gap:8px">' +
       '<div><span class="meta">' + esc(t('quand')) + '</span><br><b>' + esc(fmtJour(e.debut, { day: 'numeric', month: 'long', year: 'numeric' })) + ' → ' + esc(fmtJour(e.fin, { day: 'numeric', month: 'long', year: 'numeric' })) + '</b></div>' +
@@ -616,6 +651,103 @@
     });
   }
 
+  // ---- Pages univers : Gastronomie, Jeux & Manèges, Activités familiales ----
+  var PAGES_UNIVERS = {
+    gastronomie: { titre: 'gastronomie', img: 'gastronomie', couleur: 'var(--t-jaune)', icoC: '#16123a', icone: 'couverts', zone: 'saveurs', cats: ['saveurs'],
+      texte: { fr: 'Street food, spécialités régionales, cuisine africaine et internationale, desserts et boissons : les saveurs du Cameroun et du monde, à partager en famille.',
+               en: 'Street food, regional specialities, African and international cuisine, desserts and drinks: flavours of Cameroon and the world to share as a family.' } },
+    maneges: { titre: 'maneges', img: 'manèges', couleur: 'var(--t-bleu)', icone: 'roue', zone: 'foraine', progCats: ['famille'],
+      texte: { fr: 'Grande roue, montagnes russes, autos tamponneuses, carrousels, structures gonflables et jeux : la fête foraine pour les petits et les grands.',
+               en: 'Ferris wheel, roller coaster, bumper cars, carousels, bouncy castles and games: the funfair for young and old.' } },
+    famille: { titre: 'famille', img: 'jeux', couleur: 'var(--t-vert)', icone: 'famille', zone: 'enfants', progCats: ['enfants', 'famille', 'eco'],
+      texte: { fr: 'Animations, jeux et espace enfants : des moments à vivre ensemble, de l\'après-midi au concert du soir.',
+               en: 'Activities, games and a kids area: moments to share, from the afternoon to the evening concert.' } }
+  };
+  function ecranUnivers(cle) {
+    var u = PAGES_UNIVERS[cle], z = zone(u.zone), now = maintenantYaounde();
+    var depuis = now.jour < C.evenement.debut ? C.evenement.debut : now.jour;
+    var prog = contenu.programme.filter(function (x) { return x.jour >= depuis && (x.zone === u.zone || (u.progCats && u.progCats.indexOf(x.cat) !== -1)); })
+      .sort(function (a, b) { return (a.jour + a.h) < (b.jour + b.h) ? -1 : 1; }).slice(0, 5);
+    var expos = u.cats ? contenu.exposants.filter(function (x) { return u.cats.indexOf(x.cat) !== -1; }) : [];
+    vue.innerHTML = entete(t(u.titre), C.evenement.nom, '#accueil') +
+      '<section class="univers-tete" style="background-color:' + u.couleur + '">' + photo(u.img, '', '') + '<span class="badge-u" style="background:' + u.couleur + ';color:' + (u.icoC || '#fff') + '">' + ico(u.icone) + '</span><h2>' + esc(t(u.titre)) + '</h2><p>' + esc(L(u.texte)) + '</p></section>' +
+      '<div class="pad rangee"><a class="btn petit" href="#plan/' + u.zone + '">' + ico('pin') + esc(t('voirSurPlan')) + (z ? ' · ' + esc(L(z.nom)) : '') + '</a>' +
+      (u.cats ? '<a class="btn petit contour" href="#exposants">' + esc(t('voirExposants')) + '</a>' : '') + '</div>' +
+      (u.cats ? (expos.length ? '<div class="pile pad" style="padding-top:0">' + expos.map(function (x) { return '<div class="carte"><b>' + esc(L(x.nom)) + '</b>' + (x.stand ? ' <span class="stand">' + esc(x.stand) + '</span>' : '') + (x.texte ? '<p class="note" style="margin:4px 0 0">' + esc(L(x.texte)) + '</p>' : '') + '</div>'; }).join('') + '</div>'
+        : '<div class="pad" style="padding-top:0"><div class="carte vide">' + ico('exposants') + esc(t('expoVide')) + '</div></div>') : '') +
+      '<h2 class="titre">' + esc(t('aVenir')) + '<a href="#programme">' + esc(t('voirTout')) + '</a></h2>' +
+      '<div class="pile pad" style="padding-top:0">' + (prog.length ? prog.map(function (x) { return creneau(x, { avecJour: true }); }).join('') : '<div class="carte vide">' + esc(langue === 'en' ? 'The programme for this area will be announced by the organisers.' : 'Le programme de cet espace sera annoncé par l\'organisation.') + '</div>') + '</div>' + pied();
+  }
+  ecrans.gastronomie = function () { ecranUnivers('gastronomie'); };
+  ecrans.maneges = function () { ecranUnivers('maneges'); };
+  ecrans.famille = function () { ecranUnivers('famille'); };
+
+  // ---- Galerie (photos de ya-fe.com) ----
+  var GALERIE = [
+    { k: 'spectacle', l: { fr: 'Le Grand Podium', en: 'The Main Stage' } },
+    { k: 'concert', l: { fr: 'Concerts & animations', en: 'Concerts & shows' } },
+    { k: 'gastronomie', l: { fr: 'Gastronomie', en: 'Food' } },
+    { k: 'manèges', l: { fr: 'Jeux & manèges', en: 'Games & rides' } },
+    { k: 'jeux', l: { fr: 'En famille', en: 'Family time' } },
+    { k: 'shopping', l: { fr: 'Village des exposants', en: 'Exhibitors village' } },
+    { k: 'commerce', l: { fr: 'Commerce', en: 'Shopping' } }
+  ];
+  ecrans.galerie = function () {
+    vue.innerHTML = entete(t('galerie')) + '<p class="sous" style="margin-top:12px">' + esc(t('galerieTxt')) + '</p>' +
+      '<div class="galerie">' + GALERIE.map(function (g, i) { return '<button type="button" data-photo="' + i + '">' + photo(g.k, '', L(g.l)) + '<span>' + esc(L(g.l)) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="pad"><a class="btn contour" href="' + C.evenement.siteWeb + '" target="_blank" rel="noopener">' + ico('image') + esc(t('galerieSite')) + '</a></div>';
+  };
+  function ouvrirPhoto(i) {
+    var g = GALERIE[i]; if (!g) return;
+    var v = document.createElement('div'); v.className = 'visionneuse'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
+    v.innerHTML = '<button class="rond" type="button" data-fermer aria-label="' + esc(t('fermer')) + '" style="background:rgba(255,255,255,.15);color:#fff">✕</button>' + photo(g.k, '', L(g.l)) + '<p>' + esc(L(g.l)) + '</p>';
+    document.body.appendChild(v); v.querySelector('button').focus();
+  }
+
+  // ---- Plus (et menu latéral) ----
+  function listePlus() {
+    var th = themeActif();
+    return '<div class="liste-plus">' +
+      lienPlus('#exposants', 'exposants', 'c1', t('exposants'), t('devenirExposant')) +
+      lienPlus('#billets', 'ticket', 'c2', t('pass'), fcfa(C.tarifs.passJour) + ' · ' + fcfa(C.tarifs.bracelet)) +
+      lienPlus('#eco', 'feuille', 'c3', t('eco'), t('triTitre')) +
+      lienPlus('#infos', 'info', 'c4', t('infosPratiques'), t('faq') + ' · ' + t('contact')) +
+      lienPlus('#annonces', 'cloche', 'c5', t('notifications'), '') +
+      '</div>' +
+      '<h2 class="titre" style="margin:18px 0 8px">' + esc(t('modes')) + '</h2>' +
+      '<div class="bascule"><button type="button" class="b-sombre" data-theme-choix="sombre" aria-pressed="' + (th === 'sombre') + '">' + ico('lune') + esc(t('sombre')) + '</button>' +
+      '<button type="button" class="b-clair" data-theme-choix="clair" aria-pressed="' + (th === 'clair') + '">' + ico('soleil') + esc(t('clair')) + '</button></div>' +
+      '<h2 class="titre" style="margin:18px 0 8px">' + esc(t('langueTitre')) + '</h2>' +
+      '<div class="bascule"><button type="button" data-langue-choix="fr" aria-pressed="' + (langue === 'fr') + '">Français</button><button type="button" data-langue-choix="en" aria-pressed="' + (langue === 'en') + '">English</button></div>' +
+      '<div style="margin-top:14px">' + lienPlus('#orga', 'cadenas', 'c6', t('orga'), '') + '</div>';
+  }
+  function lienPlus(href, i, c, titre, sous) {
+    return '<a class="ligne-lien" href="' + href + '"><span class="ico ' + c + '">' + ico(i) + '</span><span class="txt"><b>' + esc(titre) + '</b>' + (sous ? '<span>' + esc(sous) + '</span>' : '') + '</span>' + ico('fleche') + '</a>';
+  }
+  ecrans.plus = function () {
+    vue.innerHTML = entete(t('plus')) + '<div class="pad">' + listePlus() + '</div>' + blocInstaller() + pied();
+  };
+  function ouvrirMenu() {
+    fermerCalques();
+    var voile = document.createElement('div'); voile.className = 'voile-menu'; voile.dataset.fermer = '';
+    var tiroir = document.createElement('nav'); tiroir.className = 'tiroir'; tiroir.setAttribute('aria-label', t('menu'));
+    tiroir.innerHTML = '<div class="haut"><img src="' + logoTheme() + '" alt="YA-FE"><button class="icone-tete" type="button" data-fermer aria-label="' + esc(t('fermer')) + '">✕</button></div>' +
+      lienPlus('#accueil', 'accueil', 'c4', t('accueil'), '') + lienPlus('#programme', 'programme', 'c3', t('programme'), '') + lienPlus('#plan', 'plan', 'c2', t('plan'), '') +
+      lienPlus('#gastronomie', 'couverts', 'c5', t('gastronomie'), '') + lienPlus('#maneges', 'roue', 'c4', t('maneges'), '') + lienPlus('#famille', 'famille', 'c3', t('famille'), '') +
+      lienPlus('#galerie', 'image', 'c1', t('galerie'), '') + listePlus();
+    document.body.appendChild(voile); document.body.appendChild(tiroir);
+    var f = tiroir.querySelector('button'); if (f) f.focus();
+  }
+  function fermerCalques() { $$('.voile-menu, .tiroir, .visionneuse').forEach(function (e) { e.remove(); }); }
+
+  // ---- Annonces (cloche) ----
+  ecrans.annonces = function () {
+    var a = contenu.annonces[0]; if (a) S.ecrire('annonceVue', String(a.id) + L(a.texte).length);
+    vue.innerHTML = entete(t('notifications'), C.evenement.nom, '#accueil') + '<div class="pile pad">' +
+      (contenu.annonces.length ? contenu.annonces.map(function (x) { return '<div class="carte notif' + (x.urgente ? ' urgente' : '') + '"><span class="ico">' + ico(x.urgente ? 'alerte' : 'megaphone') + '</span><p style="margin:0">' + esc(L(x.texte)) + '</p></div>'; }).join('')
+        : '<div class="carte vide">' + ico('cloche') + esc(t('aucuneAnnonce')) + '</div>') + '</div>';
+  };
+
   // ============ Espace organisation ============
   var ongletAdm = 'annonces', session = null;
   var TABLES = {
@@ -641,7 +773,7 @@
   };
   ecrans.orga = function (param) {
     if (!db) {
-      vue.innerHTML = entete(t('orga'), '', '#infos') + '<div class="pile pad"><div class="info or">' + ico('cadenas') + '<p>L\'espace organisation s\'active dès que la base de données YA-FE est branchée (adresse et clé publique dans <b>js/config.js</b>). Voir <b>docs/mise-en-ligne.md</b>.</p></div>' +
+      vue.innerHTML = entete(t('orga'), '', '#plus') + '<div class="pile pad"><div class="info or">' + ico('cadenas') + '<p>L\'espace organisation s\'active dès que la base de données YA-FE est branchée (adresse et clé publique dans <b>js/config.js</b>). Voir <b>docs/mise-en-ligne.md</b>.</p></div>' +
         '<div class="carte note">En attendant, l\'application fonctionne déjà : les demandes d\'exposants, les avis et les signalements arrivent par WhatsApp à l\'organisation et à l\'équipe éco.</div></div>';
       return;
     }
@@ -649,14 +781,14 @@
       session = r.data && r.data.session;
       if (!session) return ecranConnexion();
       db.rpc('est_organisateur').then(function (x) {
-        if (!x.data) { vue.innerHTML = entete(t('orga'), '', '#infos') + '<div class="pad"><div class="info rouge">' + ico('alerte') + '<p>Ce compte n\'est pas enregistré comme organisateur.</p></div><button class="btn contour" style="margin-top:12px" type="button" data-deconnexion>Se déconnecter</button></div>'; return; }
+        if (!x.data) { vue.innerHTML = entete(t('orga'), '', '#plus') + '<div class="pad"><div class="info rouge">' + ico('alerte') + '<p>Ce compte n\'est pas enregistré comme organisateur.</p></div><button class="btn contour" style="margin-top:12px" type="button" data-deconnexion>Se déconnecter</button></div>'; return; }
         if (param && TABLES[param] || ['demandes', 'avis', 'signalements'].indexOf(param) !== -1) ongletAdm = param;
         ecranAdmin();
       });
     });
   };
   function ecranConnexion() {
-    vue.innerHTML = entete(t('orga'), 'Connexion', '#infos') +
+    vue.innerHTML = entete(t('orga'), 'Connexion', '#plus') +
       '<form class="pad" id="f-cnx"><label class="champ">E-mail<input name="email" type="email" required autocomplete="username"></label>' +
       '<label class="champ">Mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label><p class="erreur" id="err" role="alert"></p>' +
       '<button class="btn" type="submit">' + ico('cadenas') + 'Se connecter</button></form>';
@@ -669,7 +801,7 @@
   }
   function ecranAdmin() {
     var onglets = [['annonces', 'Annonces'], ['programme', 'Programme'], ['exposants', 'Exposants'], ['demandes', 'Demandes'], ['signalements', 'Signalements'], ['avis', 'Avis']];
-    vue.innerHTML = entete(t('orga'), session.user.email, '#infos') +
+    vue.innerHTML = entete(t('orga'), session.user.email, '#plus') +
       '<div class="onglets-adm" role="tablist">' + onglets.map(function (o) { return '<button type="button" data-adm="' + o[0] + '" aria-pressed="' + (ongletAdm === o[0]) + '">' + o[1] + '<span class="nb" data-nb="' + o[0] + '" hidden></span></button>'; }).join('') + '</div>' +
       '<div id="adm" class="pile pad"><div class="vide">…</div></div>' +
       '<div class="pad"><button class="btn contour petit" type="button" data-deconnexion>' + ico('sortie') + 'Se déconnecter</button></div>';
@@ -768,8 +900,13 @@
 
   // ============ Événements (délégation) ============
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('button, [data-zone]'); if (!b) return;
+    var b = e.target.closest('button, [data-zone], .voile-menu'); if (!b) return;
     var d = b.dataset;
+    if ('fermer' in d) { fermerCalques(); return; }
+    if ('menu' in d) { ouvrirMenu(); return; }
+    if (d.themeChoix) { themeChoisi = d.themeChoix; S.ecrire('theme', themeChoisi); appliquerTheme(); var menuOuvert = !!$('.tiroir'); fermerCalques(); route(); if (menuOuvert) ouvrirMenu(); return; }
+    if (d.langueChoix) { langue = d.langueChoix; S.ecrire('langue', langue); document.documentElement.lang = langue; majOnglets(); var mo = !!$('.tiroir'); fermerCalques(); route(); if (mo) ouvrirMenu(); return; }
+    if (d.photo != null) { ouvrirPhoto(+d.photo); return; }
     if ('langue' in d) { langue = langue === 'fr' ? 'en' : 'fr'; S.ecrire('langue', langue); document.documentElement.lang = langue; majOnglets(); route(); return; }
     if (d.favori) { basculerFavori(d.favori); b.setAttribute('aria-pressed', estFavori(d.favori)); var h = location.hash; if (h === '#programme/favoris') route(); return; }
     if (d.ics) { var x = trouverCreneau(d.ics); if (x) telechargerIcs(x); return; }
@@ -806,12 +943,13 @@
     }
   });
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') fermerCalques();
     var z = e.target.closest && e.target.closest('g[data-zone]');
     if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); z.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
   });
 
   // ============ Navigation ============
-  var ONGLETS = { accueil: 'accueil', programme: 'programme', plan: 'plan', exposants: 'exposants', infos: 'infos', billets: 'infos', eco: 'accueil', orga: 'infos' };
+  var ONGLETS = { accueil: 'accueil', programme: 'programme', plan: 'plan', galerie: 'galerie', plus: 'plus', exposants: 'accueil', billets: 'accueil', gastronomie: 'accueil', maneges: 'accueil', famille: 'accueil', annonces: 'accueil', infos: 'plus', eco: 'plus', orga: 'plus' };
   function majOnglets() {
     $$('.tabs a').forEach(function (a) { a.lastChild.textContent = t(a.dataset.tab); });
   }
@@ -819,6 +957,7 @@
     var h = (location.hash || '#accueil').slice(1).split('/'), nom = h[0], param = h[1];
     if (!ecrans[nom]) { nom = 'accueil'; param = null; }
     clearInterval(compteT);
+    fermerCalques();
     ecrans[nom](param);
     $$('.tabs a').forEach(function (a) { if (a.dataset.tab === ONGLETS[nom]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = (nom === 'accueil' ? '' : t(nom) + ' · ') + 'YA-FE 2026';
