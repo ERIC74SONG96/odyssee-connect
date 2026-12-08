@@ -68,6 +68,22 @@ window.YAFE_CONFIG = {
     email: 'contact@odyssee-env.org'
   },
 
+  // Billetterie dans l'appli (convention YA-FE, article 6) :
+  //   mode: null      -> fermée (tarifs affichés, achat sur place)
+  //   mode: 'demo'    -> parcours complet SIMULÉ, aucun paiement réel (présentations)
+  //   mode: 'campay'  -> paiement réel MTN / Orange par la fonction serveur « billetterie »
+  // Frais de service payés par l'acheteur (annexe C) : affichés ici, facturés par le serveur.
+  billetterie: { mode: null, frais: { pass_jour: 50, bracelet: 100 } },
+
+  // Carte en direct. Centre : Palais des Congrès de Yaoundé (OpenStreetMap, way 37757299).
+  // tuiles : fond de carte ; pour le jour J, prévoir un fournisseur adapté au trafic (OSM l'interdit au-delà d'un usage léger).
+  carte: {
+    centre: [3.8910586, 11.5005698],
+    zoom: 17,
+    tuiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '© contributeurs OpenStreetMap'
+  },
+
   // Hôte public de production (sert au lien de partage)
   urlPublique: 'https://yafe.odyssee-env.com/'
 };

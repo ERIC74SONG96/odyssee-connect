@@ -7,4 +7,5 @@ for passe in 1 2; do
   for f in supabase/migrations/*.sql; do echo "passe $passe : $f"; psql -v ON_ERROR_STOP=1 -q -f "$f" > /dev/null; done
 done
 psql -v ON_ERROR_STOP=1 -q -f tests/verifier_001.sql
+psql -v ON_ERROR_STOP=1 -q -f tests/verifier_002.sql
 echo "Schéma : OK"

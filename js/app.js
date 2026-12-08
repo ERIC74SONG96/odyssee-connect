@@ -188,6 +188,10 @@
     famille: '<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 21a6 6 0 0 1 12 0M14 21a4 4 0 0 1 7 0"/>',
     sortie: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
     menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+    cible: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
+    qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/>',
+    scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+    valide: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
     cloche: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
     couverts: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>',
@@ -217,7 +221,7 @@
       texte: x.texte_fr ? { fr: x.texte_fr, en: x.texte_en || x.texte_fr } : null, vedette: x.vedette, aConfirmer: x.a_confirmer };
   }
   function deLigneExposant(x) {
-    return { id: x.id, cat: x.categorie, stand: x.stand, nom: x.nom, texte: x.texte_fr ? { fr: x.texte_fr, en: x.texte_en || x.texte_fr } : null, telephone: x.telephone };
+    return { id: x.id, cat: x.categorie, stand: x.stand, nom: x.nom, texte: x.texte_fr ? { fr: x.texte_fr, en: x.texte_en || x.texte_fr } : null, telephone: x.telephone, lat: x.lat, lng: x.lng };
   }
   var contenu = S.lire('contenu', null) || { programme: programmeIntegre(), exposants: D.exposants, annonces: [{ id: 'a0', texte: D.annonce, urgente: false }] };
   var horsLigne = false;
@@ -341,6 +345,7 @@
       '<div class="repere"><div>' + ico('programme') + '<span>' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short', year: 'numeric' })) + '<br>&gt; ' + esc(fmtJour(C.evenement.fin, { day: '2-digit', month: 'short', year: 'numeric' })) + '</span></div>' +
       '<div>' + ico('pin') + '<span>' + esc(langue === 'en' ? 'Yaoundé Conference Centre' : 'Palais des Congrès de Yaoundé') + '</span></div></div>' +
       '<nav class="tuiles" aria-label="Rubriques">' + tuiles.map(function (x) { return '<a class="' + x.c + '" href="' + x.h + '">' + ico(x.i) + esc(x.l) + '</a>'; }).join('') + '</nav>' +
+      (modeBilletterie() ? blocAchat() : '') +
       (ann ? '<div class="annonce' + (ann.urgente ? ' urgente' : '') + '" role="note">' + ico('megaphone') + '<span>' + esc(L(ann.texte)) + '</span></div>' : '') +
       '<section class="une compacte">' + confettis() + '<div class="corps">' + etat + '</div></section>' +
       '<h2 class="titre">' + esc(avant ? t('ouvertureJour') : t('ceSoir')) + '<a href="#programme/' + jourRef + '">' + esc(t('voirTout')) + '</a></h2>' +
@@ -397,7 +402,11 @@
   };
 
   // ---- Plan ----
-  ecrans.plan = function (param) {
+  ecrans.plan = function (param, arg) {
+    if (!param || param === 'ami' || param === 'lieu') return ecranCarte(param || null, arg);
+    return planSite(param);
+  };
+  function planSite(param) {
     var sel = zone(param);
     var svg = '<svg viewBox="0 0 360 480" role="img" aria-label="' + esc(t('plan')) + '">' +
       '<rect x="4" y="4" width="352" height="472" rx="22" fill="#f1eff8" stroke="#d8d4ea" stroke-width="2"/>' +
@@ -410,7 +419,7 @@
       D.pointsTri.map(function (p) { return '<g aria-hidden="true"><circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="#0f8a4a" stroke="#fff" stroke-width="2.5"/><path d="M' + (p[0] - 3.5) + ' ' + p[1] + 'l2.5 2.5 4.5-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>'; }).join('') +
       '</svg>';
     var prog = sel ? contenu.programme.filter(function (x) { var now = maintenantYaounde(); return x.zone === sel.id && x.jour >= (now.jour < C.evenement.debut ? C.evenement.debut : now.jour); }).sort(function (a, b) { return (a.jour + a.h) < (b.jour + b.h) ? -1 : 1; }).slice(0, 4) : [];
-    vue.innerHTML = entete(t('plan')) +
+    vue.innerHTML = entete(t('plan')) + ongletsPlan('site') +
       '<div class="plan' + (sel ? ' choisi' : '') + '">' + svg + '</div>' +
       '<p class="note pad" style="padding-bottom:0">' + esc(t('planIndicatif')) + ' <span style="color:var(--vert);font-weight:700">● ' + esc(t('pointsTri')) + '</span></p>' +
       (sel ? '<section class="carte fiche-zone" aria-live="polite">' + (PHOTO_ZONE[sel.id] ? photo(PHOTO_ZONE[sel.id], 'photo-zone', L(sel.nom)) : '') + '<h3><i style="background:' + sel.couleur + '"></i>' + esc(L(sel.nom)) + '</h3><p>' + esc(L(sel.texte)) + '</p>' +
@@ -420,7 +429,8 @@
         '</section>' : '') +
       '<div class="legende">' + D.zones.map(function (z) { return '<button type="button" data-zone="' + z.id + '"><i style="background:' + z.couleur + '"></i>' + esc(L(z.nom)) + '</button>'; }).join('') + '</div>' +
       '<div class="pad"><a class="btn" href="' + C.evenement.itineraire + '" target="_blank" rel="noopener">' + ico('pin') + esc(t('itineraire')) + '</a></div>';
-  };
+  }
+
 
   // ---- Exposants ----
   var rechercheExpo = '', catExpo = 'tout';
@@ -450,7 +460,7 @@
       var zid = D.zoneDeCat[x.cat] || 'exposants';
       return '<article class="carte expo"><span class="ico" style="background:' + (couleurCat[x.cat] || 'var(--nuit)') + '">' + ico(icoCat[x.cat] || 'boutique') + '</span><div class="txt"><b>' + esc(L(x.nom)) + '</b>' +
         '<span class="meta">' + esc(L(D.catsExposants[x.cat])) + '</span>' + (x.texte ? '<p>' + esc(L(x.texte)) + '</p>' : '') +
-        '<div class="mini"><a href="#plan/' + zid + '">' + ico('pin') + esc(t('voirPlan')) + '</a>' + (x.telephone ? '<a href="tel:' + esc(x.telephone.replace(/\s/g, '')) + '">' + ico('tel') + esc(x.telephone) + '</a>' : '') + '</div></div>' +
+        '<div class="mini">' + (x.lat != null && x.lng != null ? '<a href="#plan/lieu/' + x.lat + ',' + x.lng + ',' + encodeURIComponent(L(x.nom)) + '">' + ico('cible') + esc(TT('Y aller', 'Go there')) + '</a>' : '<a href="#plan/site">' + ico('pin') + esc(t('voirPlan')) + '</a>') + (x.telephone ? '<a href="tel:' + esc(x.telephone.replace(/\s/g, '')) + '">' + ico('tel') + esc(x.telephone) + '</a>' : '') + '</div></div>' +
         (x.stand ? '<span class="stand">' + esc(x.stand) + '</span>' : '') + '</article>';
     }).join('') : '<div class="carte vide">' + esc(t('aucunResultat')) + '</div>';
   }
@@ -494,7 +504,7 @@
   var calc = S.lire('calc', { a: 2, p: 1, v: 2 });
   ecrans.billets = function () {
     vue.innerHTML = entete(t('pass'), C.evenement.nom, '#accueil') +
-      '<div class="pile pad">' +
+      '<div class="pile pad">' + (modeBilletterie() ? '<div class="rangee"><a class="btn or" style="flex:1" href="#acheter">' + ico('ticket') + esc(TT('Acheter mon pass', 'Buy my pass')) + '</a>' + (mesBillets.length ? '<a class="btn contour" style="flex:1" href="#mesbillets">' + ico('qr') + esc(TT('Mes billets', 'My tickets')) + '</a>' : '') + '</div>' : '') +
       '<div class="carte tarif"><span class="bracelet" style="background:var(--nuit-c);color:var(--nuit)">' + ico('ticket') + '</span><div class="txt"><b>' + esc(t('passJour')) + '</b><span>' + esc(t('passJourTxt')) + '</span></div><div class="prix">' + Number(C.tarifs.passJour).toLocaleString('fr-FR') + '<small> FCFA</small></div></div>' +
       '<div class="carte tarif"><span class="bracelet" style="background:var(--or-c);color:#8a6200">' + ico('bracelet') + '</span><div class="txt"><b>' + esc(t('braceletT')) + '</b><span>' + esc(t('braceletTxt')) + '</span></div><div class="prix">' + Number(C.tarifs.bracelet).toLocaleString('fr-FR') + '<small> FCFA</small></div></div>' +
       '<div class="carte tarif"><span class="bracelet" style="background:var(--vert-c);color:var(--vert)">' + ico('famille') + '</span><div class="txt"><b>' + esc(t('gratuit')) + '</b><span>' + esc(t('gratuitTxt')) + '</span></div><div class="prix" style="color:var(--vert)">0<small> FCFA</small></div></div>' +
@@ -718,6 +728,7 @@
   function listePlus() {
     var th = themeActif();
     return '<div class="liste-plus">' +
+      (mesBillets.length || modeBilletterie() ? lienPlus('#mesbillets', 'qr', 'c3', TT('Mes billets', 'My tickets'), mesBillets.length ? String(mesBillets.length) : '') : '') +
       lienPlus('#exposants', 'exposants', 'c1', t('exposants'), t('devenirExposant')) +
       lienPlus('#billets', 'ticket', 'c2', t('pass'), fcfa(C.tarifs.passJour) + ' · ' + fcfa(C.tarifs.bracelet)) +
       lienPlus('#eco', 'feuille', 'c3', t('eco'), t('triTitre')) +
@@ -729,7 +740,7 @@
       '<button type="button" class="b-clair" data-theme-choix="clair" aria-pressed="' + (th === 'clair') + '">' + ico('soleil') + esc(t('clair')) + '</button></div>' +
       '<h2 class="titre" style="margin:18px 0 8px">' + esc(t('langueTitre')) + '</h2>' +
       '<div class="bascule"><button type="button" data-langue-choix="fr" aria-pressed="' + (langue === 'fr') + '">Français</button><button type="button" data-langue-choix="en" aria-pressed="' + (langue === 'en') + '">English</button></div>' +
-      '<div style="margin-top:14px">' + lienPlus('#orga', 'cadenas', 'c6', t('orga'), '') + '</div>';
+      '<div style="margin-top:14px" class="liste-plus">' + (modeBilletterie() ? lienPlus('#controle', 'scan', 'c6', TT('Contrôle des entrées', 'Gate control'), TT('Personnel', 'Staff')) : '') + lienPlus('#orga', 'cadenas', 'c6', t('orga'), '') + '</div>';
   }
   function lienPlus(href, i, c, titre, sous) {
     return '<a class="ligne-lien" href="' + href + '"><span class="ico ' + c + '">' + ico(i) + '</span><span class="txt"><b>' + esc(titre) + '</b>' + (sous ? '<span>' + esc(sous) + '</span>' : '') + '</span>' + ico('fleche') + '</a>';
@@ -758,6 +769,409 @@
         : '<div class="carte vide">' + ico('cloche') + esc(t('aucuneAnnonce')) + '</div>') + '</div>';
   };
 
+  // ============ Outils communs ============
+  function TT(fr, en) { return langue === 'en' ? en : fr; }
+  var scriptsCharges = {};
+  function chargerScript(src) {
+    if (scriptsCharges[src]) return scriptsCharges[src];
+    scriptsCharges[src] = new Promise(function (ok, ko) { var sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = function () { delete scriptsCharges[src]; ko(); }; document.head.appendChild(sc); });
+    return scriptsCharges[src];
+  }
+  function chargerCss(href) { if (document.querySelector('link[href="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
+  function aleatoire(n, alphabet) { var a = alphabet || 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = new Uint8Array(n); crypto.getRandomValues(o); return Array.prototype.map.call(o, function (x) { return a[x % a.length]; }).join(''); }
+
+  // ============ Carte en direct ============
+  // Onglet Plan : « Carte en direct » (position réelle, ami, stand) ou « Plan du site » (schéma des espaces).
+  var carte = null, coucheMoi = null, coucheAmi = null, coucheLieu = null, suiviGeo = null, maPos = null, suiviAmi = null, envoiPartage = null;
+  var partage = S.lire('partage', null); // { code, secret } quand on partage sa position en direct
+  function distanceM(a, b) {
+    var R = 6371000, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function direction(a, b) {
+    var r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r);
+    var x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
+    var deg = (Math.atan2(y, x) / r + 360) % 360;
+    var noms = langue === 'en' ? ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] : ['le nord', 'le nord-est', "l'est", 'le sud-est', 'le sud', 'le sud-ouest', "l'ouest", 'le nord-ouest'];
+    return noms[Math.round(deg / 45) % 8];
+  }
+  function fmtDistance(m) { return m < 1000 ? Math.round(m / 5) * 5 + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km'; }
+  function lienPieton(lat, lng) { return 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng + '&travelmode=walking'; }
+  function pastilleCarte(couleur, texte) {
+    return window.L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+      html: '<span class="pt-carte" style="background:' + couleur + '">' + esc(texte) + '</span>' });
+  }
+
+  function ecranCarte(mode, arg) {
+    // mode : null (ma position), 'ami' (code ou lat,lng,nom), 'lieu' (lat,lng,nom)
+    var cible = null;
+    if ((mode === 'ami' || mode === 'lieu') && arg && arg.indexOf(',') > 0) {
+      var p = decodeURIComponent(arg).split(','); cible = { lat: +p[0], lng: +p[1], nom: p.slice(2).join(',') || (mode === 'ami' ? TT('Votre ami', 'Your friend') : TT('Destination', 'Destination')) };
+      if (!isFinite(cible.lat) || !isFinite(cible.lng)) cible = null;
+    }
+    var codeAmi = mode === 'ami' && arg && /^[A-Z0-9]{8}$/.test(arg) ? arg : null;
+    vue.innerHTML = entete(t('plan')) + ongletsPlan('carte') +
+      '<div class="cadre-carte"><div id="carte" role="application" aria-label="' + esc(TT('Carte du festival', 'Festival map')) + '"></div>' +
+      '<button class="btn-carte" type="button" data-geo aria-label="' + esc(TT('Me localiser', 'Locate me')) + '">' + ico('cible') + '</button></div>' +
+      '<div class="pad pile" id="infos-carte"></div>';
+    chargerCss(RACINE + 'js/vendor/leaflet/leaflet.css');
+    chargerScript(RACINE + 'js/vendor/leaflet/leaflet.js').then(function () { initCarte(cible, mode, codeAmi); })
+      .catch(function () { $('#carte').innerHTML = '<div class="vide">' + esc(TT('La carte n\'a pas pu se charger.', 'The map could not load.')) + '</div>'; });
+    majInfosCarte(cible, mode, codeAmi);
+  }
+  function ongletsPlan(actif) {
+    return '<div class="segment" role="tablist"><a href="#plan" role="tab" aria-selected="' + (actif === 'carte') + '">' + ico('cible') + esc(TT('Carte en direct', 'Live map')) + '</a>' +
+      '<a href="#plan/site" role="tab" aria-selected="' + (actif === 'site') + '">' + ico('plan') + esc(TT('Plan du site', 'Site plan')) + '</a></div>';
+  }
+  function initCarte(cible, mode, codeAmi) {
+    var el = $('#carte'); if (!el || !window.L) return;
+    if (carte) { try { carte.remove(); } catch (e) {} carte = null; }
+    var L = window.L;
+    carte = L.map(el, { zoomControl: true, attributionControl: true }).setView(C.carte.centre, C.carte.zoom);
+    L.tileLayer(C.carte.tuiles, { maxZoom: 19, attribution: C.carte.attribution }).addTo(carte);
+    L.marker(C.carte.centre, { icon: pastilleCarte('#e31b23', '★') }).addTo(carte).bindPopup('<b>YA-FE 2026</b><br>' + esc(TT(C.evenement.lieu, C.evenement.lieuEn)));
+    // Exposants qui ont une position GPS
+    contenu.exposants.forEach(function (x) {
+      if (x.lat == null || x.lng == null) return;
+      L.marker([x.lat, x.lng], { icon: pastilleCarte(couleurCat[x.cat] || '#1d2a68', (x.stand || '').slice(0, 4) || '•') }).addTo(carte)
+        .bindPopup('<b>' + esc(L_(x.nom)) + '</b>' + (x.stand ? '<br>Stand ' + esc(x.stand) : '') + '<br><a href="' + lienPieton(x.lat, x.lng) + '" target="_blank" rel="noopener">' + esc(TT('Y aller à pied', 'Walk there')) + '</a>');
+    });
+    if (cible) placerCible(cible, mode);
+    if (maPos) placerMoi();
+    if (codeAmi) suivreAmi(codeAmi);
+    setTimeout(function () { if (carte) carte.invalidateSize(); }, 200);
+  }
+  function L_(o) { return L(o); }
+  function placerCible(c, mode) {
+    if (!carte) return;
+    var L = window.L;
+    if (coucheLieu) carte.removeLayer(coucheLieu);
+    coucheLieu = L.marker([c.lat, c.lng], { icon: pastilleCarte(mode === 'ami' ? '#e5007d' : '#110cac', mode === 'ami' ? (c.nom || '?').slice(0, 1).toUpperCase() : '⚑') }).addTo(carte).bindPopup('<b>' + esc(c.nom) + '</b>');
+    if (maPos) carte.fitBounds([[c.lat, c.lng], [maPos.lat, maPos.lng]], { padding: [40, 40], maxZoom: 18 }); else carte.setView([c.lat, c.lng], 18);
+  }
+  function placerMoi() {
+    if (!carte || !maPos) return;
+    var L = window.L;
+    if (coucheMoi) { coucheMoi.marker.setLatLng([maPos.lat, maPos.lng]); coucheMoi.cercle.setLatLng([maPos.lat, maPos.lng]).setRadius(maPos.precision || 20); return; }
+    coucheMoi = {
+      cercle: L.circle([maPos.lat, maPos.lng], { radius: maPos.precision || 20, color: '#2b6cff', weight: 1, fillOpacity: .12 }).addTo(carte),
+      marker: L.marker([maPos.lat, maPos.lng], { icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: '<span class="pt-moi"></span>' }) }).addTo(carte)
+    };
+  }
+  function demarrerGeo(recentrer) {
+    if (suiviGeo != null) { if (maPos && carte) carte.setView([maPos.lat, maPos.lng], 18); return; }
+    function surPos(p) {
+      maPos = { lat: p.coords.latitude, lng: p.coords.longitude, precision: Math.round(p.coords.accuracy || 0) };
+      placerMoi();
+      if (recentrer && carte) { carte.setView([maPos.lat, maPos.lng], 18); recentrer = false; }
+      majInfosCarte();
+      if (partage && db) envoyerPartage();
+    }
+    function surErreur() {
+      if (HOTE) { // démonstration : position simulée près de l'entrée
+        maPos = { lat: C.carte.centre[0] - 0.0006, lng: C.carte.centre[1] + 0.0004, precision: 15, simulee: true };
+        placerMoi(); if (carte) carte.setView([maPos.lat, maPos.lng], 18); majInfosCarte(); return;
+      }
+      toast(TT('Position indisponible : autorisez la localisation dans le navigateur.', 'Location unavailable: allow location access in your browser.'));
+      suiviGeo = null;
+    }
+    if (!navigator.geolocation) { surErreur(); return; }
+    suiviGeo = navigator.geolocation.watchPosition(surPos, surErreur, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+  }
+  function arreterGeo() { if (suiviGeo != null && navigator.geolocation) navigator.geolocation.clearWatch(suiviGeo); suiviGeo = null; }
+  var etatCarte = {};
+  function majInfosCarte(cible, mode, codeAmi) {
+    if (cible !== undefined) etatCarte = { cible: cible, mode: mode, codeAmi: codeAmi };
+    var z = $('#infos-carte'); if (!z) return;
+    var c = etatCarte.cible, h = '';
+    if (c && maPos) {
+      var d = distanceM([maPos.lat, maPos.lng], [c.lat, c.lng]);
+      h += '<div class="carte cible-info"><b>' + esc(c.nom) + '</b><span class="gros-dist">' + fmtDistance(d) + '</span><span class="note">' + esc(TT('vers ', 'towards ') + direction([maPos.lat, maPos.lng], [c.lat, c.lng])) + (c.maj ? ' · ' + esc(TT('mis à jour ', 'updated ') + c.maj) : '') + '</span>' +
+        '<a class="btn petit" href="' + lienPieton(c.lat, c.lng) + '" target="_blank" rel="noopener">' + ico('pin') + esc(TT('Itinéraire à pied', 'Walking directions')) + '</a></div>';
+    } else if (c) {
+      h += '<div class="info">' + ico('info') + '<p>' + esc(TT('Touchez le bouton de localisation pour voir la distance jusqu\'à ', 'Tap the locate button to see the distance to ') + c.nom + '.') + '</p></div>';
+    }
+    h += '<div class="carte pile">' +
+      '<b>' + esc(TT('Retrouvez vos proches', 'Find your friends')) + '</b>' +
+      '<p class="note" style="margin:0">' + esc(db ? TT('Partagez votre position en direct pendant 3 heures : votre ami vous voit bouger sur la carte.', 'Share your live location for 3 hours: your friend sees you move on the map.') : TT('Envoyez votre position par WhatsApp : votre ami la voit sur la carte et peut vous rejoindre à pied.', 'Send your location on WhatsApp: your friend sees it on the map and can walk to you.')) + '</p>' +
+      '<label class="champ">' + esc(TT('Votre prénom', 'Your first name')) + '<input id="mon-nom" maxlength="30" value="' + esc(S.lire('monNom', '')) + '" autocomplete="given-name"></label>' +
+      (partage && db ? '<div class="info vert">' + ico('cible') + '<p>' + esc(TT('Partage en direct actif · code ', 'Live sharing on · code ') + partage.code) + '</p></div><div class="rangee"><button class="btn petit" type="button" data-partage-pos>' + ico('partage') + esc(TT('Renvoyer le lien', 'Send link again')) + '</button><button class="btn petit contour" type="button" data-stop-partage>' + esc(TT('Arrêter le partage', 'Stop sharing')) + '</button></div>'
+        : '<button class="btn wa" type="button" data-partage-pos>' + ico('wa') + esc(TT('Envoyer ma position à un ami', 'Send my location to a friend')) + '</button>') +
+      '</div>' +
+      '<div class="carte pile"><b>' + esc(TT('Aller à un stand', 'Go to a stall')) + '</b><p class="note" style="margin:0">' + esc(contenu.exposants.some(function (x) { return x.lat != null; }) ? TT('Les stands positionnés apparaissent sur la carte : touchez-en un, puis « Y aller ».', 'Placed stalls appear on the map: tap one, then “Walk there”.') : TT('Les stands apparaîtront sur la carte dès que l\'organisation les aura positionnés. En attendant, le plan du site montre les espaces.', 'Stalls will appear on the map once the organisers place them. Meanwhile, the site plan shows the areas.')) + '</p>' +
+      '<div class="rangee"><a class="btn petit contour" href="#exposants">' + esc(t('exposants')) + '</a><a class="btn petit contour" href="#plan/site">' + esc(TT('Plan du site', 'Site plan')) + '</a></div></div>' +
+      (maPos && maPos.simulee ? '<p class="note">' + esc(TT('Démonstration : position simulée près du Palais des Congrès.', 'Demo: simulated position near the Conference Centre.')) + '</p>' : '');
+    z.innerHTML = h;
+    var n = $('#mon-nom'); if (n) n.addEventListener('change', function () { S.ecrire('monNom', n.value.trim()); });
+  }
+  function partagerPosition() {
+    var nom = (($('#mon-nom') || {}).value || S.lire('monNom', '') || '').trim(); S.ecrire('monNom', nom);
+    if (!maPos) { demarrerGeo(true); toast(TT('Localisation en cours… touchez à nouveau dans un instant.', 'Locating… tap again in a moment.')); return; }
+    var texte = TT('Je suis à YA-FE ! Retrouve-moi sur la carte : ', 'I\'m at YA-FE! Find me on the map: ');
+    if (db) {
+      if (!partage) partage = { code: aleatoire(8), secret: aleatoire(32, 'abcdefghijklmnopqrstuvwxyz0123456789') };
+      S.ecrire('partage', partage);
+      envoyerPartage(true).then(function (ok) {
+        if (!ok) { partage = null; S.ecrire('partage', null); toast(TT('Partage impossible pour le moment.', 'Sharing unavailable right now.')); return; }
+        partager(texte, urlApp() + '#plan/ami/' + partage.code); majInfosCarte();
+      });
+    } else {
+      partager(texte, urlApp() + '#plan/ami/' + maPos.lat.toFixed(5) + ',' + maPos.lng.toFixed(5) + ',' + encodeURIComponent(nom || TT('Votre ami', 'Your friend')));
+    }
+  }
+  var dernierEnvoi = 0;
+  function envoyerPartage(force) {
+    if (!db || !partage || !maPos) return Promise.resolve(false);
+    if (!force && Date.now() - dernierEnvoi < 15000) return Promise.resolve(true);
+    dernierEnvoi = Date.now();
+    return db.rpc('partager_position', { p_code: partage.code, p_secret: partage.secret, p_nom: S.lire('monNom', '') || null, p_lat: maPos.lat, p_lng: maPos.lng, p_precision: maPos.precision || null })
+      .then(function (r) { return !r.error && r.data === true; }, function () { return false; });
+  }
+  function suivreAmi(code) {
+    clearInterval(suiviAmi);
+    function lire() {
+      if (!db) return;
+      db.rpc('lire_position', { p_code: code }).then(function (r) {
+        if (!r.data) { var z = $('#infos-carte'); if (z && !etatCarte.cible) z.insertAdjacentHTML('afterbegin', '<div class="info rouge">' + ico('alerte') + '<p>' + esc(TT('Ce partage de position est terminé ou a expiré.', 'This location share has ended or expired.')) + '</p></div>'); clearInterval(suiviAmi); return; }
+        var c = { lat: r.data.lat, lng: r.data.lng, nom: r.data.nom || TT('Votre ami', 'Your friend'), maj: new Date(r.data.maj_le).toLocaleTimeString(langue === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }) };
+        etatCarte.cible = c; placerCible(c, 'ami'); majInfosCarte();
+      });
+    }
+    lire(); suiviAmi = setInterval(lire, 10000);
+  }
+
+  // ============ Billetterie ============
+  var FRAIS = (C.billetterie && C.billetterie.frais) || { pass_jour: 50, bracelet: 100 };
+  var PRIX = { pass_jour: C.tarifs.passJour, bracelet: C.tarifs.bracelet };
+  var mesBillets = S.lire('billets', []);       // billets gardés sur le téléphone (lisibles hors connexion)
+  var mesCommandes = S.lire('commandes', []);   // identifiants de commande, pour récupérer les billets
+  var panier = { jour: null, nbJour: 1, nbBracelet: 0 };
+  function modeBilletterie() { var m = C.billetterie && C.billetterie.mode; return m === 'campay' && !db ? null : m; }
+  function nomType(type) { return type === 'bracelet' ? t('braceletT') : t('passJour'); }
+  function joursVente() { var auj = maintenantYaounde().jour; return JOURS.filter(function (j) { return j >= auj; }); }
+  function totalPanier() {
+    var b = panier.nbJour * PRIX.pass_jour + panier.nbBracelet * PRIX.bracelet;
+    var f = panier.nbJour * FRAIS.pass_jour + panier.nbBracelet * FRAIS.bracelet;
+    return { billets: b, frais: f, total: b + f, nb: panier.nbJour + panier.nbBracelet };
+  }
+  function blocAchat() {
+    // Bandeau d'accueil : la billetterie mise en avant
+    var n = mesBillets.filter(function (b) { return b.statut !== 'utilise'; }).length;
+    return '<section class="achat-une"><div><b>' + esc(TT('Votre pass dans le téléphone', 'Your pass on your phone')) + '</b>' +
+      '<ol><li>' + esc(TT('Payez par Orange Money ou MTN MoMo', 'Pay with Orange Money or MTN MoMo')) + '</li><li>' + esc(TT('Recevez votre billet QR', 'Get your QR ticket')) + '</li><li>' + esc(TT('À l\'entrée, montrez-le : on scanne, vous entrez', 'At the gate, show it: scanned, you\'re in')) + '</li></ol></div>' +
+      '<div class="rangee"><a class="btn or" href="#acheter">' + ico('ticket') + esc(TT('Acheter mon pass', 'Buy my pass')) + '</a>' +
+      (n ? '<a class="btn contour-clair" href="#mesbillets">' + ico('qr') + esc(TT('Mes billets', 'My tickets')) + ' (' + n + ')</a>' : '') + '</div></section>';
+  }
+  ecrans.acheter = function (param) {
+    if (param === 'attente') return ecranAttente();
+    var mode = modeBilletterie(), jours = joursVente();
+    if (!panier.jour || jours.indexOf(panier.jour) === -1) panier.jour = jours[0] || null;
+    if (!jours.length) panier.nbJour = 0;
+    vue.innerHTML = entete(TT('Acheter mon pass', 'Buy my pass'), C.evenement.nom, '#accueil') +
+      (mode === 'demo' ? '<div class="info or" style="margin:12px 16px 0">' + ico('info') + '<p>' + esc(TT('Démonstration : le paiement est simulé, aucun argent n\'est débité.', 'Demo: payment is simulated, no money is charged.')) + '</p></div>' : '') +
+      (!mode ? '<div class="pad"><div class="info">' + ico('info') + '<p>' + esc(TT('La vente en ligne ouvre très bientôt. En attendant, les pass sont en vente à la billetterie de l\'entrée.', 'Online sales open very soon. Meanwhile, passes are sold at the entrance ticket desk.')) + '</p></div><a class="btn contour" style="margin-top:10px" href="#billets">' + esc(t('pass')) + '</a></div>' :
+      '<div class="pile pad">' +
+      '<div class="carte pile"><div class="tarif"><span class="bracelet" style="background:var(--nuit-c);color:var(--nuit)">' + ico('ticket') + '</span><div class="txt"><b>' + esc(t('passJour')) + '</b><span>' + fcfa(PRIX.pass_jour) + ' + ' + fcfa(FRAIS.pass_jour) + ' ' + esc(TT('de frais', 'fee')) + '</span></div><div class="qte"><button type="button" data-panier="nbJour" data-delta="-1" aria-label="−">−</button><output>' + panier.nbJour + '</output><button type="button" data-panier="nbJour" data-delta="1" aria-label="+">+</button></div></div>' +
+      (jours.length ? '<div><span class="meta">' + esc(TT('Jour de votre visite', 'Day of your visit')) + '</span><div class="jours" style="padding:6px 0 0">' + jours.map(function (j) { var d = new Date(j + 'T12:00:00Z'); return '<button type="button" class="jour" data-jour-achat="' + j + '" aria-pressed="' + (panier.jour === j) + '"><small>' + esc(fmtJour(j, { weekday: 'short' }).replace('.', '')) + '</small><b>' + d.getUTCDate() + '</b><em>' + esc(fmtJour(j, { month: 'short' }).replace('.', '')) + '</em></button>'; }).join('') + '</div></div>' : '') + '</div>' +
+      '<div class="carte"><div class="tarif"><span class="bracelet" style="background:var(--or-c);color:#8a6200">' + ico('bracelet') + '</span><div class="txt"><b>' + esc(t('braceletT')) + '</b><span>' + fcfa(PRIX.bracelet) + ' + ' + fcfa(FRAIS.bracelet) + ' ' + esc(TT('de frais', 'fee')) + ' · ' + esc(TT('toute la période', 'whole festival')) + '</span></div><div class="qte"><button type="button" data-panier="nbBracelet" data-delta="-1" aria-label="−">−</button><output>' + panier.nbBracelet + '</output><button type="button" data-panier="nbBracelet" data-delta="1" aria-label="+">+</button></div></div></div>' +
+      '<p class="note" style="margin:0">' + esc(t('gratuit')) + ' : ' + esc(t('gratuitTxt').toLowerCase()) + '.</p>' +
+      '<div class="resultat" id="recap"></div>' +
+      '<form id="f-payer" class="carte" novalidate><label class="champ">' + esc(TT('Numéro Mobile Money (Orange ou MTN)', 'Mobile Money number (Orange or MTN)')) + '<input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="6XX XX XX XX" value="' + esc(S.lire('telPaiement', '')) + '" required></label>' +
+      '<p class="erreur" id="err-pay" role="alert"></p><button class="btn vert" type="submit" id="btn-payer">' + ico('ticket') + '<span></span></button>' +
+      '<p class="note" style="margin:0">' + esc(TT('Vous recevez une demande de paiement sur ce téléphone : validez avec votre code PIN. Vos billets s\'affichent aussitôt, même sans réseau ensuite.', 'You get a payment request on this phone: confirm with your PIN. Your tickets appear at once, and work even offline afterwards.')) + '</p></form></div>');
+    majRecap();
+    var f = $('#f-payer'); if (f) f.addEventListener('submit', payer);
+  };
+  function majRecap() {
+    var r = $('#recap'), tt = totalPanier(); if (!r) return;
+    r.innerHTML = '<p>' + tt.nb + ' ' + esc(tt.nb > 1 ? TT('billets', 'tickets') : TT('billet', 'ticket')) + ' · ' + fcfa(tt.billets) + ' + ' + esc(TT('frais de service', 'service fee')) + ' ' + fcfa(tt.frais) + '</p><div class="total">' + fcfa(tt.total) + '</div>';
+    var b = $('#btn-payer'); if (b) { b.querySelector('span').textContent = TT('Payer ', 'Pay ') + fcfa(tt.total); b.disabled = !tt.nb; }
+  }
+  function telNormalise(v) { var c = String(v || '').replace(/\D/g, '').replace(/^00/, ''); if (c.length === 9) c = '237' + c; return /^2376\d{8}$/.test(c) ? c : null; }
+  var attente = null;
+  function payer(e) {
+    e.preventDefault();
+    var err = $('#err-pay'), tel = telNormalise(e.target.tel.value), tt = totalPanier();
+    if (!tt.nb) { err.textContent = TT('Choisissez au moins un billet.', 'Choose at least one ticket.'); return; }
+    if (!tel) { err.textContent = TT('Numéro invalide : 9 chiffres commençant par 6.', 'Invalid number: 9 digits starting with 6.'); return; }
+    err.textContent = ''; S.ecrire('telPaiement', tel.slice(3));
+    var lignes = [];
+    if (panier.nbJour) lignes.push({ type: 'pass_jour', jour: panier.jour, qte: panier.nbJour });
+    if (panier.nbBracelet) lignes.push({ type: 'bracelet', qte: panier.nbBracelet });
+    var b = $('#btn-payer'); b.disabled = true;
+    if (modeBilletterie() === 'demo') {
+      attente = { demo: true, lignes: lignes, total: tt.total, debut: Date.now() };
+      aller('#acheter/attente'); return;
+    }
+    fetch(C.supabaseUrl + '/functions/v1/billetterie', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.supabaseAnonKey, Authorization: 'Bearer ' + C.supabaseAnonKey },
+      body: JSON.stringify({ action: 'commander', telephone: tel, lignes: lignes }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok || !x.j.commande_id) throw new Error(x.j && x.j.erreur || 'erreur');
+        mesCommandes.push(x.j.commande_id); S.ecrire('commandes', mesCommandes);
+        attente = { commande: x.j.commande_id, total: x.j.total, ussd: x.j.ussd_code, debut: Date.now() };
+        aller('#acheter/attente');
+      })
+      .catch(function (er) {
+        b.disabled = false;
+        err.textContent = er.message === 'telephone_invalide' ? TT('Numéro non accepté par l\'opérateur.', 'Number not accepted by the operator.') : TT('Le paiement n\'a pas pu démarrer. Vérifiez votre connexion et réessayez.', 'Payment could not start. Check your connection and try again.');
+      });
+  }
+  var minuteurAttente = null;
+  function ecranAttente() {
+    if (!attente) { aller('#acheter'); return; }
+    vue.innerHTML = entete(TT('Paiement', 'Payment'), fcfa(attente.total), '#acheter') +
+      '<div class="pad"><div class="carte attente"><div class="sablier" aria-hidden="true"></div><b>' + esc(TT('Validez le paiement sur votre téléphone', 'Confirm the payment on your phone')) + '</b>' +
+      '<p class="note">' + esc(TT('Une demande de ', 'A request for ') + fcfa(attente.total) + TT(' vient d\'arriver : entrez votre code PIN Orange Money ou MTN MoMo.', ' has just arrived: enter your Orange Money or MTN MoMo PIN.')) + '</p>' +
+      (attente.ussd ? '<p class="note">' + esc(TT('Rien reçu ? Composez ', 'Nothing received? Dial ')) + '<b>' + esc(attente.ussd) + '</b></p>' : '') +
+      '<p class="note" id="etat-attente">' + esc(TT('En attente de confirmation…', 'Waiting for confirmation…')) + '</p></div></div>';
+    clearTimeout(minuteurAttente);
+    function verifier() {
+      if (!attente || !/^#acheter\/attente/.test(hash())) return;
+      if (attente.demo) {
+        if (Date.now() - attente.debut < 3500) { minuteurAttente = setTimeout(verifier, 800); return; }
+        var billets = [];
+        attente.lignes.forEach(function (l) { for (var i = 0; i < l.qte; i++) billets.push({ id: 'demo-' + aleatoire(12, 'abcdef0123456789'), type: l.type, jour: l.jour || null, code: 'YF-' + aleatoire(6), statut: 'valide', demo: true }); });
+        finPaiement(billets); return;
+      }
+      fetch(C.supabaseUrl + '/functions/v1/billetterie', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.supabaseAnonKey, Authorization: 'Bearer ' + C.supabaseAnonKey },
+        body: JSON.stringify({ action: 'statut', commande_id: attente.commande }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j && j.statut === 'payee' && j.billets && j.billets.length) { finPaiement(j.billets.map(function (b) { b.commande = attente.commande; return b; })); return; }
+          if (j && j.statut === 'echouee') { var el = $('#etat-attente'); if (el) el.innerHTML = '<span class="erreur">' + esc(TT('Paiement refusé ou annulé. Aucun montant n\'a été débité.', 'Payment declined or cancelled. Nothing was charged.')) + '</span> <a href="#acheter">' + esc(TT('Réessayer', 'Try again')) + '</a>'; attente = null; return; }
+          if (Date.now() - attente.debut > 5 * 60000) { var e2 = $('#etat-attente'); if (e2) e2.innerHTML = esc(TT('Toujours rien ? Si vous avez payé, vos billets apparaîtront dans « Mes billets » dès la confirmation de l\'opérateur.', 'Still nothing? If you paid, your tickets will appear in “My tickets” once the operator confirms.')); return; }
+          minuteurAttente = setTimeout(verifier, 4000);
+        })
+        .catch(function () { minuteurAttente = setTimeout(verifier, 6000); });
+    }
+    minuteurAttente = setTimeout(verifier, 2500);
+  }
+  function finPaiement(billets) {
+    mesBillets = mesBillets.concat(billets); S.ecrire('billets', mesBillets);
+    attente = null; panier = { jour: null, nbJour: 1, nbBracelet: 0 };
+    if (navigator.vibrate) { try { navigator.vibrate([80, 60, 80]); } catch (e) {} }
+    toast(TT('Paiement confirmé : vos billets sont prêts !', 'Payment confirmed: your tickets are ready!'));
+    aller('#mesbillets');
+  }
+  function rafraichirMesBillets() {
+    if (!db || !mesCommandes.length) return Promise.resolve();
+    return Promise.all(mesCommandes.map(function (id) { return db.rpc('ma_commande', { p_commande: id }).then(function (r) { return r.data; }, function () { return null; }); }))
+      .then(function (res) {
+        var parId = {}; mesBillets.forEach(function (b) { parId[b.id] = b; });
+        res.forEach(function (c, i) { if (c && c.billets) c.billets.forEach(function (b) { b.commande = mesCommandes[i]; parId[b.id] = b; }); });
+        mesBillets = Object.keys(parId).map(function (k) { return parId[k]; }); S.ecrire('billets', mesBillets);
+      });
+  }
+  ecrans.mesbillets = function () {
+    var liste = mesBillets.slice().sort(function (a, b) { return (a.statut === 'utilise') - (b.statut === 'utilise') || String(a.jour || '9').localeCompare(String(b.jour || '9')); });
+    vue.innerHTML = entete(TT('Mes billets', 'My tickets'), C.evenement.nom, '#accueil') +
+      (liste.length ? '<div class="info vert" style="margin:12px 16px 0">' + ico('qr') + '<p>' + esc(TT('À l\'entrée, montrez le QR code : l\'agent le scanne et vous entrez. Montez la luminosité de l\'écran.', 'At the gate, show the QR code: staff scan it and you\'re in. Turn up screen brightness.')) + '</p></div>' : '') +
+      '<div class="pile pad">' + (liste.length ? liste.map(function (b) {
+        var aj = b.type === 'pass_jour' && b.jour ? fmtJour(b.jour, { weekday: 'long', day: 'numeric', month: 'long' }) : TT('Du 18 décembre au 3 janvier', '18 December to 3 January');
+        return '<article class="billet' + (b.statut === 'utilise' ? ' utilise' : '') + '"><div class="billet-tete"><span>YA-FE 2026</span><b>' + esc(nomType(b.type)) + '</b><small>' + esc(aj) + '</small></div>' +
+          '<div class="billet-qr" data-qr="YAFE|' + esc(b.id) + '"></div><div class="billet-pied"><span class="code">' + esc(b.code) + '</span>' +
+          (b.statut === 'utilise' ? '<span class="tag">' + esc(TT('Utilisé', 'Used')) + '</span>' : b.demo ? '<span class="tag conf">' + esc(TT('Démo', 'Demo')) + '</span>' : '<span class="tag" style="background:var(--vert-c);color:var(--vert)">' + esc(TT('Valide', 'Valid')) + '</span>') + '</div></article>';
+      }).join('') : '<div class="carte vide">' + ico('ticket') + esc(TT('Vous n\'avez pas encore de billet.', 'You have no tickets yet.')) + '<a class="btn or" href="#acheter">' + esc(TT('Acheter mon pass', 'Buy my pass')) + '</a></div>') + '</div>' +
+      (C.billetterie && C.billetterie.mode === 'demo' && liste.length ? '<div class="pad" style="padding-top:0"><a class="btn contour" href="#controle">' + ico('scan') + esc(TT('Voir le côté entrée (scan)', 'See the gate side (scan)')) + '</a></div>' : '');
+    dessinerQR();
+    rafraichirMesBillets().then(function () { if (hash() === '#mesbillets' && mesBillets.length !== liste.length) ecrans.mesbillets(); });
+  };
+  function dessinerQR() {
+    var zones = $$('[data-qr]'); if (!zones.length) return;
+    chargerScript(RACINE + 'js/vendor/qrcode.min.js').then(function () {
+      zones.forEach(function (z) { if (z.firstChild) return; try { new window.QRCode(z, { text: z.dataset.qr, width: 200, height: 200, colorDark: '#111111', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); } catch (e) {} });
+    });
+  }
+
+  // ---- Contrôle des entrées (personnel) ----
+  var scan = null, compteEntrees = 0, sessionControle = null;
+  ecrans.controle = function () {
+    var demo = C.billetterie && C.billetterie.mode === 'demo';
+    function afficher() {
+      vue.innerHTML = entete(TT('Contrôle des entrées', 'Gate control'), demo ? TT('Démonstration', 'Demo') : (sessionControle && sessionControle.user.email), '#infos') +
+        '<div class="pad pile"><div class="stats"><div class="stat"><b id="nb-entrees">' + compteEntrees + '</b><span>' + esc(TT('entrées validées sur ce téléphone', 'entries validated on this phone')) + '</span></div><div class="stat"><b>' + esc(maintenantYaounde().hm) + '</b><span>' + esc(fmtJour(maintenantYaounde().jour, { weekday: 'short', day: 'numeric', month: 'short' })) + '</span></div></div>' +
+        '<div id="resultat-scan" aria-live="assertive"></div><div id="scan-zone">' + boutonScanner() + '</div>' +
+        '<form id="f-code" class="carte pile" novalidate><label class="champ">' + esc(TT('Ou tapez le code du billet', 'Or type the ticket code')) + '<input name="code" placeholder="YF-XXXXXX" autocapitalize="characters" maxlength="9"></label><button class="btn petit" type="submit">' + esc(TT('Valider', 'Validate')) + '</button></form>' +
+        (demo ? '<div class="carte pile"><b>' + esc(TT('Démonstration sur un seul téléphone', 'Single-phone demo')) + '</b><p class="note" style="margin:0">' + esc(TT('Normalement, l\'agent scanne le téléphone du visiteur. Ici, choisissez un de vos billets pour simuler le scan.', 'Normally, staff scan the visitor\'s phone. Here, pick one of your tickets to simulate the scan.')) + '</p>' +
+          (mesBillets.length ? '<div class="rangee">' + mesBillets.map(function (b) { return '<button class="btn petit contour" type="button" data-simuler="' + esc(b.id) + '">' + esc(b.code) + '</button>'; }).join('') + '</div>' : '<a class="btn petit or" href="#acheter">' + esc(TT('Acheter un pass d\'abord', 'Buy a pass first')) + '</a>') + '</div>' : '') +
+        '</div>';
+      $('#f-code').addEventListener('submit', function (e) { e.preventDefault(); var v = e.target.code.value.trim().toUpperCase(); if (v) { controler({ code: v }); e.target.code.value = ''; } });
+    }
+    if (demo || !db) { if (!db && !demo) { vue.innerHTML = entete(TT('Contrôle des entrées', 'Gate control'), '', '#infos') + '<div class="pad"><div class="info or">' + ico('cadenas') + '<p>' + esc(TT('Le contrôle des entrées s\'active avec la billetterie en ligne.', 'Gate control turns on with online ticketing.')) + '</p></div></div>'; return; } afficher(); return; }
+    db.auth.getSession().then(function (r) {
+      sessionControle = r.data && r.data.session;
+      if (!sessionControle) { aller('#orga'); toast(TT('Connectez-vous avec un compte du personnel.', 'Sign in with a staff account.')); return; }
+      afficher();
+    });
+  };
+  function boutonScanner() { return '<button class="btn scan-gros" type="button" data-scanner>' + ico('scan') + esc(TT('Scanner un billet', 'Scan a ticket')) + '</button>'; }
+  function demarrerScanner() {
+    var zone = $('#scan-zone'); if (!zone) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { zone.innerHTML = '<div class="info rouge">' + ico('alerte') + '<p>' + esc(TT('Caméra indisponible : tapez le code du billet.', 'Camera unavailable: type the ticket code.')) + '</p></div>'; return; }
+    zone.innerHTML = '<div class="scanner"><video playsinline muted></video><span class="cadre"></span></div><button class="btn contour petit" type="button" data-scanner-stop>' + esc(TT('Arrêter la caméra', 'Stop camera')) + '</button>';
+    var video = zone.querySelector('video');
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (flux) {
+      video.srcObject = flux; return video.play().then(function () {
+        var detecteur = null;
+        if ('BarcodeDetector' in window) { try { detecteur = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detecteur = null; } }
+        return (detecteur ? Promise.resolve() : chargerScript(RACINE + 'js/vendor/jsQR.js')).then(function () {
+          var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+          scan = { flux: flux, actif: true, pause: false };
+          (function boucle() {
+            if (!scan || !scan.actif) return;
+            if (scan.pause) { setTimeout(boucle, 300); return; }
+            var p = detecteur ? detecteur.detect(video).then(function (r) { return r.length ? r[0].rawValue : null; }) : Promise.resolve((function () {
+              if (!video.videoWidth) return null; canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.drawImage(video, 0, 0);
+              var img = ctx.getImageData(0, 0, canvas.width, canvas.height), r = window.jsQR(img.data, img.width, img.height); return r ? r.data : null;
+            })());
+            p.then(function (texte) {
+              if (texte) { scan.pause = true; surQR(texte); setTimeout(function () { if (scan) scan.pause = false; }, 2500); }
+              setTimeout(boucle, 200);
+            }, function () { setTimeout(boucle, 300); });
+          })();
+        });
+      });
+    }).catch(function () { arreterScanner(); var z = $('#scan-zone'); if (z) z.insertAdjacentHTML('afterbegin', '<div class="info rouge">' + ico('alerte') + '<p>' + esc(TT('La caméra n\'a pas pu s\'ouvrir : autorisez-la, ou tapez le code.', 'The camera could not open: allow it, or type the code.')) + '</p></div>'); });
+  }
+  function arreterScanner() { if (scan) { scan.actif = false; scan.flux.getTracks().forEach(function (tr) { tr.stop(); }); scan = null; } var z = $('#scan-zone'); if (z) z.innerHTML = boutonScanner(); }
+  function surQR(texte) {
+    var m = /^YAFE\|([0-9a-z-]+)$/i.exec(String(texte).trim());
+    if (!m) { afficherResultat({ resultat: 'etranger' }); return; }
+    controler({ id: m[1] });
+  }
+  function controler(q) {
+    if (C.billetterie && C.billetterie.mode === 'demo') {
+      var b = mesBillets.filter(function (x) { return q.id ? x.id === q.id : x.code === q.code; })[0], auj = maintenantYaounde().jour, res;
+      if (!b) res = { resultat: 'inconnu' };
+      else if (b.statut === 'utilise') res = { resultat: 'deja_utilise', code: b.code, type: b.type, utilise_le: b.utilise_le };
+      else if (b.type === 'pass_jour' && b.jour !== auj && !(auj < C.evenement.debut)) res = { resultat: 'mauvais_jour', code: b.code, jour: b.jour };
+      else { b.statut = 'utilise'; b.utilise_le = new Date().toISOString(); S.ecrire('billets', mesBillets); res = { resultat: 'ok', code: b.code, type: b.type, jour: b.jour }; }
+      afficherResultat(res); return;
+    }
+    var appel = q.id ? db.rpc('valider_billet', { p_billet: q.id }) : db.rpc('valider_billet_code', { p_code: q.code });
+    appel.then(function (r) { afficherResultat(r.error ? { resultat: 'erreur' } : r.data); }, function () { afficherResultat({ resultat: 'erreur' }); });
+  }
+  function bip(ok) {
+    try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = ok ? 880 : 220; o.connect(g); g.connect(a.destination); g.gain.value = .15; o.start(); o.stop(a.currentTime + (ok ? .15 : .45)); } catch (e) {}
+    if (navigator.vibrate) { try { navigator.vibrate(ok ? 120 : [200, 80, 200]); } catch (e) {} }
+  }
+  function afficherResultat(r) {
+    var z = $('#resultat-scan'); if (!z) return;
+    var ok = r && r.resultat === 'ok', titre, detail = '', cls = ok ? 'vert' : (r && r.resultat === 'mauvais_jour' ? 'orange' : 'rouge');
+    if (ok) { compteEntrees++; var n = $('#nb-entrees'); if (n) n.textContent = compteEntrees; titre = TT('ENTRÉE VALIDÉE', 'ENTRY OK'); detail = nomType(r.type) + (r.jour ? ' · ' + fmtJour(r.jour, { day: 'numeric', month: 'short' }) : '') + (r.type === 'bracelet' ? ' · ' + TT('remettre le bracelet', 'hand over the wristband') : ''); }
+    else if (r.resultat === 'deja_utilise') { titre = TT('DÉJÀ UTILISÉ', 'ALREADY USED'); detail = r.utilise_le ? TT('Scanné à ', 'Scanned at ') + new Date(r.utilise_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : ''; }
+    else if (r.resultat === 'mauvais_jour') { titre = TT('PAS VALABLE AUJOURD\'HUI', 'NOT VALID TODAY'); detail = TT('Pass du ', 'Pass for ') + fmtJour(r.jour, { weekday: 'long', day: 'numeric', month: 'long' }); }
+    else if (r.resultat === 'annule') titre = TT('BILLET ANNULÉ', 'TICKET CANCELLED');
+    else if (r.resultat === 'etranger') titre = TT('CE QR CODE N\'EST PAS UN BILLET YA-FE', 'NOT A YA-FE TICKET');
+    else if (r.resultat === 'non_autorise') titre = TT('COMPTE NON AUTORISÉ', 'ACCOUNT NOT AUTHORISED');
+    else if (r.resultat === 'erreur') titre = TT('PAS DE RÉSEAU : RÉESSAYEZ', 'NO NETWORK: TRY AGAIN');
+    else titre = TT('BILLET INCONNU', 'UNKNOWN TICKET');
+    bip(ok);
+    z.innerHTML = '<div class="verdict ' + cls + '">' + ico(ok ? 'valide' : 'alerte') + '<b>' + esc(titre) + '</b>' + (detail ? '<span>' + esc(detail) + '</span>' : '') + (r.code ? '<small>' + esc(r.code) + '</small>' : '') + '</div>';
+  }
+
   // ============ Espace organisation ============
   var ongletAdm = 'annonces', session = null;
   var TABLES = {
@@ -777,6 +1191,7 @@
       { n: 'nom', l: 'Nom', req: true, max: 120 },
       { n: 'categorie', l: 'Catégorie', type: 'select', req: true, options: function () { return Object.keys(D.catsExposants).map(function (k) { return [k, D.catsExposants[k].fr]; }); } },
       { n: 'stand', l: 'Stand', max: 20 }, { n: 'telephone', l: 'Téléphone public', max: 30 },
+      { n: 'lat', l: 'Latitude du stand (pour « Y aller »)', type: 'number' }, { n: 'lng', l: 'Longitude du stand', type: 'number' },
       { n: 'texte_fr', l: 'Description (français)', type: 'textarea', max: 300 }, { n: 'texte_en', l: 'Description (anglais)', type: 'textarea', max: 300 },
       { n: 'publie', l: 'Publié', type: 'bool', def: true }],
       resume: function (x) { return x.nom; }, meta: function (x) { return (D.catsExposants[x.categorie] ? D.catsExposants[x.categorie].fr : '') + (x.stand ? ' · stand ' + x.stand : '') + (x.publie ? '' : ' · non publié'); } }
@@ -792,7 +1207,7 @@
       if (!session) return ecranConnexion();
       db.rpc('est_organisateur').then(function (x) {
         if (!x.data) { vue.innerHTML = entete(t('orga'), '', '#plus') + '<div class="pad"><div class="info rouge">' + ico('alerte') + '<p>Ce compte n\'est pas enregistré comme organisateur.</p></div><button class="btn contour" style="margin-top:12px" type="button" data-deconnexion>Se déconnecter</button></div>'; return; }
-        if (param && TABLES[param] || ['demandes', 'avis', 'signalements'].indexOf(param) !== -1) ongletAdm = param;
+        if (param && TABLES[param] || ['ventes', 'demandes', 'avis', 'signalements'].indexOf(param) !== -1) ongletAdm = param;
         ecranAdmin();
       });
     });
@@ -810,13 +1225,13 @@
     });
   }
   function ecranAdmin() {
-    var onglets = [['annonces', 'Annonces'], ['programme', 'Programme'], ['exposants', 'Exposants'], ['demandes', 'Demandes'], ['signalements', 'Signalements'], ['avis', 'Avis']];
+    var onglets = [['ventes', 'Ventes'], ['annonces', 'Annonces'], ['programme', 'Programme'], ['exposants', 'Exposants'], ['demandes', 'Demandes'], ['signalements', 'Signalements'], ['avis', 'Avis']];
     vue.innerHTML = entete(t('orga'), session.user.email, '#plus') +
       '<div class="onglets-adm" role="tablist">' + onglets.map(function (o) { return '<button type="button" data-adm="' + o[0] + '" aria-pressed="' + (ongletAdm === o[0]) + '">' + o[1] + '<span class="nb" data-nb="' + o[0] + '" hidden></span></button>'; }).join('') + '</div>' +
       '<div id="adm" class="pile pad"><div class="vide">…</div></div>' +
       '<div class="pad"><button class="btn contour petit" type="button" data-deconnexion>' + ico('sortie') + 'Se déconnecter</button></div>';
     compteurs();
-    if (TABLES[ongletAdm]) admListe(ongletAdm); else if (ongletAdm === 'demandes') admDemandes(); else if (ongletAdm === 'signalements') admSignalements(); else admAvis();
+    if (TABLES[ongletAdm]) admListe(ongletAdm); else if (ongletAdm === 'ventes') admVentes(); else if (ongletAdm === 'demandes') admDemandes(); else if (ongletAdm === 'signalements') admSignalements(); else admAvis();
   }
   function compteurs() {
     db.from('demandes_exposant').select('id', { count: 'exact', head: true }).eq('statut', 'nouvelle').then(function (r) { var b = $('[data-nb=demandes]'); if (b && r.count) { b.textContent = r.count; b.hidden = false; } });
@@ -848,7 +1263,7 @@
       }
       if (c.type === 'time') v = String(v).slice(0, 5);
       return '<label class="champ">' + esc(c.l) + (c.req ? ' *' : '') + '<input name="' + c.n + '" type="' + (c.type || 'text') + '"' + (c.max ? ' maxlength="' + c.max + '"' : '') + (c.req ? ' required' : '') + ' value="' + esc(v) + '"></label>';
-    }).join('') + '<p class="erreur" id="err-adm" role="alert"></p><div class="rangee"><button class="btn petit" type="submit">Enregistrer</button><button class="btn petit contour" type="button" data-annuler>Annuler</button></div></form>';
+    }).join('') + (nom === 'exposants' ? '<button class="btn petit contour" type="button" data-pos-ici>' + ico('cible') + 'Je suis au stand : prendre ma position</button>' : '') + '<p class="erreur" id="err-adm" role="alert"></p><div class="rangee"><button class="btn petit" type="submit">Enregistrer</button><button class="btn petit contour" type="button" data-annuler>Annuler</button></div></form>';
     $('#adm').innerHTML = html; hautDePage();
     $('#f-adm').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target, o = {};
@@ -861,6 +1276,16 @@
       if (manque.length) { $('#err-adm').textContent = 'Champ obligatoire : ' + manque[0].l; return; }
       var req = ligne ? db.from(nom).update(o).eq('id', ligne.id) : db.from(nom).insert(o);
       req.then(function (r) { if (r.error) { $('#err-adm').textContent = r.error.message; return; } toast('Enregistré'); admListe(nom); charger(); });
+    });
+  }
+  function admVentes() {
+    db.rpc('bilan_ventes').then(function (r) {
+      var c = $('#adm'), v = r.data; if (!c) return;
+      if (r.error || !v) { c.innerHTML = '<div class="info">' + ico('info') + '<p>La billetterie en ligne n\'est pas encore installée sur la base (migration 002).</p></div>'; return; }
+      c.innerHTML = '<div class="stats"><div class="stat"><b>' + v.billets_pass_jour + '</b><span>Pass journée vendus</span></div><div class="stat"><b>' + v.billets_bracelet + '</b><span>Bracelets vendus</span></div>' +
+        '<div class="stat"><b>' + fcfa(v.montant_billets) + '</b><span>Billets (revient à YA-FE)</span></div><div class="stat"><b>' + fcfa(v.frais_service) + '</b><span>Frais de service</span></div>' +
+        '<div class="stat"><b>' + v.entrees_aujourdhui + '</b><span>Entrées validées aujourd\'hui</span></div><div class="stat"><b>' + v.commandes_payees + '</b><span>Commandes payées</span></div></div>' +
+        '<a class="btn" href="#controle">' + ico('scan') + 'Ouvrir le contrôle des entrées</a>';
     });
   }
   function admDemandes() {
@@ -917,6 +1342,15 @@
     if (d.themeChoix) { themeChoisi = d.themeChoix; S.ecrire('theme', themeChoisi); appliquerTheme(); var menuOuvert = !!$('.tiroir'); fermerCalques(); route(); if (menuOuvert) ouvrirMenu(); return; }
     if (d.langueChoix) { langue = d.langueChoix; S.ecrire('langue', langue); document.documentElement.lang = langue; majOnglets(); var mo = !!$('.tiroir'); fermerCalques(); route(); if (mo) ouvrirMenu(); return; }
     if (d.photo != null) { ouvrirPhoto(+d.photo); return; }
+    if ('geo' in d) { demarrerGeo(true); return; }
+    if ('partagePos' in d) { partagerPosition(); return; }
+    if ('stopPartage' in d) { if (db && partage) db.rpc('arreter_partage', { p_code: partage.code, p_secret: partage.secret }); partage = null; S.ecrire('partage', null); majInfosCarte(); toast(TT('Partage arrêté', 'Sharing stopped')); return; }
+    if (d.panier) { panier[d.panier] = Math.max(0, Math.min(10, panier[d.panier] + (+d.delta))); if (d.panier === 'nbJour' && !joursVente().length) panier.nbJour = 0; var sc = vue.querySelector('.pile'); ecrans.acheter(); return; }
+    if (d.jourAchat) { panier.jour = d.jourAchat; $$('[data-jour-achat]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); return; }
+    if ('scanner' in d) { demarrerScanner(); return; }
+    if ('scannerStop' in d) { arreterScanner(); return; }
+    if (d.simuler) { controler({ id: d.simuler }); return; }
+    if ('posIci' in d) { if (!navigator.geolocation) return toast('GPS indisponible'); navigator.geolocation.getCurrentPosition(function (p) { var f = $('#f-adm'); if (f) { f.lat.value = p.coords.latitude.toFixed(6); f.lng.value = p.coords.longitude.toFixed(6); toast('Position du stand enregistrée dans le formulaire'); } }, function () { toast('Position indisponible'); }, { enableHighAccuracy: true, timeout: 15000 }); return; }
     if ('langue' in d) { langue = langue === 'fr' ? 'en' : 'fr'; S.ecrire('langue', langue); document.documentElement.lang = langue; majOnglets(); route(); return; }
     if (d.favori) { basculerFavori(d.favori); b.setAttribute('aria-pressed', estFavori(d.favori)); if (hash() === '#programme/favoris') route(); return; }
     if (d.ics) { var x = trouverCreneau(d.ics); if (x) telechargerIcs(x); return; }
@@ -926,7 +1360,7 @@
     if ('installer' in d) { if (invite) { invite.prompt(); invite = null; } else toast(langue === 'en' ? 'Use your browser menu: “Install app” or “Add to Home screen”.' : 'Utilisez le menu du navigateur : « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».'); return; }
     if (d.cat) { filtreCat = d.cat; route(); return; }
     if (d.catexpo) { catExpo = d.catexpo; $$('[data-catexpo]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); listerExposants(); return; }
-    if (d.zone) { aller('#plan/' + (hash() === '#plan/' + d.zone ? '' : d.zone)); return; }
+    if (d.zone) { aller('#plan/' + (hash() === '#plan/' + d.zone ? 'site' : d.zone)); return; }
     if (d.plus || d.moins) {
       var k = d.plus || d.moins, max = k === 'v' ? JOURS.length : 20, min = k === 'v' ? 1 : 0;
       calc[k] = Math.max(min, Math.min(max, calc[k] + (d.plus ? 1 : -1))); majCalc(); return;
@@ -959,16 +1393,20 @@
   });
 
   // ============ Navigation ============
-  var ONGLETS = { accueil: 'accueil', programme: 'programme', plan: 'plan', galerie: 'galerie', plus: 'plus', exposants: 'accueil', billets: 'accueil', gastronomie: 'accueil', maneges: 'accueil', famille: 'accueil', annonces: 'accueil', infos: 'plus', eco: 'plus', orga: 'plus' };
+  var ONGLETS = { accueil: 'accueil', programme: 'programme', plan: 'plan', galerie: 'galerie', plus: 'plus', exposants: 'accueil', billets: 'accueil', acheter: 'accueil', mesbillets: 'accueil', controle: 'plus', gastronomie: 'accueil', maneges: 'accueil', famille: 'accueil', annonces: 'accueil', infos: 'plus', eco: 'plus', orga: 'plus' };
   function majOnglets() {
     $$('.tabs a').forEach(function (a) { a.lastChild.textContent = t(a.dataset.tab); });
   }
   function route() {
-    var h = (hash() || '#accueil').slice(1).split('/'), nom = h[0], param = h[1];
+    var h = (hash() || '#accueil').slice(1).split('/'), nom = h[0], param = h[1], arg = h.slice(2).join('/');
     if (!ecrans[nom]) { nom = 'accueil'; param = null; }
     clearInterval(compteT);
     fermerCalques();
-    ecrans[nom](param);
+    if (nom !== 'plan') { if (!partage) arreterGeo(); clearInterval(suiviAmi); }
+    if (carte) { try { carte.remove(); } catch (e) {} carte = null; coucheMoi = null; coucheLieu = null; }
+    if (nom !== 'controle' && scan) arreterScanner();
+    if (nom !== 'acheter') clearTimeout(minuteurAttente);
+    ecrans[nom](param, arg);
     $$('.tabs a').forEach(function (a) { if (a.dataset.tab === ONGLETS[nom]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = (nom === 'accueil' ? '' : t(nom) + ' · ') + 'YA-FE 2026';
   }

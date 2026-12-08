@@ -11,6 +11,9 @@ Elle s'ouvre dans le navigateur du téléphone et s'installe sur l'écran d'accu
 |---|---|
 | Accueil | Compte à rebours avant l'ouverture, puis « Jour N sur 17 ». Annonce de l'organisation (rouge si urgente). Ce soir au Grand Podium. Tarifs. |
 | Programme | Les 17 jours, filtres (concerts, temps forts, famille, enfants, éco), favoris ★, ajout à l'agenda du téléphone avec rappel 30 min avant, partage WhatsApp. Les spectacles passés s'estompent, celui en cours est mis en avant. |
+| Billetterie | Achat du pass journée ou du bracelet, paiement Orange Money ou MTN MoMo (CamPay), billets avec QR code gardés dans le téléphone, même hors connexion. |
+| Contrôle des entrées | L'agent scanne le QR code avec son téléphone : entrée validée, déjà utilisé ou mauvais jour. Un billet ne passe qu'une fois. |
+| Carte en direct | Ma position sur la carte, envoi de ma position à un ami (en direct pendant 3 heures si la base est branchée), itinéraire à pied jusqu'à un ami ou un stand. |
 | Plan | Plan des espaces cliquable, points de tri, programme de chaque espace, itinéraire jusqu'au Palais des Congrès. |
 | Exposants | Recherche, catégories, numéro de stand, lien vers le plan. Formulaire « Devenir exposant ». |
 | Billets | Tarifs officiels et calculateur famille : pass journée ou bracelet, ce qui revient le moins cher. |
