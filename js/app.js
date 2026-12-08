@@ -13,6 +13,8 @@
   var HOTE = window.YAFE_HOTE || null;
   var RACINE = C.racine || '';
   var hashDemo = '#accueil';
+  // Fichiers intégrés (démo autonome) : window.YAFE_FICHIERS['images/…'] = data URI
+  function fichier(p) { return (window.YAFE_FICHIERS && window.YAFE_FICHIERS[p]) || RACINE + p; }
   function hash() { return HOTE ? hashDemo : location.hash; }
   function aller(h) { if (HOTE) { hashDemo = h; changement(); } else location.hash = h; }
   function calque(el) { (HOTE || document.body).appendChild(el); }
@@ -255,7 +257,7 @@
   }
 
   // ============ Gabarits communs ============
-  function logoTheme() { return RACINE + 'images/logo-' + themeActif() + '.webp'; }
+  function logoTheme() { return fichier('images/logo-' + themeActif() + '.webp'); }
   function annonceNonLue() { var a = contenu.annonces[0]; return !!(a && S.lire('annonceVue', '') !== String(a.id) + L(a.texte).length); }
   function boutonCloche() {
     return '<a class="icone-tete" href="#annonces" aria-label="' + esc(t('notifications')) + '">' + ico('cloche') + (annonceNonLue() ? '<span class="pastille-nb"></span>' : '') + '</a>';
@@ -341,7 +343,7 @@
       { h: '#billets', i: 'ticket', c: 't-rouge2', l: t('pass') }
     ];
     vue.innerHTML = entete(t('accueil'), '', '', true) +
-      '<section class="banniere"><span class="ruban">' + esc(t('editionRuban')) + '</span><img src="' + RACINE + 'images/hero-' + themeActif() + '.webp" alt="' + esc(langue === 'en' ? 'A family enjoying YA-FE' : 'Une famille à YA-FE') + '" width="800" height="548"></section>' +
+      '<section class="banniere"><span class="ruban">' + esc(t('editionRuban')) + '</span><img src="' + fichier('images/hero-' + themeActif() + '.webp') + '" alt="' + esc(langue === 'en' ? 'A family enjoying YA-FE' : 'Une famille à YA-FE') + '" width="800" height="548"></section>' +
       '<div class="repere"><div>' + ico('programme') + '<span>' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short', year: 'numeric' })) + '<br>&gt; ' + esc(fmtJour(C.evenement.fin, { day: '2-digit', month: 'short', year: 'numeric' })) + '</span></div>' +
       '<div>' + ico('pin') + '<span>' + esc(langue === 'en' ? 'Yaoundé Conference Centre' : 'Palais des Congrès de Yaoundé') + '</span></div></div>' +
       '<nav class="tuiles" aria-label="Rubriques">' + tuiles.map(function (x) { return '<a class="' + x.c + '" href="' + x.h + '">' + ico(x.i) + esc(x.l) + '</a>'; }).join('') + '</nav>' +
@@ -772,12 +774,14 @@
   // ============ Outils communs ============
   function TT(fr, en) { return langue === 'en' ? en : fr; }
   var scriptsCharges = {};
+  var GLOBALE_DE = { 'leaflet.js': 'L', 'qrcode.min.js': 'QRCode', 'jsQR.js': 'jsQR' };
   function chargerScript(src) {
+    var g = GLOBALE_DE[src.split('/').pop()]; if (g && window[g]) return Promise.resolve();
     if (scriptsCharges[src]) return scriptsCharges[src];
     scriptsCharges[src] = new Promise(function (ok, ko) { var sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = function () { delete scriptsCharges[src]; ko(); }; document.head.appendChild(sc); });
     return scriptsCharges[src];
   }
-  function chargerCss(href) { if (document.querySelector('link[href="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
+  function chargerCss(href) { if (document.querySelector('style[data-leaflet]')) return; if (document.querySelector('link[href="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
   function aleatoire(n, alphabet) { var a = alphabet || 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = new Uint8Array(n); crypto.getRandomValues(o); return Array.prototype.map.call(o, function (x) { return a[x % a.length]; }).join(''); }
 
   // ============ Carte en direct ============
