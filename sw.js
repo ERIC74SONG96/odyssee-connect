@@ -1,5 +1,5 @@
 /* YA-FE Connect · fonctionnement hors connexion (coquille de l'appli) */
-const CACHE = 'yafe-v3';
+const CACHE = 'yafe-v4';
 const FICHIERS = ['./', './index.html', './css/app.css', './css/polices.css', './css/polices/poppins-latin-400-normal.woff2', './css/polices/poppins-latin-700-normal.woff2',
   './css/polices/poppins-latin-800-italic.woff2', './js/config.js', './js/donnees.js', './js/app.js',
   './images/hero-sombre.webp', './images/hero-clair.webp', './images/logo-sombre.webp', './images/logo-clair.webp',
