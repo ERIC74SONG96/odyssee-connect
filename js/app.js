@@ -120,6 +120,8 @@
     return new Date(iso + 'T12:00:00Z').toLocaleDateString(langue === 'en' ? 'en-GB' : 'fr-FR', Object.assign({ timeZone: 'UTC' }, opts || { weekday: 'long', day: 'numeric', month: 'long' }));
   }
   function zone(id) { for (var i = 0; i < D.zones.length; i++) if (D.zones[i].id === id) return D.zones[i]; return null; }
+  function visuel(k) { var v = C.visuels || {}; return v[k] ? (/^(https?:|images\/)/.test(v[k]) ? v[k] : v.base + v[k]) : ''; }
+  function photo(k, cls, alt) { var u = visuel(k); return u ? '<img class="' + cls + '" src="' + esc(u) + '" alt="' + esc(alt || '') + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : ''; }
   function wa(numero, texte) { return 'https://wa.me/' + numero + '?text=' + encodeURIComponent(texte); }
 
   // ============ Icônes ============
@@ -217,13 +219,13 @@
   function entete(titre, sous, retour) {
     return '<header class="entete">' +
       (retour ? '<a class="rond" href="' + retour + '" aria-label="Retour">' + ico('retour') + '</a><h1>' + esc(titre) + (sous ? '<small>' + esc(sous) + '</small>' : '') + '</h1>'
-              : '<a class="logo" href="#accueil" aria-label="YA-FE, accueil"><b>YA<i>-</i>FE</b><span>Yaoundé<br>en Fête 2026</span></a>' +
+              : '<a class="logo" href="#accueil" aria-label="YA-FE, accueil">' + (visuel('logo') ? '<img src="' + esc(visuel('logo')) + '" alt="YA-FE, Yaoundé en Fête" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<b class=repli>YA-FE</b>\'">' : '<b class="repli">YA-FE</b>') + '<span>' + esc(C.evenement.edition || '') + ' ' + (langue === 'en' ? 'edition' : 'édition') + '<br>' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short' })) + ' → ' + esc(fmtJour(C.evenement.fin, { day: 'numeric', month: 'short' })) + '</span></a>' +
                 (titre ? '<h1 class="sr">' + esc(titre) + '</h1>' : '')) +
       '<button class="langue" type="button" data-langue aria-label="' + esc(t('langueNom')) + '">' + (langue === 'fr' ? 'EN' : 'FR') + '</button></header>' +
       (horsLigne ? '<div class="hors-ligne">' + esc(t('horsLigne')) + '</div>' : '');
   }
   function confettis() {
-    var c = ['#f6b928', '#d7263d', '#ffffff', '#0f8a4a', '#9d7bff'], r = '', g = 7;
+    var c = ['#e31b23', '#54b847', '#ffffff', '#e5007d', '#f6b928', '#2b3fd6'], r = '', g = 7;
     for (var i = 0; i < 38; i++) {
       g = (g * 9301 + 49297) % 233280; var x = (g / 233280) * 100;
       g = (g * 9301 + 49297) % 233280; var y = (g / 233280) * 100;
@@ -252,6 +254,19 @@
   function heurePlus(hm, min) { var p = hm.split(':'), t2 = +p[0] * 60 + +p[1] + min; return ('0' + Math.floor(t2 / 60) % 24).slice(-2) + ':' + ('0' + t2 % 60).slice(-2); }
   function trouverCreneau(id) { for (var i = 0; i < contenu.programme.length; i++) if (contenu.programme[i].id === id) return contenu.programme[i]; return null; }
 
+  // Les quatre univers présentés sur ya-fe.com
+  var UNIVERS = [
+    { img: 'concert', lien: '#programme', titre: { fr: 'Concert & animations', en: 'Concerts & shows' },
+      texte: { fr: 'Concerts live, danses et spectacles chaque soir sur le Grand Podium.', en: 'Live concerts, dance and shows every night on the Main Stage.' } },
+    { img: 'gastronomie', lien: '#plan/saveurs', titre: { fr: 'Gastronomie', en: 'Food' },
+      texte: { fr: 'Les saveurs du Cameroun, de l\'Afrique et du monde.', en: 'Flavours of Cameroon, Africa and the world.' } },
+    { img: 'manèges', lien: '#plan/foraine', titre: { fr: 'Jeux & manèges', en: 'Games & rides' },
+      texte: { fr: 'Grande roue, montagnes russes, autos tamponneuses, carrousels.', en: 'Ferris wheel, roller coaster, bumper cars, carousels.' } },
+    { img: 'commerce', lien: '#exposants', titre: { fr: 'Commerce', en: 'Shopping' },
+      texte: { fr: 'Le Village des Exposants : produits locaux, artisanat, bonnes affaires.', en: 'The Exhibitors Village: local products, crafts, great deals.' } }
+  ];
+  var PHOTO_ZONE = { podium: 'spectacle', saveurs: 'gastronomie', foraine: 'jeux', exposants: 'shopping' };
+
   // ============ Écrans ============
   var ecrans = {};
 
@@ -271,25 +286,26 @@
     var ceSoir = contenu.programme.filter(function (x) { return x.jour === jourRef && x.zone === 'podium'; }).sort(function (a, b) { return a.h < b.h ? -1 : 1; });
     var ann = contenu.annonces[0];
     var r = [
-      { h: '#programme', i: 'programme', c: 'var(--nuit)', l: t('programme') },
-      { h: '#plan', i: 'plan', c: 'var(--violet)', l: t('plan') },
-      { h: '#exposants', i: 'exposants', c: '#e07b1a', l: t('exposants') },
+      { h: '#programme', i: 'programme', c: 'var(--royal)', l: t('programme') },
+      { h: '#plan', i: 'plan', c: 'var(--magenta)', l: t('plan') },
+      { h: '#exposants', i: 'exposants', c: 'var(--vert-v)', l: t('exposants') },
       { h: '#billets', i: 'ticket', c: 'var(--rouge)', l: t('billets') },
       { h: '#eco', i: 'feuille', c: 'var(--vert)', l: t('eco') },
-      { h: '#infos', i: 'tel', c: '#4a5568', l: t('contact') }
+      { h: '#infos', i: 'tel', c: 'var(--nuit)', l: t('contact') }
     ];
     vue.innerHTML = entete(t('accueil')) +
-      '<section class="une">' + confettis() + '<div class="corps"><span class="pastille">' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short' })) + ' → ' + esc(fmtJour(C.evenement.fin, { day: 'numeric', month: 'short', year: 'numeric' })) + '</span>' +
-      '<h2 class="titre-fete">Yaoundé<br><i>en Fête</i></h2><p>' + esc(langue === 'en' ? C.evenement.lieuEn : C.evenement.lieu) + '</p>' + etat + '</div></section>' +
+      '<section class="une">' + confettis() + photo('affiche', 'affiche', '') + '<div class="voile"></div><div class="corps"><span class="pastille">' + esc(fmtJour(C.evenement.debut, { day: 'numeric', month: 'short' })) + ' → ' + esc(fmtJour(C.evenement.fin, { day: 'numeric', month: 'short', year: 'numeric' })) + '</span>' +
+      '<h2 class="titre-fete">Yaoundé<br><i>en Fête</i></h2><p><b>' + esc(langue === 'en' ? 'The great family festival' : 'La grande fête des familles') + '</b> · ' + esc(langue === 'en' ? C.evenement.lieuEn : C.evenement.lieu) + '</p>' + etat + '</div></section>' +
       (ann ? '<div class="annonce' + (ann.urgente ? ' urgente' : '') + '" role="note">' + ico('megaphone') + '<span>' + esc(L(ann.texte)) + '</span></div>' : '') +
       '<nav class="raccourcis" aria-label="Raccourcis">' + r.map(function (x) { return '<a href="' + x.h + '"><span style="background:' + x.c + '">' + ico(x.i) + '</span>' + esc(x.l) + '</a>'; }).join('') + '</nav>' +
       '<h2 class="titre">' + esc(avant ? t('ouvertureJour') : t('ceSoir')) + '<a href="#programme/' + jourRef + '">' + esc(t('voirTout')) + '</a></h2>' +
       '<div class="pile pad" style="padding-top:0">' + (ceSoir.length ? ceSoir.map(function (x) { return creneau(x); }).join('') : '<div class="carte vide">' + esc(t('rienCeJour')) + '</div>') + '</div>' +
-      '<h2 class="titre">' + esc(t('billets')) + '<a href="#billets">' + esc(t('calcul')) + '</a></h2>' +
-      '<div class="pad" style="padding-top:0"><div class="grille2">' +
-      '<a class="carte" href="#billets" style="text-decoration:none;color:inherit"><b style="font-size:22px;font-weight:800">' + fcfa(C.tarifs.passJour) + '</b><div class="note">' + esc(t('passJour')) + '</div></a>' +
-      '<a class="carte" href="#billets" style="text-decoration:none;color:inherit"><b style="font-size:22px;font-weight:800">' + fcfa(C.tarifs.bracelet) + '</b><div class="note">' + esc(t('braceletT')) + '</div></a></div>' +
-      '<p class="note" style="margin:8px 2px 0">' + esc(t('gratuit')) + ' : ' + esc(t('gratuitTxt').toLowerCase()) + '.</p></div>' +
+      '<div class="acces"><h3>🎟️ ' + esc(langue === 'en' ? 'Entry' : 'Modalités d\'accès') + '</h3><div class="grille2">' +
+      '<a href="#billets"><small>' + esc(t('passJour')) + '</small><b>' + fcfa(C.tarifs.passJour) + '</b><em>' + esc(langue === 'en' ? 'per person · 1 day' : 'par personne · 1 jour') + '</em></a>' +
+      '<a href="#billets"><small>' + esc(t('braceletT')) + '</small><b>' + fcfa(C.tarifs.bracelet) + '</b><em>' + esc(langue === 'en' ? 'whole festival · best deal ⭐' : 'toute la période · le plus avantageux ⭐') + '</em></a></div>' +
+      '<p>🎉 ' + esc(t('gratuit')) + ' : ' + esc(t('gratuitTxt').toLowerCase()) + '.</p></div>' +
+      '<h2 class="titre">' + esc(langue === 'en' ? 'The YA-FE worlds' : 'Les univers de YA-FE') + '</h2>' +
+      '<div class="univers">' + UNIVERS.map(function (u) { return '<a href="' + u.lien + '">' + photo(u.img, '', '') + '<b>' + esc(L(u.titre)) + '</b><p>' + esc(L(u.texte)) + '</p><span>' + esc(langue === 'en' ? 'Discover' : 'Découvrir') + '</span></a>'; }).join('') + '</div>' +
       blocInstaller() + pied();
     if (avant) demarrerCompte();
   };
@@ -352,7 +368,7 @@
     vue.innerHTML = entete(t('plan')) +
       '<div class="plan' + (sel ? ' choisi' : '') + '">' + svg + '</div>' +
       '<p class="note pad" style="padding-bottom:0">' + esc(t('planIndicatif')) + ' <span style="color:var(--vert);font-weight:700">● ' + esc(t('pointsTri')) + '</span></p>' +
-      (sel ? '<section class="carte fiche-zone" aria-live="polite"><h3><i style="background:' + sel.couleur + '"></i>' + esc(L(sel.nom)) + '</h3><p>' + esc(L(sel.texte)) + '</p>' +
+      (sel ? '<section class="carte fiche-zone" aria-live="polite">' + (PHOTO_ZONE[sel.id] ? photo(PHOTO_ZONE[sel.id], 'photo-zone', L(sel.nom)) : '') + '<h3><i style="background:' + sel.couleur + '"></i>' + esc(L(sel.nom)) + '</h3><p>' + esc(L(sel.texte)) + '</p>' +
         (prog.length ? '<div class="pile">' + prog.map(function (x) { return '<div class="note"><b style="color:var(--encre)">' + esc(fmtJour(x.jour, { weekday: 'short', day: 'numeric', month: 'short' })) + ' · ' + esc(x.h.replace(':', 'h')) + '</b> — ' + esc(L(x.titre)) + '</div>'; }).join('') + '</div>' : '') +
         (sel.id === 'exposants' || sel.id === 'saveurs' ? '<a class="btn petit contour" style="margin-top:10px" href="#exposants">' + esc(t('exposants')) + '</a>' : '') +
         (sel.id === 'eco' ? '<a class="btn petit vert" style="margin-top:10px" href="#eco">' + esc(t('eco')) + '</a>' : '') +

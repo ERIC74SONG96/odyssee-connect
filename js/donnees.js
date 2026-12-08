@@ -10,25 +10,25 @@
   // ---------- Zones du site (plan indicatif) ----------
   // x, y, l, h : rectangle sur un plan de 360 x 480. A remplacer par le vrai plan.
   var zones = [
-    { id: 'entree', couleur: '#1a1446', x: 120, y: 420, l: 120, h: 44, icone: 'ticket',
+    { id: 'entree', couleur: '#1d2a68', x: 120, y: 420, l: 120, h: 44, icone: 'ticket',
       nom: { fr: 'Entrée & billetterie', en: 'Entrance & tickets' },
       texte: { fr: 'Achat du pass journée et du bracelet, contrôle des entrées.', en: 'Day passes and wristbands, entry control.' } },
-    { id: 'podium', couleur: '#d7263d', x: 100, y: 24, l: 160, h: 86, icone: 'micro',
+    { id: 'podium', couleur: '#e31b23', x: 100, y: 24, l: 160, h: 86, icone: 'micro',
       nom: { fr: 'Grand Podium', en: 'Main Stage' },
       texte: { fr: 'Concerts et spectacles tous les soirs.', en: 'Concerts and shows every night.' } },
-    { id: 'foraine', couleur: '#7b2cbf', x: 16, y: 130, l: 120, h: 130, icone: 'roue',
+    { id: 'foraine', couleur: '#e5007d', x: 16, y: 130, l: 120, h: 130, icone: 'roue',
       nom: { fr: 'Fête foraine', en: 'Funfair' },
       texte: { fr: 'Manèges et jeux, dont la grande roue et les montagnes russes.', en: 'Rides and games, including the Ferris wheel and roller coaster.' } },
-    { id: 'exposants', couleur: '#e07b1a', x: 152, y: 130, l: 192, h: 110, icone: 'boutique',
+    { id: 'exposants', couleur: '#110cac', x: 152, y: 130, l: 192, h: 110, icone: 'boutique',
       nom: { fr: 'Village des exposants', en: 'Exhibitors village' },
       texte: { fr: 'Produits locaux, artisanat et promotions shopping en famille.', en: 'Local products, crafts and family shopping deals.' } },
-    { id: 'saveurs', couleur: '#0f8a4a', x: 152, y: 256, l: 192, h: 80, icone: 'plat',
+    { id: 'saveurs', couleur: '#f08a00', x: 152, y: 256, l: 192, h: 80, icone: 'plat',
       nom: { fr: 'Espace restauration', en: 'Food court' },
       texte: { fr: 'Cuisine camerounaise et africaine.', en: 'Cameroonian and African food.' } },
     { id: 'enfants', couleur: '#f6b928', x: 16, y: 276, l: 120, h: 60, icone: 'ballon',
       nom: { fr: 'Espace enfants', en: 'Kids area' },
       texte: { fr: 'Jeux et animations pour les plus petits.', en: 'Games and activities for little ones.' } },
-    { id: 'eco', couleur: '#2e9e5b', x: 16, y: 352, l: 120, h: 52, icone: 'feuille',
+    { id: 'eco', couleur: '#54b847', x: 16, y: 352, l: 120, h: 52, icone: 'feuille',
       nom: { fr: 'Village éco', en: 'Eco village' },
       texte: { fr: "Tri, recyclage et ateliers avec L'Odyssée de l'environnement.", en: "Sorting, recycling and workshops with L'Odyssée de l'environnement." } },
     { id: 'secours', couleur: '#c62828', x: 256, y: 352, l: 88, h: 52, icone: 'croix',
@@ -104,7 +104,7 @@
     { bac: J('Bouteilles et sachets plastiques', 'Plastic bottles and bags'), couleur: '#f6b928', ex: J('Bouteilles d\'eau, gobelets, sachets', 'Water bottles, cups, bags') },
     { bac: J('Canettes et métal', 'Cans and metal'), couleur: '#4a5568', ex: J('Canettes, capsules', 'Cans, bottle caps') },
     { bac: J('Restes alimentaires', 'Food waste'), couleur: '#0f8a4a', ex: J('Épluchures, restes, feuilles de bananier', 'Peels, leftovers, banana leaves') },
-    { bac: J('Autres déchets', 'Other waste'), couleur: '#1a1446', ex: J('Serviettes sales, emballages souillés', 'Dirty napkins, soiled packaging') }
+    { bac: J('Autres déchets', 'Other waste'), couleur: '#1d2a68', ex: J('Serviettes sales, emballages souillés', 'Dirty napkins, soiled packaging') }
   ];
   var quiz = [
     { q: J('Une bouteille d\'eau vide va dans…', 'An empty water bottle goes in…'), choix: [0, 1, 2], bon: 0 },

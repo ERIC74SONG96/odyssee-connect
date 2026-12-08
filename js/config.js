@@ -18,9 +18,9 @@ window.YAFE_CONFIG = {
     // Période d'accès annoncée sur ya-fe.com : du 18 décembre au 3 janvier.
     debut: '2026-12-18',
     fin: '2027-01-03',
-    // Heure de l'ouverture officielle : À CONFIRMER par l'organisation.
-    ouverture: '2026-12-18T17:00:00+01:00',
-    heureOuvertureConfirmee: false,
+    // Ouverture officielle : même cible que le compte à rebours de ya-fe.com (18/12/2026, 11 h 49).
+    ouverture: '2026-12-18T11:49:00+01:00',
+    edition: '21e',
     // Horaires quotidiens : à confirmer (null = « à confirmer » affiché)
     horaires: null,
     lieu: 'Palais des Congrès de Yaoundé',
@@ -28,6 +28,22 @@ window.YAFE_CONFIG = {
     // Lien d'itinéraire : recherche par nom, pas de coordonnées inventées
     itineraire: 'https://www.google.com/maps/search/?api=1&query=Palais+des+Congr%C3%A8s+Yaound%C3%A9',
     siteWeb: 'https://www.ya-fe.com/'
+  },
+
+  // Visuels officiels de ya-fe.com (logo, affiche, photos des univers).
+  // Ils sont lus sur le site de YA-FE. Avec l'accord de l'organisation, les copier dans images/
+  // et remplacer base par 'images/' : l'appli ne dépendra plus de leur serveur.
+  visuels: {
+    base: 'https://www.ya-fe.com/wp-content/uploads/',
+    logo: '2026/07/Logo_Ya-fe_Original-01.png',
+    affiche: '2026/08/ChatGPT-Image-12-aout-2026-07_25_01.png',
+    concert: '2026/08/xmalea2-768x512-1.webp',
+    gastronomie: '2026/08/restauration-fasst-food-768x469-1.webp',
+    manèges: '2026/08/DSC_0645-768x512-1.webp',
+    commerce: '2026/08/grand-nord-768x911-1.webp',
+    spectacle: '2026/08/DSC_0563-768x512-1.webp',
+    jeux: '2026/08/DSC_0979-768x512-1.webp',
+    shopping: '2026/08/DSC_0615-768x512-1.webp'
   },
 
   // Tarifs publiés sur ya-fe.com

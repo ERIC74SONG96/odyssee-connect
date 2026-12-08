@@ -1,7 +1,7 @@
 /* YA-FE Connect · fonctionnement hors connexion (coquille de l'appli) */
-const CACHE = 'yafe-v1';
-const FICHIERS = ['./', './index.html', './css/app.css', './css/polices.css', './css/polices/inter-latin.woff2',
-  './css/polices/barlow-condensed-800-italic.woff2', './js/config.js', './js/donnees.js', './js/app.js',
+const CACHE = 'yafe-v2';
+const FICHIERS = ['./', './index.html', './css/app.css', './css/polices.css', './css/polices/poppins-latin-400-normal.woff2', './css/polices/poppins-latin-700-normal.woff2',
+  './css/polices/poppins-latin-800-italic.woff2', './js/config.js', './js/donnees.js', './js/app.js',
   './icons/icon-192.png', './icons/icon-512.png', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

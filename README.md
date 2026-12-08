@@ -21,6 +21,17 @@ Toute l'application existe en **français et en anglais** (bouton EN/FR en haut)
 
 **Espace organisation** (connexion par e-mail et mot de passe) : annonces, programme, exposants, demandes d'exposants (statuts, WhatsApp direct), signalements de propreté, avis des visiteurs avec note moyenne. Exports CSV.
 
+## Design
+
+L'appli reprend la charte de ya-fe.com :
+- le logo officiel ;
+- la police Poppins ;
+- le bleu marine #1d2a68, le rouge #e31b23, le vert #54b847 et le magenta #e5007d ;
+- le bloc rouge « Modalités d'accès » ;
+- les photos des quatre univers : concerts, gastronomie, jeux et manèges, commerce.
+
+Pour l'instant, les visuels sont lus directement sur le site de YA-FE (`visuels` dans `js/config.js`). Avec leur accord, il faudra les copier dans `images/`.
+
 ## Deux modes de fonctionnement
 
 1. **Sans base de données** (`supabaseUrl` vide dans `js/config.js`) : le programme et les infos viennent de `js/donnees.js` ; les demandes d'exposants, avis et signalements partent par **WhatsApp**. Utilisable tout de suite.
@@ -38,3 +49,4 @@ Seuls les éléments publiés sur ya-fe.com sont affichés comme sûrs : dates, 
 - `supabase/migrations/001_schema_yafe.sql` : base de données et règles d'accès.
 - `tests/` : vérification du schéma sur PostgreSQL (`tests/verifier_sql.sh`).
 - `docs/mise-en-ligne.md` : mise en ligne pas à pas.
+- `docs/revue-chatgpt.md` : relecture croisée par ChatGPT.
