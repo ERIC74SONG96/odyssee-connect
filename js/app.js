@@ -298,8 +298,6 @@
         ${prochains.filter((e) => e !== course).length ? `<h2 class="titre" style="margin:10px 0 0">À venir</h2>${prochains.filter((e) => e !== course).slice(0, 3).map(carteEv).join('')}` : ''}
         <a class="carte pile" href="#fonds" style="text-decoration:none;color:inherit;gap:8px">
           <span style="display:flex;justify-content:space-between;gap:8px"><b>Fonds de solidarité environnementale</b><span style="color:var(--vert);font-weight:700;font-size:14px">Voir</span></span>
-          ${html}
-          <span class="note">${fcfa(f.collecte)} collectés sur ${fcfa(f.objectif)} · ${pct} %</span>
         </a>
         ${S.etat && S.etat.resultats ? `<a class="carte lien-carte" href="#resultats" style="background:var(--jaune);border-color:var(--jaune)"><b>Résultats de la course</b><span>Voir</span></a>` : ''}
         ${S.annonces.length ? `
@@ -587,15 +585,12 @@
         ${entete('Fonds de solidarité', 'accueil')}
         <div class="pile" style="padding:6px 20px 0;gap:8px">
           <span style="color:var(--pale);font-size:14px">Nous courons pour celles et ceux que la dégradation de l'environnement a frappés.</span>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="gros">${fcfa(f.collecte)}</span><span style="color:var(--jaune);font-weight:700;font-size:14px">objectif ${fcfa(f.objectif)}</span></div>
-          ${html}
-          <span style="color:var(--pale);font-size:13px">${pct} % · ${(f.donateurs || 0).toLocaleString('fr-FR')} donateur${f.donateurs > 1 ? 's' : ''}${f.maj ? ` · mis à jour le ${dateFr(f.maj)}` : ''}</span>
         </div>
       </div>
       <h2 class="titre">Qui le Fonds soutient</h2>
       <div class="grille2" style="padding:0 16px">${publics.map(([t, d]) => `<div class="carte pile" style="gap:4px"><b>${t}</b><span class="note">${d}</span></div>`).join('')}</div>
       <div class="pad pile">
-        <div class="info">${I.bouclier}<span>Chaque don est vérifié avant d'entrer dans la jauge. L'association publiera l'usage des fonds après la course.</span></div>
+        <div class="info">${I.bouclier}<span>Chaque don est vérifié avant d'être pris en compte. L'association publiera l'usage des fonds après la course.</span></div>
         <a class="btn r" href="#don">Faire un don</a>
       </div>`;
   };
@@ -606,7 +601,7 @@
         <div class="pad"><button class="btn contour petit" data-action="nouveau-don">Faire un autre don</button></div>`;
     }
     if (S.don && S.don.etape === 'fait') {
-      return `${entete('Merci !', 'fonds')}<div class="pad pile"><div class="info">${I.ok}<span>Votre don de ${fcfa(S.don.montant)} (référence ${esc(S.don.reference)}) est enregistré. Il apparaîtra dans la jauge dès que l'équipe aura vérifié le paiement.</span></div>
+      return `${entete('Merci !', 'fonds')}<div class="pad pile"><div class="info">${I.ok}<span>Votre don de ${fcfa(S.don.montant)} (référence ${esc(S.don.reference)}) est enregistré. Il sera pris en compte dès que l'équipe aura vérifié le paiement.</span></div>
         <a class="btn" href="#fonds">Voir le Fonds</a><button class="btn contour" data-action="nouveau-don">Faire un autre don</button></div>`;
     }
     const m = S.donMontant || 2000;
