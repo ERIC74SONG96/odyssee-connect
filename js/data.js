@@ -137,7 +137,7 @@
       dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: null }, o);
     return [
       e({ rubrique: 'evenement', type: 'course', titre: '10 KM de Yaoundé 2027', resume: 'Course solidaire de 3, 5 et 10 km au profit du Fonds de solidarité environnementale.',
-          date_debut: '2027-07-10', date_texte: 'Samedi 10 juillet 2027 (date provisoire)', ville: 'Yaoundé', inscription: 'course20km', slug: '10km-yaounde-2027', lat: 3.8606, lng: 11.5159 }),
+          date_debut: '2027-08-21', date_texte: 'Samedi 21 août 2027 (date provisoire)', ville: 'Yaoundé', inscription: 'course20km', slug: '10km-yaounde-2027', lat: 3.8606, lng: 11.5159 }),
       e({ rubrique: 'evenement', type: 'hackathon', titre: 'Brussels Green Hackathon', resume: 'Innovation et environnement : des équipes développent des solutions pour la ville durable.',
           date_texte: 'Samedi 24 avril 2027', ville: 'Bruxelles, Belgique', inscription: 'participation', slug: 'brussels-hackathon-2027', hero: 'images/hero-hackathon.webp' }),
       e({ rubrique: 'evenement', type: 'hackathon', titre: 'Yaoundé Green Hackathon', resume: 'Innovation et environnement : des équipes imaginent des solutions pour une ville plus propre et durable.',
