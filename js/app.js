@@ -964,27 +964,60 @@
     'brussels-hackathon-2027': 'images/hero-hackathon.webp',
     'yaounde-green-hackathon-2027': 'images/hero-hackathon-yaounde.webp'
   };
+  // Informations des pages officielles odyssee-env.org (déc. 2026), par slug.
+  const OFFICIELS = {
+    'brussels-hackathon-2027': {
+      site: 'https://www.odyssee-env.org/hackathon-bruxelles/',
+      cloture: '5 février 2027',
+      public: 'Étudiants, jeunes diplômés et jeunes professionnels de 18 ans et plus, toutes disciplines',
+      candidature: { type: 'email', lien: 'mailto:contact@odyssee-env.org?subject=' + encodeURIComponent('Brussels Green Hackathon 2027 – Candidature'),
+        texte: 'Candidature par e-mail à contact@odyssee-env.org (objet « Brussels Green Hackathon 2027 – Candidature ») : équipe ou profil, motivation, disponibilités de février à avril 2027.' },
+      prix: 'Prix pour les meilleures équipes et accompagnement vers l\'incubation et l\'expérimentation.'
+    },
+    'yaounde-green-hackathon-2027': {
+      site: 'https://www.odyssee-env.org/cameroun/hackathon-2027/',
+      cloture: '28 février 2027',
+      public: 'Étudiants des universités et grandes écoles du Cameroun, toutes disciplines',
+      candidature: { type: 'formulaire', lien: 'https://forms.cloud.microsoft/e/PWVp22ZkW8', texte: 'Candidature sur le formulaire officiel (environ 5 minutes).' },
+      prix: '1er prix 500 000 FCFA, 2e prix 300 000 FCFA, 3e prix 150 000 FCFA, et prix des partenaires.'
+    }
+  };
+  function infosOfficielles(o) {
+    if (!o) return '';
+    return `<div class="carte pile" style="gap:6px;margin-top:10px">
+        <b>L'essentiel</b>
+        <span><b>Candidatures :</b> jusqu'au ${esc(o.cloture)} · gratuit</span>
+        <span><b>Pour qui :</b> ${esc(o.public)}</span>
+        <span><b>Équipes :</b> 5 personnes. Seul·e ? Candidate quand même : l'équipe d'organisation forme les équipes.</span>
+        <span><b>Prix :</b> ${esc(o.prix)}</span>
+        <a class="btn contour" href="${esc(o.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>
+      </div>`;
+  }
   function interfaceHackathon(e) {
+    const off = e.slug ? OFFICIELS[e.slug] : null;
     const onglet = S.ongletHack || 'presentation';
     const c = e.couleur || '#0b4d2c';
     const hero = e.hero || (e.slug && HEROS[e.slug]) || null;
     const lieu = [e.lieu, e.ville].filter(Boolean).join(', ');
     const form = `<form data-form="participation" class="carte" novalidate>
-        <b>Candidater au hackathon</b>
+        <b>${off ? 'Pré-inscription : rester informé (ne remplace pas la candidature officielle)' : 'Candidater au hackathon'}</b>
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
         <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" type="email" maxlength="120"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
         <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le hackathon.</span></label>
         <p class="erreur" role="alert"></p>
-        <button class="btn" type="submit">Envoyer ma candidature</button>
+        <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
-    const insTab = (e.inscription === 'externe' && e.lien)
+    const officiel = off ? `<div class="info">${I.info}<span>${esc(off.candidature.texte)}</span></div>
+        <a class="btn" href="${esc(off.candidature.lien)}" rel="noopener"${off.candidature.type === 'formulaire' ? ' target="_blank"' : ''}>${off.candidature.type === 'email' ? 'Écrire ma candidature' : 'Ouvrir le formulaire officiel'} ${I.fleche}</a>
+        <p class="note" style="margin:4px 0 0"><b>Important :</b> seule la candidature officielle ci-dessus compte pour la sélection. Le formulaire ci-dessous sert à rester informé dans l'application.</p>` : '';
+    const insTab = officiel + ((e.inscription === 'externe' && e.lien)
       ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(e.lien)}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
-      : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>Candidature envoyée ! L'équipe te recontacte.</span></div>` : form);
+      : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>${off ? 'Pré-inscription enregistrée. N\'oublie pas d\'envoyer ta candidature officielle ci-dessus.' : 'Candidature envoyée ! L\'équipe te recontacte.'}</span></div>` : form));
     const contenu = {
-      presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0"><b>90 jours</b> pour transformer une idée en solution pour la ville durable.</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}`,
-      equipes: `<p style="margin:0">Des équipes de <b>5 étudiant·e·s</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>`,
+      presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0"><b>90 jours</b> pour transformer une idée en solution pour la ville durable.</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}${infosOfficielles(off)}`,
+      equipes: `<p style="margin:0">Des équipes de <b>5 personnes</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>${off ? `<p style="margin:8px 0 0"><b>Pour qui :</b> ${esc(off.public)}.</p>` : ''}`,
       defis: `<p style="margin:0">Un <b>problème environnemental réel</b> de la ville. Enquête de terrain, rapport et prototype — une maquette ou un schéma suffisent.</p>`,
       finale: `<p style="margin:0 0 8px">Présentation devant un <b>jury de professionnels</b>, et un défi surprise révélé le jour même.</p>
         <div class="carte pile" style="gap:6px"><span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(quand(e))}</span></span>${lieu ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(lieu)}</span></span>` : ''}</div>`,
