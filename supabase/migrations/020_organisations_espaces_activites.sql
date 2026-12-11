@@ -92,6 +92,12 @@ create index if not exists activites_evenement_idx on public.activites (evenemen
 alter table public.participations
   add column if not exists activite_id uuid references public.activites(id) on delete set null;
 create index if not exists participations_activite_idx on public.participations (activite_id);
+-- Doublon interdit aussi par la base (en plus du verrou de creer_participation_activite) :
+-- même activité + même téléphone + même prénom + même nom, hors inscriptions annulées.
+-- Les participations historiques (activite_id nul) ne sont pas concernées.
+create unique index if not exists participations_activite_unique_idx on public.participations
+  (activite_id, public._chiffres(telephone), lower(prenom), lower(nom))
+  where activite_id is not null and statut <> 'annule';
 
 -- ---------- 2. Fonctions de permission --------------------------------
 create or replace function public.est_super_admin() returns boolean
@@ -263,8 +269,12 @@ begin
     if v_pris + 1 > v_a.places then raise exception 'Il ne reste plus de place'; end if;
   end if;
   v_ref := public._nouvelle_reference('PAR', 'participations');
-  insert into public.participations (reference, evenement_id, activite_id, nom, prenom, telephone, email, personnes, message)
-  values (v_ref, v_ev.id, v_a.id, v_nom, v_prenom, v_tel, v_email, 1, null);
+  begin
+    insert into public.participations (reference, evenement_id, activite_id, nom, prenom, telephone, email, personnes, message)
+    values (v_ref, v_ev.id, v_a.id, v_nom, v_prenom, v_tel, v_email, 1, null);
+  exception when unique_violation then
+    raise exception 'Vous êtes déjà inscrit à cette activité';
+  end;
   return v_ref;
 end $$;
 revoke all on function public.creer_participation_activite(jsonb) from public, anon, authenticated;
