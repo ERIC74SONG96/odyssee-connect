@@ -258,6 +258,10 @@ begin
     raise exception 'Merci d''accepter la transmission de vos coordonnées à l''organisateur';
   end if;
   if not public._tel_valide(v_tel) then raise exception 'Numéro de téléphone invalide'; end if;
+  -- E-mail facultatif ; s'il est fourni, il doit avoir un format valide.
+  if v_email is not null and v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'Adresse e-mail invalide';
+  end if;
   perform pg_advisory_xact_lock(hashtext('activite-' || v_a.id::text));
   if exists (select 1 from public.participations x where x.activite_id = v_a.id and x.statut <> 'annule'
               and public._chiffres(x.telephone) = public._chiffres(v_tel)
