@@ -46,6 +46,7 @@
   }
 
   const I = {
+    loupe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     retour: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
     cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
     lieu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
@@ -259,6 +260,67 @@
 
   const prenomActuel = () => (S.profil && S.profil.prenom) || (S.moi && S.moi.prenom) || '';
 
+  // ---------- Hub « Découvrir » (étape 1 du modèle multi-organisations) ----------
+  // Catégories du catalogue : un clic filtre tous les événements, quelle que soit l'organisation.
+  // Types réels de public.evenements : course, hackathon, forum, atelier (+ types d'actions).
+  // Les webinaires et conférences d'une organisation sont des ACTIVITÉS de son espace (mini_app) :
+  // la catégorie montre alors les espaces, avec une phrase qui le dit.
+  const HUB_CATS = [
+    ['tous', 'Tous', I.groupe, null, ''],
+    ['webinaire', 'Webinaires', I.lecture, ['__espace'], 'Les webinaires se trouvent dans les espaces des organisations ci-dessous.'],
+    ['hackathon', 'Hackathons', I.appareil, ['hackathon'], ''],
+    ['course', 'Marathons', I.coureur, ['course'], ''],
+    ['conference', 'Conférences', I.bulle, ['forum', '__espace'], ''],
+    ['formation', 'Formations', I.chapeau, ['atelier'], 'Retrouvez aussi les guides, vidéos et quiz dans <a href="#formations">Formations</a>.']
+  ];
+  const HUB_MAX = 6;
+  const lienEv = (e) => (e.slug ? `href="#event/${encodeURIComponent(e.slug)}"` : `href="#evenement" data-action="ouvrir-ev" data-id="${esc(e.id)}"`);
+  const orgEv = (e) => e.organisation_nom || "L'Odyssée de l'environnement";
+  function hubCatalogue() {
+    if (!S.evs) return '<p class="vide">Chargement…</p>';
+    const cat = HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous')) || HUB_CATS[0];
+    const q = (S.hubQ || '').trim().toLowerCase();
+    const l = S.evs.filter((e) => e.rubrique !== 'action' && !passe(e))
+      .filter((e) => !cat[3] || cat[3].includes(e.type) || (cat[3].includes('__espace') && e.mini_app))
+      .filter((e) => !q || [e.titre, e.ville, e.resume, orgEv(e)].filter(Boolean).join(' ').toLowerCase().includes(q));
+    const aide = cat[4] ? `<p class="note" style="margin:0">${cat[4]}</p>` : '';
+    const filtre = q || (S.hubCat && S.hubCat !== 'tous');
+    if (!l.length) {
+      return `${aide}<div class="carte pile" style="gap:8px;text-align:center"><p class="vide" style="margin:0">${q ? 'Aucun événement ne correspond à « ' + esc(S.hubQ) + ' ».' : 'Aucun événement de ce type pour le moment. Revenez bientôt.'}</p>
+        ${filtre ? '<button type="button" class="btn contour" data-action="hub-reset">Réinitialiser la recherche</button>' : ''}</div>`;
+    }
+    const tout = S.hubTout || l.length <= HUB_MAX;
+    const cartes = (tout ? l : l.slice(0, HUB_MAX)).map((e) => `<a class="carte hub-ev" ${lienEv(e)}>
+        ${visuelEv(e, 'ev-vignette')}
+        <span class="pile" style="gap:2px;flex:1;min-width:0">
+          <b>${esc(e.titre)}</b>
+          <span class="note">${esc(orgEv(e))}</span>
+          <span class="note" style="display:flex;gap:6px;align-items:center">${I.cal}${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span>
+        </span><span class="chevron" aria-hidden="true">›</span></a>`).join('');
+    return `<p class="note" style="margin:0">${l.length} événement${l.length > 1 ? 's' : ''}${filtre ? ' trouvé' + (l.length > 1 ? 's' : '') : ' à venir'}</p>${aide}${cartes}
+      ${tout ? '' : `<button type="button" class="btn contour" data-action="hub-tout">Voir les ${l.length} événements</button>`}`;
+  }
+  function hubUne() {
+    const evs = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && e.inscription !== 'course20km').slice(0, 6);
+    const dixKm = `<a class="une-carte" href="#course"><img src="images/coureurs.webp" alt="" loading="lazy"><span class="une-voile"></span>
+        <span class="une-txt"><b>10 KM de Yaoundé 2027</b><span>${esc(C.evenement.dateTexte)} · Yaoundé</span><em>L'Odyssée de l'environnement</em></span></a>`;
+    return dixKm + evs.map((e) => {
+      const img = e.image || HEROS[e.slug] || null;
+      return `<a class="une-carte" ${lienEv(e)}>${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="une-fond" style="background:${esc(e.couleur || 'var(--vert)')}"></span>`}<span class="une-voile"></span>
+        <span class="une-txt"><b>${esc(e.titre)}</b><span>${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span><em>${esc(orgEv(e))}</em></span></a>`;
+    }).join('');
+  }
+  function hubOrganisations() {
+    const vues = new Map();
+    for (const e of (S.evs || []).filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, espace: null }); const o = vues.get(n); o.n += 1; if (e.mini_app && e.slug && !o.espace) o.espace = e.slug; }
+    const l = [...vues.values()];
+    if (!l.length) return '';
+    return `<h2 class="titre" style="margin:16px 0 2px">Organisations</h2><p class="note" style="margin:0 0 8px">Organisations qui ont des événements publiés.</p>
+      <div class="hub-orgs">${l.map((o) => `<a class="hub-org" ${o.espace ? `href="#event/${encodeURIComponent(o.espace)}"` : 'href="#evliste" data-action="type-ev" data-type="espaces"'}>
+        <span class="hub-org-ico">${esc(o.nom.replace(/^L'/, '').charAt(0))}</span><b>${esc(o.nom)}</b><span class="note">${o.n} événement${o.n > 1 ? 's' : ''}</span></a>`).join('')}
+        <a class="hub-org hub-org-plus" href="#partenariat"><span class="hub-org-ico">${I.plus}</span><b>Votre organisation ?</b><span class="note">Créer votre espace</span></a></div>`;
+  }
+
   V.accueil = () => {
     const { f, pct, html } = jaugeFonds();
     const prochains = S.evs ? S.evs.filter((e) => !passe(e)) : [];
@@ -274,28 +336,27 @@
         <h1>Accueil</h1>
         <a class="rond-clair" href="#actualites" aria-label="Actualités">${I.cloche}${S.annonces.length ? '<i class="pastille-rouge"></i>' : ''}</a>
       </header>
-      <section class="hero-hub" aria-label="L'Odyssée de l'environnement">
-        <svg class="hero-hub-logo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="none" stroke="#f7c51e" stroke-width="4"/><circle cx="60" cy="60" r="48" fill="#f7c51e"/><path d="M36 84c0-30 21-46 49-49-3 30-21 49-49 49z" fill="#0b4d2c"/><path d="M42 78l34-34" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
-        <h2 class="hero-hub-nom"><span>L'ODYSSÉE</span><small>de l'environnement</small></h2>
-        <p class="hero-hub-slogan">Ensemble, agissons pour un environnement durable.</p>
-        <svg class="hero-hub-sol" viewBox="0 0 390 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 L0 36 C120 8 270 8 390 32 L390 70 Z" fill="#083b22" opacity=".55"/><path d="M0 54 C130 26 260 22 390 42" fill="none" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
+      <section class="hub-tete">
+        <h2>Découvrir les événements</h2>
+        <p>Webinaires, hackathons, courses et conférences de toutes les organisations, au même endroit.</p>
+        <label class="hub-recherche">${I.loupe}<input type="search" data-hub="q" placeholder="Rechercher un événement, une organisation…" value="${esc(S.hubQ || '')}" aria-label="Rechercher un événement ou une organisation"></label>
       </section>
+      <nav class="hub-cats" aria-label="Types d'événements">${HUB_CATS.map(([v, t, ico]) => `<button type="button" data-action="hub-cat" data-v="${v}" aria-pressed="${(S.hubCat || 'tous') === v}"><span>${ico}</span>${t}</button>`).join('')}</nav>
+      <h2 class="titre" style="margin:14px 16px 2px">À la une</h2>
+      <p class="note" style="margin:0 16px 8px">Notre sélection du moment. La recherche et les catégories filtrent la liste plus bas.</p>
+      <div class="une-carrousel">${hubUne()}</div>
+      <div class="pad pile" style="padding-bottom:0">
+        <h2 class="titre" style="margin:6px 0 0">${esc(!S.hubCat || S.hubCat === 'tous' ? 'Tous les événements' : (HUB_CATS.find((c) => c[0] === S.hubCat) || HUB_CATS[0])[1])}</h2>
+        <div id="hub-res" class="pile" aria-live="polite">${hubCatalogue()}</div>
+        ${hubOrganisations()}
+        <h2 class="titre" style="margin:16px 0 0">Odyssée Connect</h2>
+      </div>
       <nav class="tuiles" aria-label="Services principaux">${tuiles.map(([h, t, ico, c]) => `<a href="#${h}" class="${c}"><span>${ico}</span>${t}</a>`).join('')}</nav>
       <a class="tous-services" href="#services">Tous les services ›</a>
-      <h2 class="titre" style="margin-top:14px">Événement à la une</h2>
-      <div style="padding:0 16px">
-        <a class="une-ev" href="#event/10km-yaounde-2027" aria-label="10 KM de Yaoundé 2027">
-          <img class="une-ev-fond" src="images/coureurs.webp" alt="" loading="lazy">
-          <span class="une-ev-ico" aria-hidden="true">${I.coupe}</span>
-          <span class="une-ev-txt"><b>10 KM</b><i>de Yaoundé</i><b>2027</b></span>
-          <span class="une-ev-fleche" aria-hidden="true">${I.fleche}</span>
-        </a>
-      </div>
       ${S.fil && S.fil.filter((x) => x.statut === 'publie').length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 16px"><h2 class="titre" style="margin:14px 0 8px">Dernières photos</h2><a href="#fil" style="font-weight:700;font-size:14px">Voir le fil</a></div>
       <div class="bande-photos">${S.fil.filter((x) => x.statut === 'publie').slice(0, 6).map((x) => `<a href="#fil"><img src="${esc(D.urlPhoto(x.photo))}" alt="${esc(x.texte || 'Photo de ' + x.auteur)}" loading="lazy"><span>${esc(x.auteur)}</span></a>`).join('')}</div>` : ''}
       <div class="pad pile">
         ${compte()}
-        ${prochains.filter((e) => e !== course).length ? `<h2 class="titre" style="margin:10px 0 0">À venir</h2>${prochains.filter((e) => e !== course).slice(0, 3).map(carteEv).join('')}` : ''}
         <a class="carte pile" href="#fonds" style="text-decoration:none;color:inherit;gap:8px">
           <span style="display:flex;justify-content:space-between;gap:8px"><b>Fonds de solidarité environnementale</b><span style="color:var(--vert);font-weight:700;font-size:14px">Voir</span></span>
           ${html}
@@ -882,6 +943,7 @@
     collecte: ['#0b4d2c', '#f7c51e'], reboisement: ['#2f7a46', '#e7f3dc'], recyclage: ['#1f6b5a', '#dcf0ec'], sensibilisation: ['#7a5b00', '#fdf1c4'], autre: ['#0b4d2c', '#e3f1e6'] };
   function visuelEv(e, cls) {
     if (e.image) return `<img class="${cls}" src="${esc(e.image)}" alt="" loading="lazy">`;
+    if (e.slug && HEROS[e.slug]) return `<img class="${cls}" src="${esc(HEROS[e.slug])}" alt="" loading="lazy">`;
     if (e.type === 'course') return `<img class="${cls}" src="images/hero-accueil.webp" alt="" loading="lazy">`;
     const [fond, clair] = BANNIERES[e.type] || BANNIERES.autre;
     return `<span class="${cls} ev-motif" style="background:${fond};color:${clair}">${(TYPES[e.type] || TYPES.autre)[1]}</span>`;
@@ -964,27 +1026,60 @@
     'brussels-hackathon-2027': 'images/hero-hackathon.webp',
     'yaounde-green-hackathon-2027': 'images/hero-hackathon-yaounde.webp'
   };
+  // Informations des pages officielles odyssee-env.org (déc. 2026), par slug.
+  const OFFICIELS = {
+    'brussels-hackathon-2027': {
+      site: 'https://www.odyssee-env.org/hackathon-bruxelles/',
+      cloture: '5 février 2027',
+      public: 'Étudiants, jeunes diplômés et jeunes professionnels de 18 ans et plus, toutes disciplines',
+      candidature: { type: 'email', lien: 'mailto:contact@odyssee-env.org?subject=' + encodeURIComponent('Brussels Green Hackathon 2027 – Candidature'),
+        texte: 'Candidature par e-mail à contact@odyssee-env.org (objet « Brussels Green Hackathon 2027 – Candidature ») : équipe ou profil, motivation, disponibilités de février à avril 2027.' },
+      prix: 'Prix pour les meilleures équipes et accompagnement vers l\'incubation et l\'expérimentation.'
+    },
+    'yaounde-green-hackathon-2027': {
+      site: 'https://www.odyssee-env.org/cameroun/hackathon-2027/',
+      cloture: '28 février 2027',
+      public: 'Étudiants des universités et grandes écoles du Cameroun, toutes disciplines',
+      candidature: { type: 'formulaire', lien: 'https://forms.cloud.microsoft/e/PWVp22ZkW8', texte: 'Candidature sur le formulaire officiel (environ 5 minutes).' },
+      prix: '1er prix 500 000 FCFA, 2e prix 300 000 FCFA, 3e prix 150 000 FCFA, et prix des partenaires.'
+    }
+  };
+  function infosOfficielles(o) {
+    if (!o) return '';
+    return `<div class="carte pile" style="gap:6px;margin-top:10px">
+        <b>L'essentiel</b>
+        <span><b>Candidatures :</b> jusqu'au ${esc(o.cloture)} · gratuit</span>
+        <span><b>Pour qui :</b> ${esc(o.public)}</span>
+        <span><b>Équipes :</b> 5 personnes. Seul·e ? Candidate quand même : l'équipe d'organisation forme les équipes.</span>
+        <span><b>Prix :</b> ${esc(o.prix)}</span>
+        <a class="btn contour" href="${esc(o.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>
+      </div>`;
+  }
   function interfaceHackathon(e) {
+    const off = e.slug ? OFFICIELS[e.slug] : null;
     const onglet = S.ongletHack || 'presentation';
     const c = e.couleur || '#0b4d2c';
     const hero = e.hero || (e.slug && HEROS[e.slug]) || null;
     const lieu = [e.lieu, e.ville].filter(Boolean).join(', ');
     const form = `<form data-form="participation" class="carte" novalidate>
-        <b>Candidater au hackathon</b>
+        <b>${off ? 'Pré-inscription : rester informé (ne remplace pas la candidature officielle)' : 'Candidater au hackathon'}</b>
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
         <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" type="email" maxlength="120"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le hackathon.</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon.</span></label>
         <p class="erreur" role="alert"></p>
-        <button class="btn" type="submit">Envoyer ma candidature</button>
+        <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
-    const insTab = (e.inscription === 'externe' && e.lien)
+    const officiel = off ? `<div class="info">${I.info}<span>${esc(off.candidature.texte)}</span></div>
+        <a class="btn" href="${esc(off.candidature.lien)}" rel="noopener"${off.candidature.type === 'formulaire' ? ' target="_blank"' : ''}>${off.candidature.type === 'email' ? 'Écrire ma candidature' : 'Ouvrir le formulaire officiel'} ${I.fleche}</a>
+        <p class="note" style="margin:4px 0 0"><b>Important :</b> seule la candidature officielle ci-dessus compte pour la sélection. Le formulaire ci-dessous sert à rester informé dans l'application.</p>` : '';
+    const insTab = officiel + ((e.inscription === 'externe' && e.lien)
       ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(e.lien)}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
-      : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>Candidature envoyée ! L'équipe te recontacte.</span></div>` : form);
+      : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>${off ? 'Pré-inscription enregistrée. N\'oublie pas d\'envoyer ta candidature officielle ci-dessus.' : 'Candidature envoyée ! L\'équipe te recontacte.'}</span></div>` : form));
     const contenu = {
-      presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0"><b>90 jours</b> pour transformer une idée en solution pour la ville durable.</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}`,
-      equipes: `<p style="margin:0">Des équipes de <b>5 étudiant·e·s</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>`,
+      presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0"><b>90 jours</b> pour transformer une idée en solution pour la ville durable.</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}${infosOfficielles(off)}`,
+      equipes: `<p style="margin:0">Des équipes de <b>5 personnes</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>${off ? `<p style="margin:8px 0 0"><b>Pour qui :</b> ${esc(off.public)}.</p>` : ''}`,
       defis: `<p style="margin:0">Un <b>problème environnemental réel</b> de la ville. Enquête de terrain, rapport et prototype — une maquette ou un schéma suffisent.</p>`,
       finale: `<p style="margin:0 0 8px">Présentation devant un <b>jury de professionnels</b>, et un défi surprise révélé le jour même.</p>
         <div class="carte pile" style="gap:6px"><span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(quand(e))}</span></span>${lieu ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(lieu)}</span></span>` : ''}</div>`,
@@ -2185,6 +2280,9 @@
     const b = ev.target.closest('[data-action]'); if (!b) return;
     const a = b.dataset.action;
     if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
+    if (a === 'hub-cat') { S.hubCat = b.dataset.v; S.hubTout = false; rendre(false); const c = document.querySelector(`[data-action=hub-cat][data-v="${S.hubCat}"]`); if (c) c.focus({ preventScroll: true }); return; }
+    if (a === 'hub-tout') { S.hubTout = true; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
+    if (a === 'hub-reset') { S.hubCat = 'tous'; S.hubQ = ''; S.hubTout = false; rendre(false); const i = document.querySelector('[data-hub=q]'); if (i) i.focus(); return; }
     const garderForm = () => { const f = vue.querySelector('form[data-form="inscription"]'); return f ? Object.fromEntries(new FormData(f)) : null; };
     const restaurer = (vals) => { if (!vals) return; const f = vue.querySelector('form[data-form="inscription"]'); if (!f) return; for (const [k, v] of Object.entries(vals)) { const el = f.elements[k]; if (!el) continue; if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v; } };
     if (a === 'distance') { const vals = garderForm(); S.choix.distance = b.dataset.id; rendre(false); restaurer(vals); }
@@ -2345,6 +2443,7 @@
 
   document.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.dataset.hub === 'q') { S.hubQ = t.value.slice(0, 80); S.hubTout = false; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
     if (t.dataset.filtre === 'retrait') { S.adm.r = t.value; document.getElementById('adm-liste').innerHTML = admRetrait(); return; }
     if (t.dataset.filtre === 'vq' || t.dataset.filtre === 'vop') { S.adm[t.dataset.filtre] = t.value; document.getElementById('adm-liste').innerHTML = admVerification(); return; }
     if (t.dataset.filtre === 'parEv' || t.dataset.filtre === 'candType') return;
