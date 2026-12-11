@@ -75,13 +75,16 @@ create table if not exists public.activites (
   lieu             text check (char_length(lieu) <= 140),
   en_ligne         boolean not null default false,
   mode_inscription text not null default 'participation' check (mode_inscription in ('course','participation','externe','aucune')),
-  lien             text check (lien is null or lien ~ '^https://'),
+  -- Lien PUBLIC d'inscription chez l'organisateur, et seulement en mode 'externe'.
+  -- Le lien privé d'accès à un webinaire n'est PAS stocké ici : il aura sa propre
+  -- table, lisible par les seuls inscrits (étape 3).
+  lien_inscription text check (lien_inscription is null or lien_inscription ~ '^https://'),
   places           integer check (places is null or places > 0),
   gratuit          boolean not null default true,
   ordre            integer not null default 0,
   publie           boolean not null default false,
   constraint activites_dates_chk check (fin is null or debut is null or fin >= debut),
-  constraint activites_externe_chk check (mode_inscription <> 'externe' or lien is not null)
+  constraint activites_externe_chk check ((mode_inscription = 'externe') = (lien_inscription is not null))
 );
 create index if not exists activites_evenement_idx on public.activites (evenement_id, ordre);
 
@@ -167,7 +170,10 @@ select e.id, 'course', '10 KM de Yaoundé — 3, 5 et 10 km',
    and not exists (select 1 from public.activites a where a.evenement_id = e.id);
 
 -- ---------- 5. Lecture publique ---------------------------------------
--- Liste des événements : on ajoute l'organisateur et l'indicateur mini_app.
+-- Liste des événements : on ajoute l'organisateur et l'indicateur mini_app ;
+-- les couleurs de l'organisation servent si l'événement n'en a pas.
+-- DROP nécessaire (type de retour modifié) : aucune vue ni fonction SQL n'en
+-- dépend (le DROP échouerait sinon) ; les droits sont rétablis juste après.
 drop function if exists public.evenements_publics();
 create or replace function public.evenements_publics()
 returns table (id uuid, rubrique text, type text, titre text, resume text, description text, date_debut date, date_fin date,
@@ -180,7 +186,7 @@ language sql stable security definer set search_path = public as $$
          e.inscription, e.lien, e.places,
          coalesce((select sum(p.personnes) from public.participations p where p.evenement_id = e.id and p.statut <> 'annule'), 0)::integer,
          e.dechets_kg, e.arbres, e.sensibilises, e.bilan, e.image, e.recycles_kg, e.lat, e.lng,
-         e.slug, e.couleur, e.couleur_accent,
+         e.slug, coalesce(e.couleur, o.couleur), coalesce(e.couleur_accent, o.couleur_accent),
          o.slug, o.nom, coalesce((e.modules ->> 'mini_app')::boolean, false)
     from public.evenements e
     left join public.organisations o on o.id = e.organisation_id and o.statut = 'active'
@@ -200,14 +206,15 @@ returns jsonb language sql stable security definer set search_path = public as $
     'date_debut', e.date_debut, 'date_fin', e.date_fin, 'date_texte', e.date_texte, 'lieu', e.lieu, 'ville', e.ville,
     'image', e.image, 'logo_url', e.logo_url,
     'couleur', coalesce(e.couleur, o.couleur), 'couleur_accent', coalesce(e.couleur_accent, o.couleur_accent),
-    'modules', e.modules,
+    -- Liste blanche : seules les clés de modules utiles à l'affichage sont publiques.
+    'modules', jsonb_build_object('mini_app', coalesce((e.modules ->> 'mini_app')::boolean, false)),
     'organisation', jsonb_build_object('slug', o.slug, 'nom', o.nom, 'type', o.type, 'logo_url', o.logo_url, 'site_web', o.site_web),
     'activites', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', a.id, 'type', a.type, 'titre', a.titre, 'resume', a.resume, 'description', a.description,
                'debut', a.debut, 'fin', a.fin, 'date_texte', a.date_texte, 'lieu', a.lieu, 'en_ligne', a.en_ligne,
                'mode_inscription', a.mode_inscription,
-               'lien', case when a.mode_inscription = 'externe' then a.lien end,   -- lien webinaire non divulgué
+               'lien_inscription', a.lien_inscription,   -- public par construction (contrainte activites_externe_chk)
                'places', a.places, 'gratuit', a.gratuit,
                'inscrits', (select coalesce(sum(p.personnes), 0) from public.participations p
                              where p.activite_id = a.id and p.statut <> 'annule'))
@@ -224,8 +231,14 @@ grant execute on function public.espace_public(text) to anon, authenticated;
 -- Réutilise participations (étape 2 : table d'inscriptions générique + billet QR).
 create or replace function public.creer_participation_activite(p jsonb)
 returns text language plpgsql volatile security definer set search_path = public as $$
-declare v_a public.activites; v_ev public.evenements; v_tel text := public._texte(p, 'telephone', 20, true);
-        v_n integer := greatest(1, least(coalesce((p ->> 'personnes')::integer, 1), 20)); v_ref text; v_pris integer;
+-- Une inscription = une personne (pas d'inscription de groupe dans un espace).
+-- Doublon = même téléphone + même prénom + même nom sur la même activité :
+-- deux membres d'une famille qui partagent un numéro peuvent s'inscrire.
+declare v_a public.activites; v_ev public.evenements; v_ref text; v_pris integer;
+        v_tel    text := public._texte(p, 'telephone', 20, true);
+        v_prenom text := public._texte(p, 'prenom', 80, true);
+        v_nom    text := public._texte(p, 'nom', 80, true);
+        v_email  text := public._texte(p, 'email', 120, false);
 begin
   select a.* into v_a from public.activites a where a.id = (p ->> 'activite_id')::uuid and a.publie;
   if v_a.id is null then raise exception 'Activité introuvable'; end if;
@@ -241,17 +254,17 @@ begin
   if not public._tel_valide(v_tel) then raise exception 'Numéro de téléphone invalide'; end if;
   perform pg_advisory_xact_lock(hashtext('activite-' || v_a.id::text));
   if exists (select 1 from public.participations x where x.activite_id = v_a.id and x.statut <> 'annule'
-              and public._chiffres(x.telephone) = public._chiffres(v_tel) and lower(x.prenom) = lower(btrim(p ->> 'prenom'))) then
+              and public._chiffres(x.telephone) = public._chiffres(v_tel)
+              and lower(x.prenom) = lower(v_prenom) and lower(x.nom) = lower(v_nom)) then
     raise exception 'Vous êtes déjà inscrit à cette activité';
   end if;
   if v_a.places is not null then
     select coalesce(sum(personnes), 0) into v_pris from public.participations where activite_id = v_a.id and statut <> 'annule';
-    if v_pris + v_n > v_a.places then raise exception 'Il ne reste plus assez de places'; end if;
+    if v_pris + 1 > v_a.places then raise exception 'Il ne reste plus de place'; end if;
   end if;
   v_ref := public._nouvelle_reference('PAR', 'participations');
   insert into public.participations (reference, evenement_id, activite_id, nom, prenom, telephone, email, personnes, message)
-  values (v_ref, v_ev.id, v_a.id, public._texte(p, 'nom', 80, true), public._texte(p, 'prenom', 80, true), v_tel,
-          public._texte(p, 'email', 120, false), v_n, public._texte(p, 'message', 500, false));
+  values (v_ref, v_ev.id, v_a.id, v_nom, v_prenom, v_tel, v_email, 1, null);
   return v_ref;
 end $$;
 revoke all on function public.creer_participation_activite(jsonb) from public, anon, authenticated;
@@ -312,7 +325,7 @@ begin
     date_texte = nullif(btrim(p ->> 'date_texte'), ''), lieu = nullif(btrim(p ->> 'lieu'), ''),
     en_ligne = coalesce((p ->> 'en_ligne')::boolean, false),
     mode_inscription = coalesce(nullif(p ->> 'mode_inscription', ''), 'participation'),
-    lien = nullif(btrim(p ->> 'lien'), ''), places = nullif(p ->> 'places', '')::integer,
+    lien_inscription = nullif(btrim(p ->> 'lien_inscription'), ''), places = nullif(p ->> 'places', '')::integer,
     gratuit = coalesce((p ->> 'gratuit')::boolean, true), ordre = coalesce(nullif(p ->> 'ordre', '')::integer, 0),
     publie = coalesce((p ->> 'publie')::boolean, false)
   where id = v_id;

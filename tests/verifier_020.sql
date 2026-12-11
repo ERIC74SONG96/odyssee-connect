@@ -24,13 +24,25 @@ insert into public.membres_organisation (organisation_id, user_id, role) values
   ('00000000-0000-0000-0000-00000000b000', '00000000-0000-0000-0000-0000000020b1', 'admin') on conflict do nothing;
 
 insert into public.evenements (id, rubrique, type, titre, publie, slug, organisation_id, modules, date_debut) values
-  ('00000000-0000-0000-0000-0000000e0a01', 'evenement', 'forum', 'Espace A publié', true,  'esp-a-test', '00000000-0000-0000-0000-00000000a000', '{"mini_app":true}', current_date + 30),
+  ('00000000-0000-0000-0000-0000000e0a01', 'evenement', 'forum', 'Espace A publié', true,  'esp-a-test', '00000000-0000-0000-0000-00000000a000', '{"mini_app":true,"cle_interne":"secret"}', current_date + 30),
   ('00000000-0000-0000-0000-0000000e0a02', 'evenement', 'forum', 'Espace A brouillon', false, 'esp-a-brouillon', '00000000-0000-0000-0000-00000000a000', '{}', current_date + 30),
   ('00000000-0000-0000-0000-0000000e0b01', 'evenement', 'forum', 'Espace B publié', true,  'esp-b-test', '00000000-0000-0000-0000-00000000b000', '{"mini_app":true}', current_date + 30);
-insert into public.activites (id, evenement_id, type, titre, publie, places, debut, en_ligne, mode_inscription, lien) values
-  ('00000000-0000-0000-0000-00000000ac01', '00000000-0000-0000-0000-0000000e0a01', 'webinaire', 'Webinaire A', true, 2, now() + interval '10 days', true, 'participation', 'https://exemple.cm/lien-secret'),
+insert into public.activites (id, evenement_id, type, titre, publie, places, debut, en_ligne, mode_inscription, lien_inscription) values
+  ('00000000-0000-0000-0000-00000000ac01', '00000000-0000-0000-0000-0000000e0a01', 'webinaire', 'Webinaire A', true, 2, now() + interval '10 days', true, 'participation', null),
   ('00000000-0000-0000-0000-00000000ac02', '00000000-0000-0000-0000-0000000e0a01', 'atelier', 'Atelier A brouillon', false, null, now() + interval '10 days', false, 'participation', null),
   ('00000000-0000-0000-0000-00000000bc01', '00000000-0000-0000-0000-0000000e0b01', 'hackathon', 'Hackathon B', true, null, now() + interval '10 days', false, 'participation', null);
+
+-- Un lien ne peut exister qu'en mode externe (aucun lien privé stockable ici)
+do $t$ begin
+  begin
+    update public.activites set lien_inscription = 'https://exemple.cm/visio-privee' where id = '00000000-0000-0000-0000-00000000ac01';
+    raise exception 'ÉCHEC : lien accepté hors mode externe';
+  exception when check_violation then null; end;
+  begin
+    update public.activites set mode_inscription = 'externe' where id = '00000000-0000-0000-0000-00000000ac01';
+    raise exception 'ÉCHEC : mode externe sans lien accepté';
+  exception when check_violation then null; end;
+end $t$;
 
 -- ---------- 1. Données existantes après migration ---------------------
 do $t$ begin
@@ -54,12 +66,19 @@ begin
   j := public.espace_public('esp-a-test');
   if j is null then raise exception 'ÉCHEC : espace publié introuvable'; end if;
   if jsonb_array_length(j -> 'activites') <> 1 then raise exception 'ÉCHEC : activité brouillon exposée (%)', j -> 'activites'; end if;
-  if j -> 'activites' -> 0 ->> 'lien' is not null then raise exception 'ÉCHEC : lien de webinaire divulgué'; end if;
+  if j -> 'activites' -> 0 ->> 'lien_inscription' is not null then raise exception 'ÉCHEC : lien divulgué'; end if;
+  if j::text like '%secret%' or j -> 'modules' ? 'cle_interne' then raise exception 'ÉCHEC : paramètre interne de modules exposé'; end if;
+  if (j -> 'modules' ->> 'mini_app')::boolean is not true then raise exception 'ÉCHEC : mini_app absent'; end if;
+  if j::text like '%telephone%' or j::text like '%contact_email%' then raise exception 'ÉCHEC : donnée personnelle ou interne exposée'; end if;
   if j ->> 'organisation' is null or j -> 'organisation' ->> 'nom' <> 'Organisation A' then raise exception 'ÉCHEC : organisation absente'; end if;
   if public.espace_public('esp-a-brouillon') is not null then raise exception 'ÉCHEC : espace brouillon exposé'; end if;
   if (select count(*) from public.activites) <> 0 then raise exception 'ÉCHEC : anon lit la table activites'; end if;
   if (select count(*) from public.organisations) <> 0 then raise exception 'ÉCHEC : anon lit la table organisations'; end if;
   if (select count(*) from public.membres_organisation) <> 0 then raise exception 'ÉCHEC : anon lit les membres'; end if;
+  -- Non-régression : toutes les colonnes historiques sont toujours renvoyées
+  perform id, rubrique, type, titre, resume, description, date_debut, date_fin, date_texte, lieu, ville, inscription, lien, places, inscrits,
+          dechets_kg, arbres, sensibilises, bilan, image, recycles_kg, lat, lng, slug, couleur, couleur_accent
+     from public.evenements_publics();
   if exists (select 1 from public.evenements_publics() where slug = 'esp-a-brouillon') then raise exception 'ÉCHEC : brouillon listé'; end if;
   if not exists (select 1 from public.evenements_publics() where slug = 'esp-a-test' and mini_app and organisation_nom = 'Organisation A') then
     raise exception 'ÉCHEC : evenements_publics sans organisation/mini_app';
@@ -73,6 +92,24 @@ begin
   exception when insufficient_privilege then null; end;
 end $t$;
 reset role;
+
+-- Organisation suspendue : son espace disparaît de la lecture publique
+reset role;
+update public.organisations set statut = 'suspendue' where id = '00000000-0000-0000-0000-00000000b000';
+set local role anon;
+do $t$ begin
+  if public.espace_public('esp-b-test') is not null then raise exception 'ÉCHEC : espace d''une organisation suspendue exposé'; end if;
+  if exists (select 1 from public.evenements_publics() where slug = 'esp-b-test') then raise exception 'ÉCHEC : organisation suspendue listée'; end if;
+end $t$;
+reset role;
+update public.organisations set statut = 'active' where id = '00000000-0000-0000-0000-00000000b000';
+grant execute on function public.evenements_publics() to anon;  -- no-op : vérifie que le droit existe
+do $t$ begin
+  if not has_function_privilege('anon', 'public.evenements_publics()', 'execute')
+     or not has_function_privilege('authenticated', 'public.evenements_publics()', 'execute') then
+    raise exception 'ÉCHEC : droits de evenements_publics perdus';
+  end if;
+end $t$;
 
 -- ---------- 3. Organisateur B ne touche pas à A -----------------------
 set local role authenticated;
@@ -157,15 +194,26 @@ do $t$ declare r text; begin
       'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001', 'consentement', true));
     raise exception 'ÉCHEC : doublon accepté';
   exception when others then if sqlerrm not like 'Vous êtes déjà inscrit%' then raise; end if; end;
+  -- même numéro, autre membre de la famille : accepté
+  perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
+      'prenom', 'Ben', 'nom', 'Test', 'telephone', '690000001', 'personnes', 15, 'consentement', true));
   begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
-      'prenom', 'Ben', 'nom', 'Test', 'telephone', '690000002', 'personnes', 2, 'consentement', true));
+      'prenom', 'Cid', 'nom', 'Test', 'telephone', '690000002', 'consentement', true));
     raise exception 'ÉCHEC : quota dépassé';
   exception when others then if sqlerrm not like 'Il ne reste plus%' then raise; end if; end;
+  begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000bc01',
+      'prenom', '  ', 'nom', 'Test', 'telephone', '690000004', 'consentement', true));
+    raise exception 'ÉCHEC : prénom vide accepté';
+  exception when others then if sqlerrm not like 'Champ manquant%' then raise; end if; end;
+  begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000bc01',
+      'prenom', repeat('x', 81), 'nom', 'Test', 'telephone', '690000004', 'consentement', true));
+    raise exception 'ÉCHEC : prénom trop long accepté';
+  exception when others then if sqlerrm not like 'Champ trop long%' then raise; end if; end;
   begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac02',
       'prenom', 'Cy', 'nom', 'Test', 'telephone', '690000003', 'consentement', true));
     raise exception 'ÉCHEC : inscription à une activité brouillon';
   exception when others then if sqlerrm not like 'Activité introuvable%' then raise; end if; end;
-  if (public.espace_public('esp-a-test') -> 'activites' -> 0 ->> 'inscrits')::int <> 1 then raise exception 'ÉCHEC : compteur d''inscrits'; end if;
+  if (public.espace_public('esp-a-test') -> 'activites' -> 0 ->> 'inscrits')::int <> 2 then raise exception 'ÉCHEC : compteur d''inscrits (personnes forcé à 1)'; end if;
 end $t$;
 reset role;
 
