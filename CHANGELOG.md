@@ -8,6 +8,14 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Billets QR, accueil des invités, partage WhatsApp et visuel « Je serai là ! »
+- **Premier organisateur sans site web** : CMCI-Centre Universitaire Bruxelles, « Soirée du Nouvel An 2027 » (31 décembre 2026, Landen), à ses couleurs, avec ses affiches (migration 022).
+- **Billet QR** à l'inscription gratuite : jeton aléatoire dans le QR, seule son empreinte en base ; valable pour le nombre de personnes inscrites (migration 021, [ADR 004](docs/decisions/004-billets-qr-pointage.md)).
+- **Accueil des invités** (`#event/<slug>/pointage`) : scan à l'entrée, « Entrée autorisée », 2e passage refusé avec l'heure, faux pass refusé, saisie de la référence en secours, compteurs présents / inscrits. Réservé à l'équipe Odyssée et aux membres « scanner » de l'organisation.
+- **Partage WhatsApp** de l'affiche avec le lien d'inscription (partage natif du téléphone, repli `wa.me`).
+- **Visuel « Je serai là ! »** (`#event/<slug>/cadre`) avec la photo de la personne, aux couleurs de l'événement et avec un QR d'inscription ; la photo reste sur le téléphone.
+- Types d'événements ajoutés : soirée, conférence, webinaire. Consentement au nom de l'organisateur de l'événement.
+
 ### Mode événement : l'appli devient celle de l'événement
 - Dans `#event/<slug>`, **la barre du bas devient celle de l'événement** : Accueil, Programme, Communauté, Mon pass, et « Odyssée » pour revenir au Hub. Même structure pour chaque événement (hackathon, course, action, espace d'organisation) ; couleurs de l'événement si elles sont définies.
 - Sous-onglets adressables : `#event/<slug>/programme`, `/communaute`, `/pass`.
