@@ -217,6 +217,18 @@ do $t$ declare r text; begin
 end $t$;
 reset role;
 
+-- ---------- 7 bis. Doublon bloqué par la base elle-même ----------------
+-- Insertion directe (hors fonction, comme une course entre deux transactions) :
+-- l'index unique refuse le doublon (variante d'écriture du téléphone et casse du nom).
+do $t$ begin
+  begin
+    insert into public.participations (reference, evenement_id, activite_id, nom, prenom, telephone, personnes)
+    select 'PAR-TEST-DBL', a.evenement_id, a.id, 'TEST', 'awa', '690 000 001', 1
+      from public.activites a where a.id = '00000000-0000-0000-0000-00000000ac01';
+    raise exception 'ÉCHEC : doublon accepté par la base';
+  exception when unique_violation then null; end;
+end $t$;
+
 -- ---------- 8. Super-admin --------------------------------------------
 set local role authenticated;
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000020d1';
