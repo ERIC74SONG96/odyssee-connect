@@ -87,7 +87,7 @@
       impact: () => rpc('impact_public'),
       creerParticipation: (f) => rpc('creer_participation', { p: f }),
       creerBillet: (f) => rpc('creer_billet', { p: f }),
-      pointerBillet: (code, evenement) => rpc('pointer_billet', { p_code: code, p_evenement: evenement }),
+      pointerBillet: (code, evenement, tel4) => rpc('pointer_billet', { p_code: code, p_evenement: evenement, p_tel4: tel4 || null }),
       pointageResume: (evenement) => rpc('pointage_resume', { p_evenement: evenement }),
       connecte: async () => { const { data } = await sb.auth.getSession(); return !!data.session; },
       creerCandidature: (f) => rpc('creer_candidature', { p: f }),
@@ -591,14 +591,18 @@
         const d = lire(); const p = d.participations.find((x) => x.reference === ref); p.jeton_demo = jeton; ecrire();
         return { reference: ref, jeton };
       },
-      pointerBillet: async (code, evenement) => {
+      pointerBillet: async (code, evenement, tel4) => {
         const d = lire(); if (!d.staff) throw erreur("Accès réservé à l'équipe d'accueil de cet événement");
         const c = String(code || '').trim(); let p = null; let autre = false;
         const m = /^ODC\|B\|([0-9a-f]{64})\|?$/.exec(c);
         if (m) { p = d.participations.find((x) => x.jeton_demo === m[1] && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.jeton_demo === m[1]); }
-        else if (/^PAR-[A-Z0-9]{4,12}$/i.test(c)) { p = d.participations.find((x) => x.reference === c.toUpperCase() && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.reference === c.toUpperCase()); }
+        let manuel = false;
+        if (!m && /^PAR-[A-Z0-9]{4,12}$/i.test(c)) { manuel = true; p = d.participations.find((x) => x.reference === c.toUpperCase() && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.reference === c.toUpperCase()); }
         let res;
-        if (!p) res = autre ? 'autre_evenement' : 'invalide';
+        const t4 = chiffres(tel4 || ''); d.essais = d.essais || {};
+        if (manuel && p && (d.essais[p.id] || 0) >= 5) res = 'bloque';
+        else if (manuel && p && (t4.length !== 4 || chiffres(p.telephone).slice(-4) !== t4)) { d.essais[p.id] = (d.essais[p.id] || 0) + 1; res = 'verification'; }
+        else if (!p) res = autre ? 'autre_evenement' : 'invalide';
         else if (p.statut === 'annule') res = 'annule';
         else if (p.arrivee_le) res = 'deja';
         else { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; res = 'accepte'; }
