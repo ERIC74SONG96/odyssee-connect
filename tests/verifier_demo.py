@@ -295,19 +295,24 @@ def main():
         page.fill("form[data-form=connexion-pointage] [name=email]", "equipe@exemple.cm"); page.fill("form[data-form=connexion-pointage] [name=mdp]", "odyssee2027")
         page.click("form[data-form=connexion-pointage] button"); page.wait_for_timeout(1500)
         res = []
-        for code in [qr, qr, "ODC|B|" + "0" * 64]:
-            page.fill("form[data-form=pointage-manuel] [name=code]", code); page.click("form[data-form=pointage-manuel] button"); page.wait_for_timeout(900)
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); page.wait_for_timeout(700)
+        ref_pass = page.inner_text(".pass-ev .ref").strip()
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/pointage"); page.wait_for_timeout(1000)
+        for code, t4 in [(qr, ""), (qr, ""), ("ODC|B|" + "0" * 64, ""), (ref_pass, ""), (ref_pass, "9001")]:
+            page.fill("form[data-form=pointage-manuel] [name=code]", code); page.fill("form[data-form=pointage-manuel] [name=tel4]", t4)
+            page.click("form[data-form=pointage-manuel] button[type=submit]"); page.wait_for_timeout(900)
             res.append(page.inner_text("#pt-res").split("\n")[0])
         if not re.match(r"^ODC\|B\|[0-9a-f]{64}$", qr):
             echecs.append(f"billet : QR du pass mal formé ({qr!r})")
         elif not cadre_ok:
             echecs.append("visuel « Je serai là » : aperçu absent ou mauvais format")
-        elif res[0] != "Entrée autorisée" or not res[1].startswith("Déjà entré") or res[2] != "Pass invalide":
+        elif res[0] != "Entrée autorisée" or not res[1].startswith("Déjà entré") or res[2] != "Pass invalide" \
+                or not res[3].startswith("Vérification refusée") or not res[4].startswith("Déjà entré"):
             echecs.append(f"pointage : résultats inattendus {res}")
         elif erreurs:
             echecs.append(f"billets : erreur JavaScript : {erreurs[0]}")
         else:
-            print("ok  billets QR : inscription, pass, visuel, entrée autorisée, 2e passage refusé, faux pass refusé")
+            print("ok  billets QR : inscription, pass, visuel, entrée autorisée, 2e passage refusé, faux pass refusé, référence seule refusée")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

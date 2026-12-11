@@ -107,8 +107,12 @@ do $t$ declare r jsonb; v_ev uuid := (select id from public.evenements where slu
   if r ->> 'resultat' <> 'invalide' then raise exception 'ÉCHEC : faux jeton accepté %', r; end if;
   r := public.pointer_billet('n''importe quoi', v_ev);
   if r ->> 'resultat' <> 'invalide' then raise exception 'ÉCHEC : texte quelconque accepté %', r; end if;
-  -- Secours : la référence tapée à la main
+  -- Secours : la référence seule ne suffit pas ; il faut les 4 derniers chiffres du téléphone
   r := public.pointer_billet(lower((select ref from billets where nom = 'bob')), v_ev);
+  if r ->> 'resultat' <> 'verification' or r ->> 'prenom' is not null then raise exception 'ÉCHEC : référence seule acceptée %', r; end if;
+  r := public.pointer_billet((select ref from billets where nom = 'bob'), v_ev, '9999');
+  if r ->> 'resultat' <> 'verification' then raise exception 'ÉCHEC : mauvais chiffres acceptés %', r; end if;
+  r := public.pointer_billet(lower((select ref from billets where nom = 'bob')), v_ev, '0002');
   if r ->> 'resultat' <> 'accepte' or r ->> 'prenom' <> 'Bob' then raise exception 'ÉCHEC : pointage par référence %', r; end if;
   r := public.pointage_resume(v_ev);
   if (r ->> 'inscrits')::int <> 4 or (r ->> 'presents')::int <> 4 or (r ->> 'pointes')::int <> 2 then raise exception 'ÉCHEC : compteurs %', r; end if;
@@ -118,7 +122,7 @@ end $t$;
 reset role;
 
 do $t$ begin
-  if (select count(*) from public.pointages p join public.evenements e on e.id = p.evenement_id where e.slug = 'cmci-nouvel-an-2027') <> 5 then
+  if (select count(*) from public.pointages p join public.evenements e on e.id = p.evenement_id where e.slug = 'cmci-nouvel-an-2027') <> 7 then
     raise exception 'ÉCHEC : historique des scans incomplet';
   end if;
   if (select statut from public.participations p join billets b on b.ref = p.reference where b.nom = 'awa') <> 'present' then
@@ -126,12 +130,42 @@ do $t$ begin
   end if;
 end $t$;
 
+-- ---------- 4 bis. Secours bloqué après 5 essais erronés -------------------
+do $t$ declare r jsonb; v_ev uuid := (select id from public.evenements where slug = 'cmci-nouvel-an-2027'); v_ref text; begin
+  insert into public.participations (reference, evenement_id, nom, prenom, telephone, personnes)
+    values ('PAR-ZZ2101', v_ev, 'Force', 'Brute', '+32470000777', 1);
+  perform set_config('request.jwt.uid', '00000000-0000-0000-0000-0000000021a1', true);
+  execute 'set local role authenticated';
+  for i in 1..5 loop
+    r := public.pointer_billet('PAR-ZZ2101', v_ev, lpad(i::text, 4, '0'));
+    if r ->> 'resultat' <> 'verification' then raise exception 'ÉCHEC : essai % %', i, r; end if;
+  end loop;
+  r := public.pointer_billet('PAR-ZZ2101', v_ev, '0777');
+  if r ->> 'resultat' <> 'bloque' then raise exception 'ÉCHEC : secours non bloqué après 5 essais %', r; end if;
+  execute 'reset role';
+end $t$;
+
+-- ---------- 4 ter. Ni scanner ni lecteur ne lisent l'historique ni les inscriptions
+set local role authenticated;
+do $t$ declare u text; begin
+  foreach u in array array['00000000-0000-0000-0000-0000000021a1', '00000000-0000-0000-0000-0000000021a2'] loop
+    perform set_config('request.jwt.uid', u, true);
+    if exists (select 1 from public.pointages) then raise exception 'ÉCHEC : historique lisible par %', u; end if;
+    if exists (select 1 from public.participations) then raise exception 'ÉCHEC : participations lisibles par %', u; end if;
+    begin perform public._empreinte('x'); raise exception 'ÉCHEC : _empreinte exécutable par %', u;
+    exception when insufficient_privilege then null; end;
+    begin perform public._peut_pointer(gen_random_uuid()); raise exception 'ÉCHEC : _peut_pointer exécutable par %', u;
+    exception when insufficient_privilege then null; end;
+  end loop;
+end $t$;
+reset role;
+
 -- ---------- 5. Staff Odyssée : peut pointer partout ---------------------
 set local role authenticated;
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000021d1';
 do $t$ declare r jsonb; begin
   r := public.pointage_resume((select id from public.evenements where slug = 'cmci-nouvel-an-2027'));
-  if (r ->> 'billets')::int <> 2 then raise exception 'ÉCHEC : staff sans accès au résumé %', r; end if;
+  if (r ->> 'billets')::int <> 3 then raise exception 'ÉCHEC : staff sans accès au résumé %', r; end if;
 end $t$;
 reset role;
 
