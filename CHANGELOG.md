@@ -13,6 +13,10 @@ Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull R
 - Sous-onglets adressables : `#event/<slug>/programme`, `/communaute`, `/pass`.
 - **Mon pass** : après une inscription ou une pré-inscription, un **code QR** et la référence s'affichent dans l'onglet de l'événement (conservés sur l'appareil).
 - **Communauté** : partage du lien de l'événement, site officiel, organisateur et contact.
+- Les pages du 10 KM (inscription, paiement, dossard, parcours) ouvertes depuis l'événement **restent dans l'événement**.
+- Le pass d'un espace d'organisation est **conservé sur l'appareil** (retrouvé après rechargement). Le QR contient seulement la référence (`ODC|<réf>|`, même format que le scanner du 10 KM) ; le pointage à l'entrée par scan viendra avec l'espace organisateur.
+- **Corrigé** : un lien direct vers un espace d'organisation (ou le rechargement de la page) restait bloqué sur le Hub.
+- Tests : `tests/verifier_demo.py` vérifie le mode événement (barre, sous-onglets, rechargement, 10 KM, retour au Hub, pass conservé).
 
 ### Plateforme multi-organisations : espaces des organisations (étape 1) — [ADR 003](docs/decisions/003-plateforme-multi-organisations.md)
 - Une organisation (club, école, entreprise…) peut avoir **son espace dans l'appli** : `#event/<slug>` ouvre une « mini-app » à ses couleurs, avec son programme d'**activités** (webinaire, atelier, hackathon, course, conférence…) et une inscription par activité (consentement à la transmission des coordonnées à l'organisateur).
