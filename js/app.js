@@ -923,13 +923,15 @@
   // ---------------------------------------------------------------
   const RES_PT = {
     accepte: ['ok', 'Entrée autorisée'], deja: ['deja', 'Déjà entré'], invalide: ['ko', 'Pass invalide'],
-    autre_evenement: ['ko', 'Pass d\'un autre événement'], annule: ['ko', 'Inscription annulée']
+    autre_evenement: ['ko', 'Pass d\'un autre événement'], annule: ['ko', 'Inscription annulée'],
+    verification: ['ko', 'Vérification refusée : référence ou chiffres du téléphone incorrects'],
+    bloque: ['ko', 'Trop d\'essais pour cette référence : demandez le QR code ou réessayez dans 15 minutes']
   };
-  async function surPointage(texte) {
+  async function surPointage(texte, tel4) {
     arreterScan();
     const ev = S.evContext; if (!ev) return;
     try {
-      const r = await D.pointerBillet(String(texte || ''), ev.id);
+      const r = await D.pointerBillet(String(texte || ''), ev.id, tel4);
       S.ptDernier = r;
       if (navigator.vibrate) { try { navigator.vibrate(r.resultat === 'accepte' ? 150 : [90, 60, 90, 60, 250]); } catch (e) { /* sans vibreur */ } }
       try { S.ptResume = await D.pointageResume(ev.id); } catch (e) { /* compteurs plus tard */ }
@@ -983,7 +985,10 @@
         <div id="pt-res" aria-live="assertive">${resultatPointage()}</div>
         <div id="scan-zone" data-mode="pointage">${boutonPointage()}</div>
         <form data-form="pointage-manuel" class="carte" novalidate style="gap:8px">
-          <label class="champ">Pas de QR ? Tapez la référence du pass<input name="code" required maxlength="80" placeholder="PAR-XXXXXX" autocapitalize="characters" autocomplete="off"></label>
+          <b>Pas de QR ?</b>
+          <div class="grille2"><label class="champ">Référence du pass<input name="code" required maxlength="80" placeholder="PAR-XXXXXX" autocapitalize="characters" autocomplete="off"></label>
+          <label class="champ">4 derniers chiffres du téléphone<input name="tel4" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="0000" autocomplete="off"></label></div>
+          <span class="note" style="margin:0">Demandez-les à la personne : l'application ne les affiche jamais.</span>
           <p class="erreur" role="alert"></p>
           <button class="btn contour" type="submit">Vérifier la référence</button>
         </form>
@@ -2975,7 +2980,7 @@
       } else if (type === 'connexion-pointage') {
         await D.connexion(v.email, v.mdp); S.pointeur = true; S.ptResume = null; rendre(true);
       } else if (type === 'pointage-manuel') {
-        await surPointage(v.code); f.reset();
+        await surPointage(v.code, v.tel4); f.reset();
       } else if (type === 'connexion') {
         await D.connexion(v.email, v.mdp); S.staff = true; rendre(true); admCharger();
       } else if (type === 'refus') {
