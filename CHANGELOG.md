@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Mode événement : l'appli devient celle de l'événement
+- Dans `#event/<slug>`, **la barre du bas devient celle de l'événement** : Accueil, Programme, Communauté, Mon pass, et « Odyssée » pour revenir au Hub. Même structure pour chaque événement (hackathon, course, action, espace d'organisation) ; couleurs de l'événement si elles sont définies.
+- Sous-onglets adressables : `#event/<slug>/programme`, `/communaute`, `/pass`.
+- **Mon pass** : après une inscription ou une pré-inscription, un **code QR** et la référence s'affichent dans l'onglet de l'événement (conservés sur l'appareil).
+- **Communauté** : partage du lien de l'événement, site officiel, organisateur et contact.
+
 ### Plateforme multi-organisations : espaces des organisations (étape 1) — [ADR 003](docs/decisions/003-plateforme-multi-organisations.md)
 - Une organisation (club, école, entreprise…) peut avoir **son espace dans l'appli** : `#event/<slug>` ouvre une « mini-app » à ses couleurs, avec son programme d'**activités** (webinaire, atelier, hackathon, course, conférence…) et une inscription par activité (consentement à la transmission des coordonnées à l'organisateur).
 - Onglet Événements : nouvelle entrée **« Espaces des organisations »**. Mode démonstration : un espace pilote fictif (« Journées de l'innovation »).
