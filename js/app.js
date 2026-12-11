@@ -933,15 +933,17 @@
       ${typeCarte('hackathon', 'Hackathons', 'Innovation et solutions durables', I.appareil)}
       ${typeCarte('forum', 'Forums et conférences', 'Échanges et sensibilisation', I.groupe)}
       ${typeCarte('action', "Campagnes d'action", 'Actions terrain et engagement citoyen', I.feuille)}
+      ${typeCarte('espaces', 'Espaces des organisations', 'Webinaires, ateliers, hackathons de nos partenaires', I.poignee)}
     </div>`;
 
   V.evliste = () => {
     const t = S.evType || 'hackathon';
-    const T = { course: 'Courses et marches vertes', hackathon: 'Hackathons', forum: 'Forums et conférences', action: "Campagnes d'action" };
+    const T = { course: 'Courses et marches vertes', hackathon: 'Hackathons', forum: 'Forums et conférences', action: "Campagnes d'action", espaces: 'Espaces des organisations' };
     const rubrique = t === 'action' ? 'action' : 'evenement';
-    const l = (S.evs || []).filter((e) => e.rubrique === rubrique && (rubrique === 'action' || e.type === t));
+    const l = t === 'espaces' ? (S.evs || []).filter((e) => e.mini_app && e.slug)
+      : (S.evs || []).filter((e) => e.rubrique === rubrique && (rubrique === 'action' || e.type === t));
     const carte = (e) => `<a class="carte lien-carte" href="${e.slug ? '#event/' + encodeURIComponent(e.slug) : '#evenement'}"${e.slug ? '' : ` data-action="ouvrir-ev" data-id="${e.id}"`}>
-        <span class="pile" style="gap:2px"><b>${esc(e.titre)}</b><span class="note">${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span></span><span style="color:var(--vert)">${I.fleche}</span></a>`;
+        <span class="pile" style="gap:2px"><b>${esc(e.titre)}</b>${t === 'espaces' && e.organisation_nom ? `<span class="note">${esc(e.organisation_nom)}</span>` : ''}<span class="note">${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span></span><span style="color:var(--vert)">${I.fleche}</span></a>`;
     return `${entete(T[t] || 'Événements', 'evenements')}
       <div class="pad pile">
         ${!S.evs ? '<p class="vide">Chargement…</p>' : (l.length ? l.map(carte).join('') : '<p class="vide">Rien de prévu pour le moment. Revenez bientôt.</p>')}
@@ -2079,6 +2081,10 @@
   // ---------------------------------------------------------------
   // Rendu et navigation
   // ---------------------------------------------------------------
+  // Espaces des organisations (js/espaces.js) : « application dans l'application »
+  const ESP = window.ODC_ESPACES ? window.ODC_ESPACES({ S, D, esc, entete, I, segments, rendre: (h) => rendre(h) }) : null;
+  V.espace = () => (ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
+
   const ROUTES = Object.keys(V);
   function route() {
     const h = location.hash.replace('#', '');
@@ -2086,6 +2092,11 @@
     // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
     if (h.indexOf('event/') === 0) {
       const ev = (S.evs || []).find((e) => e.slug === h.slice(6));
+      if (ev && ev.mini_app && ESP) {                  // espace multi-activités : couleurs de l'espace ou de son organisation
+        const esp = S.espace && S.espace.slug === ev.slug ? S.espace : null;
+        S.evContext = esp ? Object.assign({}, ev, { couleur: esp.couleur || ev.couleur, couleur_accent: esp.couleur_accent || ev.couleur_accent }) : ev;
+        S.evSel = ev.id; return 'espace';
+      }
       if (ev) { if (ev.id !== S.evSel) S.ongletHack = 'presentation'; S.evContext = ev; S.evSel = ev.id; return 'evenement'; }
       S.evContext = null; return 'accueil';          // slug inconnu (ou événements pas encore chargés) → Hub
     }
@@ -2116,10 +2127,11 @@
         evenements: ['evenements', 'course', 'inscription', 'paiement', 'confirmation', 'parcours', 'resultats', 'carte'], actions: ['actions', 'impact'],
         communaute: ['communaute', 'benevoles', 'ambassadeurs', 'projet', 'groupes', 'partenariat', 'fil', 'publier'], profil: ['profil', 'dossard', 'admin', 'compte', 'connexion', 'badges', 'ecoactions', 'parametres'] };
       const t = a.dataset.tab; let actif = (groupes[t] || []).includes(r);
+      if (r === 'espace') actif = t === 'evenements';
       if (r === 'evenement') { const e = S.evs && S.evs.find((x) => x.id === S.evSel); actif = t === (e && e.rubrique === 'action' ? 'actions' : 'evenements'); }
       if (actif) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo' };
+    const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', espace: S.evContext ? S.evContext.titre : 'Espace', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo' };
     document.title = (titres[r] ? titres[r] + ' · ' : '') + 'Odyssée Connect';
     if (haut) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); }
     apresRendu(r);
@@ -2172,6 +2184,7 @@
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-action]'); if (!b) return;
     const a = b.dataset.action;
+    if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
     const garderForm = () => { const f = vue.querySelector('form[data-form="inscription"]'); return f ? Object.fromEntries(new FormData(f)) : null; };
     const restaurer = (vals) => { if (!vals) return; const f = vue.querySelector('form[data-form="inscription"]'); if (!f) return; for (const [k, v] of Object.entries(vals)) { const el = f.elements[k]; if (!el) continue; if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v; } };
     if (a === 'distance') { const vals = garderForm(); S.choix.distance = b.dataset.id; rendre(false); restaurer(vals); }
@@ -2482,6 +2495,9 @@
       } else if (type === 'point') {
         const fd = new FormData(f); const p2 = Object.fromEntries(fd); p2.publie = fd.get('publie') === 'on'; p2.id = f.dataset.id || null;
         await D.enregistrerPoint(p2); S.adm.ptEdit = null; S.points = null; toast('Enregistré'); await admCharger();
+      } else if (type === 'esp-participation') {
+        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
+        await ESP.soumettre(f, v);
       } else if (type === 'participation') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         const e = S.evs.find((x) => x.id === S.evSel);

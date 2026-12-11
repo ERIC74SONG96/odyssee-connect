@@ -8,6 +8,13 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Plateforme multi-organisations : espaces des organisations (étape 1) — [ADR 003](docs/decisions/003-plateforme-multi-organisations.md)
+- Une organisation (club, école, entreprise…) peut avoir **son espace dans l'appli** : `#event/<slug>` ouvre une « mini-app » à ses couleurs, avec son programme d'**activités** (webinaire, atelier, hackathon, course, conférence…) et une inscription par activité (consentement à la transmission des coordonnées à l'organisateur).
+- Onglet Événements : nouvelle entrée **« Espaces des organisations »**. Mode démonstration : un espace pilote fictif (« Journées de l'innovation »).
+- Le 10 KM, les hackathons et les autres événements de L'Odyssée **ne changent pas** (charte verte conservée).
+- Code des espaces dans un fichier séparé `js/espaces.js` (découpage progressif d'`app.js`).
+- Migration `020_organisations_espaces_activites.sql` : tables `organisations`, `membres_organisation` (owner/admin/scanner/lecteur), `activites` ; colonnes `organisation_id`, `modules`, `logo_url` sur `evenements` ; `participations.activite_id` ; RLS par organisation ; fonctions `espace_public`, `creer_participation_activite`, `enregistrer_activite`, `supprimer_activite`, `enregistrer_organisation`, `definir_membre_organisation`. Rattache les événements existants à l'organisation « L'Odyssée de l'environnement » et crée l'activité « course » du 10 KM. **À appliquer après 019.** Tests : `tests/verifier_020.sql`.
+
 ### Événements : espace par événement + interface hackathon (étapes 1–2)
 - Nouvelle notion de **contexte d'événement** : un lien `#event/<slug>` ouvre l'espace dédié d'un événement. Le **thème vert de l'Odyssée est conservé** sur toute l'app (charte unique). Le 10 KM devient un événement comme les autres (slug `10km-yaounde-2027`) **sans changer son fonctionnement**.
 - Mécanisme de thème par événement **disponible mais désactivé par défaut** (colonne `couleur` laissée vide) — à n'utiliser que si l'association le décide un jour.

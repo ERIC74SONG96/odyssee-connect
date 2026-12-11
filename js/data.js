@@ -80,6 +80,8 @@
       viderResultats: () => rpc('vider_resultats'),
       // Plateforme
       evenements: async () => (await rpc('evenements_publics')) || [],
+      espace: (slug) => rpc('espace_public', { p_slug: slug }),
+      creerParticipationActivite: (f) => rpc('creer_participation_activite', { p: f }),
       groupes: async () => (await rpc('groupes_publics')) || [],
       contenus: async () => (await rpc('contenus_publics')) || [],
       impact: () => rpc('impact_public'),
@@ -133,7 +135,7 @@
   function exemplesEvenements() {
     const e = (o) => Object.assign({ id: 'ex-' + Math.random().toString(16).slice(2, 10), created_at: new Date().toISOString(), resume: null, description: null,
       date_debut: null, date_fin: null, date_texte: null, lieu: null, ville: null, inscription: 'participation', lien: null, places: null, publie: true,
-      slug: null, couleur: null, couleur_accent: null, hero: null,
+      slug: null, couleur: null, couleur_accent: null, hero: null, organisation_id: 'org-odyssee', modules: {},
       dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: null }, o);
     return [
       e({ rubrique: 'evenement', type: 'course', titre: '10 KM de Yaoundé 2027', resume: 'Course solidaire de 3, 5 et 10 km au profit du Fonds de solidarité environnementale.',
@@ -148,6 +150,33 @@
           description: "Action d'exemple pour la démonstration.", date_debut: '2027-06-05', ville: 'Yaoundé', places: 60, lat: 3.881, lng: 11.497 }),
       e({ rubrique: 'action', type: 'sensibilisation', titre: "Exemple : sensibilisation à l'école", resume: 'Atelier sur le tri des déchets dans une classe de CM2.',
           description: "Action d'exemple pour la démonstration.", date_debut: '2027-02-10', ville: 'Yaoundé', inscription: 'aucune' })
+    ];
+  }
+  // Espace pilote de démonstration (organisation fictive : aucun nom réel tant
+  // qu'aucun accord n'est signé). Montre une « mini-app » avec plusieurs activités.
+  function exemplesOrganisations() {
+    return [
+      { id: 'org-odyssee', slug: 'odyssee', nom: "L'Odyssée de l'environnement", type: 'association', logo_url: null, site_web: null, couleur: null, couleur_accent: null, statut: 'active' },
+      { id: 'org-demo', slug: 'organisation-demo', nom: 'Organisation de démonstration', type: 'club', logo_url: null, site_web: null, couleur: '#4b2a8c', couleur_accent: '#f7c51e', statut: 'active' }
+    ];
+  }
+  function exempleEspace() {
+    return { id: 'ex-espace-demo', created_at: new Date().toISOString(), rubrique: 'evenement', type: 'forum',
+      titre: "Exemple : Journées de l'innovation", resume: 'Un espace créé pour une organisation partenaire : webinaire, atelier, hackathon et conférence, dans la même application.',
+      description: "Espace d'exemple pour la démonstration. Chaque organisation qui nous confie son événement obtient un espace comme celui-ci, à ses couleurs, accessible par un lien ou un QR code.",
+      date_debut: '2027-05-10', date_fin: '2027-05-15', date_texte: 'Du 10 au 15 mai 2027', lieu: null, ville: 'Yaoundé', inscription: 'aucune', lien: null, places: null, publie: true,
+      slug: 'demo-journees-innovation', couleur: null, couleur_accent: null, hero: null, organisation_id: 'org-demo', modules: { mini_app: true },
+      dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: null };
+  }
+  function exemplesActivites() {
+    const a = (o) => Object.assign({ id: 'act-' + Math.random().toString(16).slice(2, 10), evenement_id: 'ex-espace-demo', resume: null, description: null, debut: null, fin: null,
+      date_texte: null, lieu: null, en_ligne: false, mode_inscription: 'participation', lien: null, places: null, gratuit: true, ordre: 0, publie: true }, o);
+    return [
+      a({ type: 'webinaire', titre: 'Webinaire : lancer son projet vert', resume: 'Une heure en ligne avec des porteurs de projets.', debut: '2027-05-10T18:00:00Z', en_ligne: true, ordre: 1 }),
+      a({ type: 'atelier', titre: 'Atelier : prototyper en une journée', resume: 'Méthodes et outils pour passer de l\'idée à la maquette.', debut: '2027-05-12T08:00:00Z', lieu: 'Campus, salle 2', places: 30, ordre: 2 }),
+      a({ type: 'hackathon', titre: 'Mini-hackathon : la ville propre', resume: 'Équipes de 3 à 5 personnes, 24 heures pour une solution.', debut: '2027-05-14T08:00:00Z', lieu: 'Campus, amphithéâtre', places: 60, ordre: 3 }),
+      a({ type: 'conference', titre: 'Conférence de clôture et remise des prix', debut: '2027-05-15T15:00:00Z', lieu: 'Campus, amphithéâtre', ordre: 4 }),
+      a({ type: 'atelier', titre: 'Atelier en préparation', publie: false, ordre: 5 })
     ];
   }
   function exemplesContenus() {
@@ -184,7 +213,8 @@
     let memoire = null;
     function vide() {
       return { inscriptions: [], dons: [], commandes: [], benevoles: [], annonces: [], resultats: {}, staff: false,
-               evenements: exemplesEvenements(), participations: [], candidatures: [], groupes: [], contenus: exemplesContenus(),
+               evenements: exemplesEvenements().concat([exempleEspace()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
+               participations: [], candidatures: [], groupes: [], contenus: exemplesContenus(),
                points: exemplesPoints(), publications: exemplesPublications(), commentaires: [], reactions: [], signalements: [], suivi: { actif: true },
                reglages: { ouvertes: true, quota: 3000, message: null, delai_paiement_heures: 48 }, refuses: [],
                fonds: { objectif: C.fonds.objectif, collecte: 0, donateurs: 0, maj: new Date().toISOString() } };
@@ -192,7 +222,12 @@
     function lire() {
       if (memoire) return memoire;
       try { memoire = JSON.parse(localStorage.getItem(CLE)) || vide(); } catch (e) { memoire = vide(); }
+      const ancien = memoire.organisations === undefined;
       const base = vide(); for (const k of Object.keys(base)) if (memoire[k] === undefined) memoire[k] = base[k];
+      if (ancien) {   // démonstration ouverte avant les espaces : on ajoute l'espace d'exemple
+        for (const e of memoire.evenements) if (!e.organisation_id) e.organisation_id = 'org-odyssee';
+        if (!memoire.evenements.some((e) => e.id === 'ex-espace-demo')) memoire.evenements.push(exempleEspace());
+      }
       return memoire;
     }
     function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* mémoire seule */ } }
@@ -469,7 +504,9 @@
       evenements: async () => {
         const d = lire();
         const inscrits = (id) => d.participations.filter((p) => p.evenement_id === id && p.statut !== 'annule').reduce((a, p) => a + p.personnes, 0);
-        return attendre(d.evenements.filter((e) => e.publie).map((e) => ({ ...e, inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
+        const org = (e) => d.organisations.find((o) => o.id === e.organisation_id && o.statut === 'active');
+        return attendre(d.evenements.filter((e) => e.publie && (!e.organisation_id || org(e))).map((e) => ({ ...e,
+          organisation_slug: org(e) ? org(e).slug : null, organisation_nom: org(e) ? org(e).nom : null, mini_app: !!(e.modules && e.modules.mini_app), inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
           .sort((a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999')));
       },
       groupes: async () => attendre(lire().groupes.filter((g) => g.publie)),
@@ -485,6 +522,34 @@
           ambassadeurs: d.candidatures.filter((c) => c.type === 'ambassadeur' && c.statut === 'accepte').length,
           fonds: d.fonds.collecte,
           bilans: avecBilan.map((e) => ({ titre: e.titre, date: e.date_texte || e.date_debut, ville: e.ville, dechets_kg: e.dechets_kg, recycles_kg: e.recycles_kg || 0, arbres: e.arbres, sensibilises: e.sensibilises, bilan: e.bilan })) });
+      },
+      espace: async (slug) => {
+        const d = lire(); const e = d.evenements.find((x) => x.slug === slug && x.publie);
+        const o = e && d.organisations.find((x) => x.id === e.organisation_id && x.statut === 'active');
+        if (!e || !o) return attendre(null);
+        const inscrits = (id) => d.participations.filter((p) => p.activite_id === id && p.statut !== 'annule').reduce((a, p) => a + p.personnes, 0);
+        return attendre({ id: e.id, slug: e.slug, titre: e.titre, type: e.type, resume: e.resume, description: e.description, date_debut: e.date_debut, date_fin: e.date_fin,
+          date_texte: e.date_texte, lieu: e.lieu, ville: e.ville, image: e.image, logo_url: e.logo_url || null,
+          couleur: e.couleur || o.couleur, couleur_accent: e.couleur_accent || o.couleur_accent, modules: e.modules || {},
+          organisation: { slug: o.slug, nom: o.nom, type: o.type, logo_url: o.logo_url, site_web: o.site_web },
+          activites: d.activites.filter((a) => a.evenement_id === e.id && a.publie).sort((x, y) => x.ordre - y.ordre)
+            .map((a) => ({ ...a, lien: a.mode_inscription === 'externe' ? a.lien : null, inscrits: inscrits(a.id) })) });
+      },
+      creerParticipationActivite: async (f) => {
+        const d = lire(); const a = d.activites.find((x) => x.id === f.activite_id && x.publie);
+        const e = a && d.evenements.find((x) => x.id === a.evenement_id && x.publie);
+        if (!a || !e) throw erreur('Activité introuvable');
+        if (a.mode_inscription !== 'participation') throw erreur("L'inscription à cette activité se fait ailleurs");
+        if ((a.fin || a.debut) && new Date(a.fin || a.debut) < new Date()) throw erreur('Cette activité est terminée');
+        if (f.consentement !== true) throw erreur("Merci d'accepter la transmission de vos coordonnées à l'organisateur");
+        if (!telValide(f.telephone)) throw erreur('Numéro de téléphone invalide');
+        const actifs = d.participations.filter((p) => p.activite_id === a.id && p.statut !== 'annule');
+        if (actifs.some((p) => chiffres(p.telephone) === chiffres(f.telephone) && p.prenom.toLowerCase() === String(f.prenom || '').trim().toLowerCase())) throw erreur('Vous êtes déjà inscrit à cette activité');
+        if (a.places && actifs.reduce((x, p) => x + p.personnes, 0) + 1 > a.places) throw erreur('Il ne reste plus assez de places');
+        const p = { id: uid(), reference: reference('PAR', d.participations), created_at: new Date().toISOString(), evenement_id: e.id, activite_id: a.id,
+          nom: texte(f, 'nom', 80, true), prenom: texte(f, 'prenom', 80, true), telephone: texte(f, 'telephone', 20, true), email: texte(f, 'email', 120, false),
+          personnes: 1, message: null, statut: 'inscrit' };
+        d.participations.unshift(p); ecrire(); return attendre(p.reference);
       },
       creerParticipation: async (f) => {
         const d = lire(); const ev = d.evenements.find((e) => e.id === f.evenement_id && e.publie);
