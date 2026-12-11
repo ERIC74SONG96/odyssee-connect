@@ -264,6 +264,33 @@ body.plein-ecran main{padding-bottom:0}
 .t-moyen{font-size:30px;font-weight:700}
 .hero-tag{position:relative;margin:8px 0 0;text-align:center;color:#fff;font-weight:700;font-size:15px}
 .hero-tag i{font-style:normal;color:var(--jaune);margin:0 4px}
+.hero-hub{position:relative;padding:22px 20px 54px;background:radial-gradient(120% 85% at 50% 18%,#17683b,#0b4d2c 58%,#083b22);color:#fff;text-align:center;overflow:hidden}
+.hero-hub-logo{width:76px;height:76px;display:block;margin:0 auto 8px;position:relative;z-index:2}
+.hero-hub-nom{margin:0;display:flex;flex-direction:column;line-height:1;position:relative;z-index:2}
+.hero-hub-nom span{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-weight:800;font-size:38px;letter-spacing:.02em}
+.hero-hub-nom small{font-weight:700;font-size:18px;margin-top:2px}
+.hero-hub-slogan{margin:12px auto 0;max-width:290px;font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-style:italic;font-weight:700;font-size:21px;line-height:1.15;color:#eaf6ea;position:relative;z-index:2}
+.hero-hub-sol{position:absolute;left:0;right:0;bottom:0;width:100%;height:60px;display:block}
+.une-ev{position:relative;display:flex;align-items:center;gap:12px;min-height:84px;padding:14px;border-radius:18px;overflow:hidden;text-decoration:none;color:#fff;background:var(--vert)}
+.une-ev-fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;opacity:.5;z-index:0}
+.une-ev::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,77,44,.92),rgba(11,77,44,.42));z-index:1}
+.une-ev-ico{position:relative;z-index:2;flex:none;width:44px;height:44px;border-radius:50%;background:var(--jaune);color:var(--vert-f);display:flex;align-items:center;justify-content:center}
+.une-ev-ico svg{width:26px;height:26px}
+.une-ev-txt{position:relative;z-index:2;display:flex;flex-direction:column;line-height:1;font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-style:italic;flex:1}
+.une-ev-txt b{font-size:26px;font-weight:800}
+.une-ev-txt i{font-size:16px;font-weight:700;opacity:.95;margin:1px 0}
+.une-ev-fleche{position:relative;z-index:2;flex:none;width:34px;height:34px;border-radius:50%;background:var(--jaune);color:var(--vert-f);display:flex;align-items:center;justify-content:center}
+.une-ev-fleche svg{width:20px;height:20px}
+.hero-hack-img{display:block;width:100%;height:auto}
+.hack-meta{padding:14px 16px 0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.hack-datelieu{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;font-size:14px;font-weight:700;color:var(--vert-f)}
+.hack-datelieu>span{display:flex;gap:6px;align-items:center}
+.hack-datelieu svg{width:20px;height:20px;color:var(--vert);flex:none}
+.hack-datelieu.clair,.hack-datelieu.clair>span{color:#fff}
+.hack-datelieu.clair svg{color:var(--jaune)}
+.hack-pill{display:inline-block;background:var(--jaune);color:#1a1a1a;font-weight:800;font-style:italic;font-size:14px;padding:6px 16px;border-radius:999px}
+.hero-hack-grad{color:#fff;padding:20px 18px 22px;text-align:center}
+.hero-hack-grad h2{margin:10px 0 10px;font-size:26px;line-height:1.1}
 
 .tuiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:16px 16px 0}
 .tuiles a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;padding:12px 6px;border-radius:16px;text-decoration:none;color:var(--vert-f);font-size:12.5px;font-weight:700;text-align:center;line-height:1.2}
@@ -519,3 +546,17 @@ img.dist-ico{width:40px;height:auto;object-fit:contain}
 .trace-reel .cp-legende{color:#13241a;display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;background:#fff;font-size:12px}
 .trace-reel .cp-legende i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .info button.lien,button.lien{background:none;border:0;padding:0;box-shadow:none;min-height:0;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer}
+
+/* Espaces des organisations (js/espaces.js) : couleurs pilotées par --vert / --jaune */
+.esp-hero{background:linear-gradient(140deg,var(--vert) 0%,var(--vert-f) 100%);color:#fff;padding:22px 18px 20px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.esp-hero::after{content:"";position:absolute;right:-40px;bottom:-60px;width:180px;height:180px;border-radius:50%;background:var(--jaune);opacity:.18}
+.esp-hero h2{margin:0;font-size:24px;line-height:1.15;font-weight:800}
+.esp-hero p{margin:0;opacity:.92}
+.esp-logo{width:56px;height:56px;border-radius:14px;object-fit:contain;background:#fff;padding:4px}
+.esp-org{align-self:flex-start;background:var(--jaune);color:#13241a;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.03em}
+.esp-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-top:4px}
+.esp-meta span{display:inline-flex;gap:6px;align-items:center}
+.esp-meta svg,.esp-act .note svg{width:16px;height:16px;flex:none}
+.esp-compte{font-size:13px;font-weight:700;opacity:.85}
+.esp-badge{display:inline-block;color:#fff;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px}
+.esp-badge.clair{background:var(--vert-c);color:var(--vert-f)}

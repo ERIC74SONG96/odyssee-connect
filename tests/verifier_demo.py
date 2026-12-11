@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 URL = "http://localhost:8765/index.html"
 ECRANS = ["accueil", "services", "course", "inscription", "parcours", "resultats", "evenements",
           "actions", "impact", "communaute", "carte", "fil", "fonds", "don", "boutique",
-          "formations", "profil", "benevoles", "actualites", "admin"]
+          "formations", "profil", "benevoles", "actualites", "admin", "event/demo-journees-innovation"]
 
 def main():
     echecs = []

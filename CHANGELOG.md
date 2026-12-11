@@ -8,7 +8,23 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
-### Fil d'actualité publié par l'équipe ; fond de carte réglable
+### Plateforme multi-organisations : espaces des organisations (étape 1) — [ADR 003](docs/decisions/003-plateforme-multi-organisations.md)
+- Une organisation (club, école, entreprise…) peut avoir **son espace dans l'appli** : `#event/<slug>` ouvre une « mini-app » à ses couleurs, avec son programme d'**activités** (webinaire, atelier, hackathon, course, conférence…) et une inscription par activité (consentement à la transmission des coordonnées à l'organisateur).
+- Onglet Événements : nouvelle entrée **« Espaces des organisations »**. Mode démonstration : un espace pilote fictif (« Journées de l'innovation »).
+- Le 10 KM, les hackathons et les autres événements de L'Odyssée **ne changent pas** (charte verte conservée).
+- Code des espaces dans un fichier séparé `js/espaces.js` (découpage progressif d'`app.js`).
+- Migration `020_organisations_espaces_activites.sql` : tables `organisations`, `membres_organisation` (owner/admin/scanner/lecteur), `activites` ; colonnes `organisation_id`, `modules`, `logo_url` sur `evenements` ; `participations.activite_id` ; RLS par organisation ; fonctions `espace_public`, `creer_participation_activite`, `enregistrer_activite`, `supprimer_activite`, `enregistrer_organisation`, `definir_membre_organisation`. Rattache les événements existants à l'organisation « L'Odyssée de l'environnement » et crée l'activité « course » du 10 KM. **À appliquer après 019.** Tests : `tests/verifier_020.sql`.
+
+### Événements : espace par événement + interface hackathon (étapes 1–2)
+- Nouvelle notion de **contexte d'événement** : un lien `#event/<slug>` ouvre l'espace dédié d'un événement. Le **thème vert de l'Odyssée est conservé** sur toute l'app (charte unique). Le 10 KM devient un événement comme les autres (slug `10km-yaounde-2027`) **sans changer son fonctionnement**.
+- Mécanisme de thème par événement **disponible mais désactivé par défaut** (colonne `couleur` laissée vide) — à n'utiliser que si l'association le décide un jour.
+- **Sélecteur de type d'événement** dans l'onglet Événements (« Choisissez un type d'événement » : Courses, Hackathons, Forums, Campagnes d'action) → liste par type → événement.
+- **Interface dédiée pour les hackathons** (héros thématisé, onglets Présentation / Équipes / Défis / Finale, bouton « S'inscrire au Hackathon »), sur le modèle de l'interface course. Candidature native, ou lien externe (`inscription: 'externe'` + `lien`) vers un formulaire Microsoft Forms.
+- **Accueil transformé en hub général de l'Odyssée** : en-tête emblème + nom + slogan, 6 tuiles, et un bandeau « Événement à la une » qui ouvre l'espace du 10 KM (fini l'accueil centré sur la course).
+- **Deux hackathons** : Brussels Green Hackathon (24 avril 2027) et Yaoundé Green Hackathon (3 juillet 2027), chacun avec son **visuel de héros dédié** (photo d'équipe + logo). Les images sont servies par un mappage `slug → image` côté app (fonctionne en prod sans colonne en base).
+- Migration `018_evenements_contexte.sql` : colonnes `slug`, `couleur`, `couleur_accent` sur `evenements` (nullables), et `evenements_publics()` les renvoie. (Numéro 018 pour ne pas entrer en collision avec un 017 en cours.)
+- Migration `019_seed_hackathons.sql` : crée les 2 événements hackathon publics (idempotente par slug). **À appliquer après 018.**
+
 - **Seule L'Odyssée de l'environnement publie des photos dans le fil** (décision du 25/11/2026). Le public les voit, les aime et les commente. Publication immédiate par l'équipe connectée ; dépôt de photos réservé à l'équipe. Migration `006_fil_equipe.sql`, tests `tests/verifier_006.sql`.
 - Fond de carte réglable dans `js/config.js` (`carte.tuiles`, `carte.attribution`) pour passer d'OpenStreetMap (essais) au fournisseur choisi pour le jour J (#8).
 

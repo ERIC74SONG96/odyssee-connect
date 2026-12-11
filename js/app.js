@@ -107,6 +107,9 @@
     moi: null,                              // inscription affichée { reference, telephone, prenom }
     mes: (() => { const l = stockage.lire('odc_mes'); if (Array.isArray(l)) return l; const m = stockage.lire('odc_moi'); return m ? [m] : []; })(),
     annonces: [],
+    evContext: null,                        // événement actif (espace #event/<slug>), ou null = Hub
+    evType: null,                           // type choisi dans le sélecteur de type (#evliste)
+    ongletHack: 'presentation',             // onglet actif de l'interface hackathon
     evs: null, evFiltre: 'avenir', acFiltre: 'toutes', resDist: '10', resSexe: 'tous', resTout: false, rapport: false, insEtape: 1, insData: null, fmFiltre: 'tous', evSel: null, contSel: null,
     impact: null, groupes: null, contenus: null, quiz: null,
     profil: stockage.lire('odc_profil'),
@@ -271,37 +274,27 @@
         <h1>Accueil</h1>
         <a class="rond-clair" href="#actualites" aria-label="Actualités">${I.cloche}${S.annonces.length ? '<i class="pastille-rouge"></i>' : ''}</a>
       </header>
-      <section class="hero-acc" aria-label="${esc(C.evenement.nom)}">
-        <img src="images/hero-accueil.webp" alt="Coureurs aux couleurs de L'Odyssée de l'environnement devant le monument de la Réunification" width="900" height="574">
-        <div class="hero-bas">
-          <svg class="hero-courbe" viewBox="0 0 390 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60 L0 34 C120 4 260 -6 390 22 L390 60 Z" fill="#0b4d2c"/><path d="M0 40 C130 8 260 2 390 26" fill="none" stroke="#f7c51e" stroke-width="6" stroke-linecap="round"/></svg>
-          <div class="hero-titre">
-            <img class="hero-coureur" src="images/coureur-blanc.webp" alt="" width="336" height="338">
-            <p><span class="t-grand">10 KM</span><span class="t-moyen">de Yaoundé</span><span class="t-grand">2027</span></p>
-          </div>
-          <p class="hero-tag">Sport <i>•</i> Environnement <i>•</i> Solidarité</p>
-        </div>
+      <section class="hero-hub" aria-label="L'Odyssée de l'environnement">
+        <svg class="hero-hub-logo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="none" stroke="#f7c51e" stroke-width="4"/><circle cx="60" cy="60" r="48" fill="#f7c51e"/><path d="M36 84c0-30 21-46 49-49-3 30-21 49-49 49z" fill="#0b4d2c"/><path d="M42 78l34-34" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
+        <h2 class="hero-hub-nom"><span>L'ODYSSÉE</span><small>de l'environnement</small></h2>
+        <p class="hero-hub-slogan">Ensemble, agissons pour un environnement durable.</p>
+        <svg class="hero-hub-sol" viewBox="0 0 390 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 L0 36 C120 8 270 8 390 32 L390 70 Z" fill="#083b22" opacity=".55"/><path d="M0 54 C130 26 260 22 390 42" fill="none" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
       </section>
       <nav class="tuiles" aria-label="Services principaux">${tuiles.map(([h, t, ico, c]) => `<a href="#${h}" class="${c}"><span>${ico}</span>${t}</a>`).join('')}</nav>
       <a class="tous-services" href="#services">Tous les services ›</a>
-      <h2 class="titre" style="margin-top:6px">Prochain événement</h2>
+      <h2 class="titre" style="margin-top:14px">Événement à la une</h2>
       <div style="padding:0 16px">
-        <a class="carte prochain" href="#course">
-          <span class="vignette-course"><img src="images/coureur-blanc-petit.webp" alt=""></span>
-          <span class="pile" style="gap:1px;flex:1">
-            <b>${esc(C.evenement.nom)}</b>
-            <span>3 KM • 5 KM • 10 KM</span>
-            <span class="note">${esc(C.evenement.dateTexte)}${C.evenement.dateProvisoire ? ' (provisoire)' : ''}</span>
-          </span>
-          <span class="j-moins">J-${jours}</span>
-          <span aria-hidden="true" class="chevron">›</span>
+        <a class="une-ev" href="#event/10km-yaounde-2027" aria-label="10 KM de Yaoundé 2027">
+          <img class="une-ev-fond" src="images/coureurs.webp" alt="" loading="lazy">
+          <span class="une-ev-ico" aria-hidden="true">${I.coupe}</span>
+          <span class="une-ev-txt"><b>10 KM</b><i>de Yaoundé</i><b>2027</b></span>
+          <span class="une-ev-fleche" aria-hidden="true">${I.fleche}</span>
         </a>
       </div>
       ${S.fil && S.fil.filter((x) => x.statut === 'publie').length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 16px"><h2 class="titre" style="margin:14px 0 8px">Dernières photos</h2><a href="#fil" style="font-weight:700;font-size:14px">Voir le fil</a></div>
       <div class="bande-photos">${S.fil.filter((x) => x.statut === 'publie').slice(0, 6).map((x) => `<a href="#fil"><img src="${esc(D.urlPhoto(x.photo))}" alt="${esc(x.texte || 'Photo de ' + x.auteur)}" loading="lazy"><span>${esc(x.auteur)}</span></a>`).join('')}</div>` : ''}
       <div class="pad pile">
         ${compte()}
-        <a class="btn j" href="#course">Je m'inscris aux 10 KM</a>
         ${prochains.filter((e) => e !== course).length ? `<h2 class="titre" style="margin:10px 0 0">À venir</h2>${prochains.filter((e) => e !== course).slice(0, 3).map(carteEv).join('')}` : ''}
         <a class="carte pile" href="#fonds" style="text-decoration:none;color:inherit;gap:8px">
           <span style="display:flex;justify-content:space-between;gap:8px"><b>Fonds de solidarité environnementale</b><span style="color:var(--vert);font-weight:700;font-size:14px">Voir</span></span>
@@ -926,11 +919,36 @@
     return `<div class="segments" role="group">${opts.map(([v, t]) => `<button type="button" data-action="segment" data-cle="${cle}" data-v="${v}" aria-pressed="${S[cle] === v}">${t}</button>`).join('')}</div>`;
   }
 
+  function typeCarte(type, titre, sous, ico) {
+    return `<button type="button" class="carte lien-carte" style="width:100%;text-align:left;border:0;cursor:pointer" data-action="type-ev" data-type="${type}">
+      <span style="display:flex;gap:12px;align-items:center;flex:1">
+        <span class="type-ico" style="width:40px;height:40px;flex:0 0 40px;border-radius:12px;display:grid;place-items:center;background:var(--vert);color:#fff">${ico}</span>
+        <span class="pile" style="gap:2px"><b>${titre}</b><span class="note">${sous}</span></span>
+      </span><span style="color:var(--vert)">${I.fleche}</span></button>`;
+  }
   V.evenements = () => `${entete('Événements', 'accueil')}
     <div class="pad pile">
-      ${segments('evFiltre', [['avenir', 'À venir'], ['encours', 'En cours'], ['passes', 'Passés']])}
-      ${listeEvs('evenement', S.evFiltre, 'banniere')}
+      <h2 class="titre-centre" style="margin:2px 0 6px">Choisissez un type d'événement</h2>
+      ${typeCarte('course', 'Courses et marches vertes', 'Sport, santé et environnement', I.coureur)}
+      ${typeCarte('hackathon', 'Hackathons', 'Innovation et solutions durables', I.appareil)}
+      ${typeCarte('forum', 'Forums et conférences', 'Échanges et sensibilisation', I.groupe)}
+      ${typeCarte('action', "Campagnes d'action", 'Actions terrain et engagement citoyen', I.feuille)}
+      ${typeCarte('espaces', 'Espaces des organisations', 'Webinaires, ateliers, hackathons de nos partenaires', I.poignee)}
     </div>`;
+
+  V.evliste = () => {
+    const t = S.evType || 'hackathon';
+    const T = { course: 'Courses et marches vertes', hackathon: 'Hackathons', forum: 'Forums et conférences', action: "Campagnes d'action", espaces: 'Espaces des organisations' };
+    const rubrique = t === 'action' ? 'action' : 'evenement';
+    const l = t === 'espaces' ? (S.evs || []).filter((e) => e.mini_app && e.slug)
+      : (S.evs || []).filter((e) => e.rubrique === rubrique && (rubrique === 'action' || e.type === t));
+    const carte = (e) => `<a class="carte lien-carte" href="${e.slug ? '#event/' + encodeURIComponent(e.slug) : '#evenement'}"${e.slug ? '' : ` data-action="ouvrir-ev" data-id="${e.id}"`}>
+        <span class="pile" style="gap:2px"><b>${esc(e.titre)}</b>${t === 'espaces' && e.organisation_nom ? `<span class="note">${esc(e.organisation_nom)}</span>` : ''}<span class="note">${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span></span><span style="color:var(--vert)">${I.fleche}</span></a>`;
+    return `${entete(T[t] || 'Événements', 'evenements')}
+      <div class="pad pile">
+        ${!S.evs ? '<p class="vide">Chargement…</p>' : (l.length ? l.map(carte).join('') : '<p class="vide">Rien de prévu pour le moment. Revenez bientôt.</p>')}
+      </div>`;
+  };
 
   V.actions = () => `${entete('Nos actions', 'accueil')}
     <div class="pad pile">
@@ -940,10 +958,64 @@
       <a class="btn contour" href="#projet">Proposer une action</a>
     </div>`;
 
+  // Interface dédiée d'un hackathon : héros thématisé + onglets + candidature.
+  // Visuels de héros par événement : fonctionne en démo (champ hero) comme en prod (mappage par slug, sans colonne en base).
+  const HEROS = {
+    'brussels-hackathon-2027': 'images/hero-hackathon.webp',
+    'yaounde-green-hackathon-2027': 'images/hero-hackathon-yaounde.webp'
+  };
+  function interfaceHackathon(e) {
+    const onglet = S.ongletHack || 'presentation';
+    const c = e.couleur || '#0b4d2c';
+    const hero = e.hero || (e.slug && HEROS[e.slug]) || null;
+    const lieu = [e.lieu, e.ville].filter(Boolean).join(', ');
+    const form = `<form data-form="participation" class="carte" novalidate>
+        <b>Candidater au hackathon</b>
+        <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
+        <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
+        <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" type="email" maxlength="120"></label></div>
+        <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le hackathon.</span></label>
+        <p class="erreur" role="alert"></p>
+        <button class="btn" type="submit">Envoyer ma candidature</button>
+      </form>`;
+    const insTab = (e.inscription === 'externe' && e.lien)
+      ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(e.lien)}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
+      : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>Candidature envoyée ! L'équipe te recontacte.</span></div>` : form);
+    const contenu = {
+      presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0"><b>90 jours</b> pour transformer une idée en solution pour la ville durable.</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}`,
+      equipes: `<p style="margin:0">Des équipes de <b>5 étudiant·e·s</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>`,
+      defis: `<p style="margin:0">Un <b>problème environnemental réel</b> de la ville. Enquête de terrain, rapport et prototype — une maquette ou un schéma suffisent.</p>`,
+      finale: `<p style="margin:0 0 8px">Présentation devant un <b>jury de professionnels</b>, et un défi surprise révélé le jour même.</p>
+        <div class="carte pile" style="gap:6px"><span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(quand(e))}</span></span>${lieu ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(lieu)}</span></span>` : ''}</div>`,
+      inscription: insTab
+    }[onglet] || '';
+    const bouton = (e.inscription === 'externe' && e.lien)
+      ? `<a class="btn j" href="${esc(e.lien)}" rel="noopener">S'inscrire au Hackathon ${I.fleche}</a>`
+      : `<button class="btn j" type="button" data-action="segment" data-cle="ongletHack" data-v="inscription">S'inscrire au Hackathon ${I.fleche}</button>`;
+    const metaDL = `<span>${I.cal}<span>${esc(quand(e))}</span></span>${lieu ? `<span>${I.lieu}<span>${esc(lieu)}</span></span>` : ''}`;
+    const heroBloc = hero
+      ? `<img class="hero-hack-img" src="${esc(hero)}" alt="${esc(e.titre)}">
+      <div class="hack-meta"><div class="hack-datelieu">${metaDL}</div><span class="hack-pill">Le défi de l'innovation verte</span></div>`
+      : `<div class="hero-hack-grad" style="background:linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%)">
+        <span class="hack-pill">Le défi de l'innovation verte</span>
+        <h2>${esc(e.titre)}</h2>
+        <div class="hack-datelieu clair">${metaDL}</div>
+      </div>`;
+    return `${entete(e.titre, 'evliste')}
+      ${heroBloc}
+      <div class="pad pile">
+        ${segments('ongletHack', [['presentation', 'Présentation'], ['equipes', 'Équipes'], ['defis', 'Défis'], ['finale', 'Finale']])}
+        <div class="carte">${contenu}</div>
+      </div>
+      <div class="barre-bas">${bouton}</div>`;
+  }
+
   V.evenement = () => {
     const e = S.evs && S.evs.find((x) => x.id === S.evSel);
     const retour = e && e.rubrique === 'action' ? 'actions' : 'evenements';
     if (!e) return `${entete('Événement', retour)}<p class="vide">${S.evs ? 'Événement introuvable.' : 'Chargement…'}</p>`;
+    if (e.type === 'hackathon') return interfaceHackathon(e);
     const [lib] = TYPES[e.type] || TYPES.autre;
     const fini = passe(e); const plein = e.places && e.inscrits >= e.places;
     const deja = S.parts.find((p) => p.evenement_id === e.id);
@@ -2009,11 +2081,45 @@
   // ---------------------------------------------------------------
   // Rendu et navigation
   // ---------------------------------------------------------------
+  // Espaces des organisations (js/espaces.js) : « application dans l'application »
+  const ESP = window.ODC_ESPACES ? window.ODC_ESPACES({ S, D, esc, entete, I, segments, rendre: (h) => rendre(h) }) : null;
+  V.espace = () => (ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
+
   const ROUTES = Object.keys(V);
-  function route() { const h = location.hash.replace('#', ''); if (!h && !stockage.lire('odc_vu')) return 'bienvenue'; return ROUTES.includes(h) ? h : 'accueil'; }
+  function route() {
+    const h = location.hash.replace('#', '');
+    if (!h && !stockage.lire('odc_vu')) return 'bienvenue';
+    // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
+    if (h.indexOf('event/') === 0) {
+      const ev = (S.evs || []).find((e) => e.slug === h.slice(6));
+      if (ev && ev.mini_app && ESP) {                  // espace multi-activités : couleurs de l'espace ou de son organisation
+        const esp = S.espace && S.espace.slug === ev.slug ? S.espace : null;
+        S.evContext = esp ? Object.assign({}, ev, { couleur: esp.couleur || ev.couleur, couleur_accent: esp.couleur_accent || ev.couleur_accent }) : ev;
+        S.evSel = ev.id; return 'espace';
+      }
+      if (ev) { if (ev.id !== S.evSel) S.ongletHack = 'presentation'; S.evContext = ev; S.evSel = ev.id; return 'evenement'; }
+      S.evContext = null; return 'accueil';          // slug inconnu (ou événements pas encore chargés) → Hub
+    }
+    S.evContext = null;                               // hors espace événement : thème par défaut
+    return ROUTES.includes(h) ? h : 'accueil';
+  }
+
+  // Theming dynamique : surcharge les variables CSS déjà utilisées partout dans l'app.
+  const THEME_DEFAUT = { '--vert': '#0b4d2c', '--vert-f': '#083b22', '--jaune': '#f7c51e' };
+  function appliquerTheme(ev) {
+    const r = document.documentElement.style;
+    if (ev && ev.couleur) {
+      r.setProperty('--vert', ev.couleur);
+      r.setProperty('--vert-f', ev.couleur);
+      r.setProperty('--jaune', ev.couleur_accent || THEME_DEFAUT['--jaune']);
+    } else {
+      for (const k in THEME_DEFAUT) r.setProperty(k, THEME_DEFAUT[k]);
+    }
+  }
 
   function rendre(haut) {
     const r = route();
+    appliquerTheme(S.evContext);
     vue.innerHTML = V[r]();
     document.body.classList.toggle('plein-ecran', r === 'bienvenue');
     document.querySelectorAll('.tabs a').forEach((a) => {
@@ -2021,10 +2127,11 @@
         evenements: ['evenements', 'course', 'inscription', 'paiement', 'confirmation', 'parcours', 'resultats', 'carte'], actions: ['actions', 'impact'],
         communaute: ['communaute', 'benevoles', 'ambassadeurs', 'projet', 'groupes', 'partenariat', 'fil', 'publier'], profil: ['profil', 'dossard', 'admin', 'compte', 'connexion', 'badges', 'ecoactions', 'parametres'] };
       const t = a.dataset.tab; let actif = (groupes[t] || []).includes(r);
+      if (r === 'espace') actif = t === 'evenements';
       if (r === 'evenement') { const e = S.evs && S.evs.find((x) => x.id === S.evSel); actif = t === (e && e.rubrique === 'action' ? 'actions' : 'evenements'); }
       if (actif) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo' };
+    const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', espace: S.evContext ? S.evContext.titre : 'Espace', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo' };
     document.title = (titres[r] ? titres[r] + ' · ' : '') + 'Odyssée Connect';
     if (haut) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); }
     apresRendu(r);
@@ -2077,6 +2184,7 @@
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-action]'); if (!b) return;
     const a = b.dataset.action;
+    if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
     const garderForm = () => { const f = vue.querySelector('form[data-form="inscription"]'); return f ? Object.fromEntries(new FormData(f)) : null; };
     const restaurer = (vals) => { if (!vals) return; const f = vue.querySelector('form[data-form="inscription"]'); if (!f) return; for (const [k, v] of Object.entries(vals)) { const el = f.elements[k]; if (!el) continue; if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v; } };
     if (a === 'distance') { const vals = garderForm(); S.choix.distance = b.dataset.id; rendre(false); restaurer(vals); }
@@ -2149,6 +2257,8 @@
       S.evSel = b.dataset.id; S.partFaite = null; if (location.hash === '#evenement') rendre(true); else location.hash = 'evenement';
     }
     else if (a === 'segment') { S[b.dataset.cle] = b.dataset.v; rendre(false); }
+    else if (a === 'type-ev') { S.evType = b.dataset.type; location.hash = 'evliste'; }
+    else if (a === 'ouvrir-ev') { S.evSel = b.dataset.id; location.hash = 'evenement'; }
     else if (a === 'ouvrir-contenu') { S.contSel = b.dataset.id; S.quiz = null; location.hash = 'contenu'; }
     else if (a === 'quiz-rep') {
       const c = S.contenus.find((x) => x.id === S.contSel); const k = Number(b.dataset.k);
@@ -2385,6 +2495,9 @@
       } else if (type === 'point') {
         const fd = new FormData(f); const p2 = Object.fromEntries(fd); p2.publie = fd.get('publie') === 'on'; p2.id = f.dataset.id || null;
         await D.enregistrerPoint(p2); S.adm.ptEdit = null; S.points = null; toast('Enregistré'); await admCharger();
+      } else if (type === 'esp-participation') {
+        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
+        await ESP.soumettre(f, v);
       } else if (type === 'participation') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         const e = S.evs.find((x) => x.id === S.evSel);
