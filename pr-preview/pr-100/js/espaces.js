@@ -53,7 +53,7 @@ window.ODC_ESPACES = function (x) {
     let action = '';
     if (fait) action = `<div class="info">${I.ok}<span>Inscription enregistrée. Référence : <b>${esc(fait)}</b>${a.en_ligne ? '. Le lien de connexion vous sera communiqué par l\'organisateur.' : ''}</span></div>`;
     else if (a.mode_inscription === 'course') action = `<a class="btn j" href="#course">S'inscrire ${I.fleche}</a>`;
-    else if (a.mode_inscription === 'externe' && a.lien) action = `<a class="btn contour" href="${esc(a.lien)}" rel="noopener" target="_blank">S'inscrire sur le site de l'organisateur ${I.fleche}</a>`;
+    else if (a.mode_inscription === 'externe' && a.lien_inscription) action = `<a class="btn contour" href="${esc(a.lien_inscription)}" rel="noopener" target="_blank">S'inscrire sur le site de l'organisateur ${I.fleche}</a>`;
     else if (a.mode_inscription === 'participation') {
       action = complet ? '<p class="note" style="margin:0">Complet</p>'
         : (S.espAct === a.id ? formulaire(a, esp) : `<button class="btn" type="button" data-action="esp-inscrire" data-id="${esc(a.id)}">S'inscrire</button>`);

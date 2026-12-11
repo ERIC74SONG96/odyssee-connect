@@ -170,7 +170,7 @@
   }
   function exemplesActivites() {
     const a = (o) => Object.assign({ id: 'act-' + Math.random().toString(16).slice(2, 10), evenement_id: 'ex-espace-demo', resume: null, description: null, debut: null, fin: null,
-      date_texte: null, lieu: null, en_ligne: false, mode_inscription: 'participation', lien: null, places: null, gratuit: true, ordre: 0, publie: true }, o);
+      date_texte: null, lieu: null, en_ligne: false, mode_inscription: 'participation', lien_inscription: null, places: null, gratuit: true, ordre: 0, publie: true }, o);
     return [
       a({ type: 'webinaire', titre: 'Webinaire : lancer son projet vert', resume: 'Une heure en ligne avec des porteurs de projets.', debut: '2027-05-10T18:00:00Z', en_ligne: true, ordre: 1 }),
       a({ type: 'atelier', titre: 'Atelier : prototyper en une journée', resume: 'Méthodes et outils pour passer de l\'idée à la maquette.', debut: '2027-05-12T08:00:00Z', lieu: 'Campus, salle 2', places: 30, ordre: 2 }),
@@ -506,6 +506,7 @@
         const inscrits = (id) => d.participations.filter((p) => p.evenement_id === id && p.statut !== 'annule').reduce((a, p) => a + p.personnes, 0);
         const org = (e) => d.organisations.find((o) => o.id === e.organisation_id && o.statut === 'active');
         return attendre(d.evenements.filter((e) => e.publie && (!e.organisation_id || org(e))).map((e) => ({ ...e,
+          couleur: e.couleur || (org(e) && org(e).couleur) || null, couleur_accent: e.couleur_accent || (org(e) && org(e).couleur_accent) || null,
           organisation_slug: org(e) ? org(e).slug : null, organisation_nom: org(e) ? org(e).nom : null, mini_app: !!(e.modules && e.modules.mini_app), inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
           .sort((a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999')));
       },
@@ -530,10 +531,10 @@
         const inscrits = (id) => d.participations.filter((p) => p.activite_id === id && p.statut !== 'annule').reduce((a, p) => a + p.personnes, 0);
         return attendre({ id: e.id, slug: e.slug, titre: e.titre, type: e.type, resume: e.resume, description: e.description, date_debut: e.date_debut, date_fin: e.date_fin,
           date_texte: e.date_texte, lieu: e.lieu, ville: e.ville, image: e.image, logo_url: e.logo_url || null,
-          couleur: e.couleur || o.couleur, couleur_accent: e.couleur_accent || o.couleur_accent, modules: e.modules || {},
+          couleur: e.couleur || o.couleur, couleur_accent: e.couleur_accent || o.couleur_accent, modules: { mini_app: !!(e.modules && e.modules.mini_app) },
           organisation: { slug: o.slug, nom: o.nom, type: o.type, logo_url: o.logo_url, site_web: o.site_web },
           activites: d.activites.filter((a) => a.evenement_id === e.id && a.publie).sort((x, y) => x.ordre - y.ordre)
-            .map((a) => ({ ...a, lien: a.mode_inscription === 'externe' ? a.lien : null, inscrits: inscrits(a.id) })) });
+            .map((a) => ({ ...a, lien_inscription: a.mode_inscription === 'externe' ? a.lien_inscription : null, inscrits: inscrits(a.id) })) });
       },
       creerParticipationActivite: async (f) => {
         const d = lire(); const a = d.activites.find((x) => x.id === f.activite_id && x.publie);
@@ -544,8 +545,9 @@
         if (f.consentement !== true) throw erreur("Merci d'accepter la transmission de vos coordonnées à l'organisateur");
         if (!telValide(f.telephone)) throw erreur('Numéro de téléphone invalide');
         const actifs = d.participations.filter((p) => p.activite_id === a.id && p.statut !== 'annule');
-        if (actifs.some((p) => chiffres(p.telephone) === chiffres(f.telephone) && p.prenom.toLowerCase() === String(f.prenom || '').trim().toLowerCase())) throw erreur('Vous êtes déjà inscrit à cette activité');
-        if (a.places && actifs.reduce((x, p) => x + p.personnes, 0) + 1 > a.places) throw erreur('Il ne reste plus assez de places');
+        if (actifs.some((p) => chiffres(p.telephone) === chiffres(f.telephone) && p.prenom.toLowerCase() === String(f.prenom || '').trim().toLowerCase()
+          && String(p.nom || '').toLowerCase() === String(f.nom || '').trim().toLowerCase())) throw erreur('Vous êtes déjà inscrit à cette activité');
+        if (a.places && actifs.reduce((x, p) => x + p.personnes, 0) + 1 > a.places) throw erreur('Il ne reste plus de place');
         const p = { id: uid(), reference: reference('PAR', d.participations), created_at: new Date().toISOString(), evenement_id: e.id, activite_id: a.id,
           nom: texte(f, 'nom', 80, true), prenom: texte(f, 'prenom', 80, true), telephone: texte(f, 'telephone', 20, true), email: texte(f, 'email', 120, false),
           personnes: 1, message: null, statut: 'inscrit' };
