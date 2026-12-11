@@ -262,31 +262,43 @@
 
   // ---------- Hub « Découvrir » (étape 1 du modèle multi-organisations) ----------
   // Catégories du catalogue : un clic filtre tous les événements, quelle que soit l'organisation.
+  // Types réels de public.evenements : course, hackathon, forum, atelier (+ types d'actions).
+  // Les webinaires et conférences d'une organisation sont des ACTIVITÉS de son espace (mini_app) :
+  // la catégorie montre alors les espaces, avec une phrase qui le dit.
   const HUB_CATS = [
-    ['tous', 'Tous', I.groupe, null],
-    ['webinaire', 'Webinaires', I.lecture, ['webinaire']],
-    ['hackathon', 'Hackathons', I.appareil, ['hackathon']],
-    ['course', 'Marathons', I.coureur, ['course']],
-    ['conference', 'Conférences', I.bulle, ['forum', 'conference']],
-    ['formation', 'Formations', I.chapeau, ['atelier', 'formation']]
+    ['tous', 'Tous', I.groupe, null, ''],
+    ['webinaire', 'Webinaires', I.lecture, ['__espace'], 'Les webinaires se trouvent dans les espaces des organisations ci-dessous.'],
+    ['hackathon', 'Hackathons', I.appareil, ['hackathon'], ''],
+    ['course', 'Marathons', I.coureur, ['course'], ''],
+    ['conference', 'Conférences', I.bulle, ['forum', '__espace'], ''],
+    ['formation', 'Formations', I.chapeau, ['atelier'], 'Retrouvez aussi les guides, vidéos et quiz dans <a href="#formations">Formations</a>.']
   ];
+  const HUB_MAX = 6;
   const lienEv = (e) => (e.slug ? `href="#event/${encodeURIComponent(e.slug)}"` : `href="#evenement" data-action="ouvrir-ev" data-id="${esc(e.id)}"`);
   const orgEv = (e) => e.organisation_nom || "L'Odyssée de l'environnement";
   function hubCatalogue() {
     if (!S.evs) return '<p class="vide">Chargement…</p>';
-    const cat = HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous'));
+    const cat = HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous')) || HUB_CATS[0];
     const q = (S.hubQ || '').trim().toLowerCase();
     const l = S.evs.filter((e) => e.rubrique !== 'action' && !passe(e))
-      .filter((e) => !cat[3] || cat[3].includes(e.type))
+      .filter((e) => !cat[3] || cat[3].includes(e.type) || (cat[3].includes('__espace') && e.mini_app))
       .filter((e) => !q || [e.titre, e.ville, e.resume, orgEv(e)].filter(Boolean).join(' ').toLowerCase().includes(q));
-    if (!l.length) return `<p class="vide">${q ? 'Aucun événement ne correspond à « ' + esc(S.hubQ) + ' ».' : 'Aucun événement de ce type pour le moment. Revenez bientôt.'}</p>`;
-    return l.map((e) => `<a class="carte hub-ev" ${lienEv(e)}>
+    const aide = cat[4] ? `<p class="note" style="margin:0">${cat[4]}</p>` : '';
+    const filtre = q || (S.hubCat && S.hubCat !== 'tous');
+    if (!l.length) {
+      return `${aide}<div class="carte pile" style="gap:8px;text-align:center"><p class="vide" style="margin:0">${q ? 'Aucun événement ne correspond à « ' + esc(S.hubQ) + ' ».' : 'Aucun événement de ce type pour le moment. Revenez bientôt.'}</p>
+        ${filtre ? '<button type="button" class="btn contour" data-action="hub-reset">Réinitialiser la recherche</button>' : ''}</div>`;
+    }
+    const tout = S.hubTout || l.length <= HUB_MAX;
+    const cartes = (tout ? l : l.slice(0, HUB_MAX)).map((e) => `<a class="carte hub-ev" ${lienEv(e)}>
         ${visuelEv(e, 'ev-vignette')}
         <span class="pile" style="gap:2px;flex:1;min-width:0">
           <b>${esc(e.titre)}</b>
           <span class="note">${esc(orgEv(e))}</span>
           <span class="note" style="display:flex;gap:6px;align-items:center">${I.cal}${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span>
         </span><span class="chevron" aria-hidden="true">›</span></a>`).join('');
+    return `<p class="note" style="margin:0">${l.length} événement${l.length > 1 ? 's' : ''}${filtre ? ' trouvé' + (l.length > 1 ? 's' : '') : ' à venir'}</p>${aide}${cartes}
+      ${tout ? '' : `<button type="button" class="btn contour" data-action="hub-tout">Voir les ${l.length} événements</button>`}`;
   }
   function hubUne() {
     const evs = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && e.inscription !== 'course20km').slice(0, 6);
@@ -303,7 +315,7 @@
     for (const e of (S.evs || []).filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, espace: null }); const o = vues.get(n); o.n += 1; if (e.mini_app && e.slug && !o.espace) o.espace = e.slug; }
     const l = [...vues.values()];
     if (!l.length) return '';
-    return `<h2 class="titre" style="margin:16px 0 8px">Organisations</h2>
+    return `<h2 class="titre" style="margin:16px 0 2px">Organisations</h2><p class="note" style="margin:0 0 8px">Organisations qui ont des événements publiés.</p>
       <div class="hub-orgs">${l.map((o) => `<a class="hub-org" ${o.espace ? `href="#event/${encodeURIComponent(o.espace)}"` : 'href="#evliste" data-action="type-ev" data-type="espaces"'}>
         <span class="hub-org-ico">${esc(o.nom.replace(/^L'/, '').charAt(0))}</span><b>${esc(o.nom)}</b><span class="note">${o.n} événement${o.n > 1 ? 's' : ''}</span></a>`).join('')}
         <a class="hub-org hub-org-plus" href="#partenariat"><span class="hub-org-ico">${I.plus}</span><b>Votre organisation ?</b><span class="note">Créer votre espace</span></a></div>`;
@@ -330,11 +342,12 @@
         <label class="hub-recherche">${I.loupe}<input type="search" data-hub="q" placeholder="Rechercher un événement, une organisation…" value="${esc(S.hubQ || '')}" aria-label="Rechercher un événement ou une organisation"></label>
       </section>
       <nav class="hub-cats" aria-label="Types d'événements">${HUB_CATS.map(([v, t, ico]) => `<button type="button" data-action="hub-cat" data-v="${v}" aria-pressed="${(S.hubCat || 'tous') === v}"><span>${ico}</span>${t}</button>`).join('')}</nav>
-      <h2 class="titre" style="margin:14px 16px 8px">Événements à la une</h2>
+      <h2 class="titre" style="margin:14px 16px 2px">À la une</h2>
+      <p class="note" style="margin:0 16px 8px">Notre sélection du moment. La recherche et les catégories filtrent la liste plus bas.</p>
       <div class="une-carrousel">${hubUne()}</div>
       <div class="pad pile" style="padding-bottom:0">
-        <h2 class="titre" style="margin:6px 0 0">${esc((HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous')) || HUB_CATS[0])[1] === 'Tous' ? 'Tous les événements' : HUB_CATS.find((c) => c[0] === S.hubCat)[1])}</h2>
-        <div id="hub-res" class="pile">${hubCatalogue()}</div>
+        <h2 class="titre" style="margin:6px 0 0">${esc(!S.hubCat || S.hubCat === 'tous' ? 'Tous les événements' : (HUB_CATS.find((c) => c[0] === S.hubCat) || HUB_CATS[0])[1])}</h2>
+        <div id="hub-res" class="pile" aria-live="polite">${hubCatalogue()}</div>
         ${hubOrganisations()}
         <h2 class="titre" style="margin:16px 0 0">Odyssée Connect</h2>
       </div>
@@ -1054,7 +1067,7 @@
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
         <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" type="email" maxlength="120"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le hackathon.</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon.</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
@@ -2267,7 +2280,9 @@
     const b = ev.target.closest('[data-action]'); if (!b) return;
     const a = b.dataset.action;
     if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
-    if (a === 'hub-cat') { S.hubCat = b.dataset.v; rendre(false); return; }
+    if (a === 'hub-cat') { S.hubCat = b.dataset.v; S.hubTout = false; rendre(false); const c = document.querySelector(`[data-action=hub-cat][data-v="${S.hubCat}"]`); if (c) c.focus({ preventScroll: true }); return; }
+    if (a === 'hub-tout') { S.hubTout = true; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
+    if (a === 'hub-reset') { S.hubCat = 'tous'; S.hubQ = ''; S.hubTout = false; rendre(false); const i = document.querySelector('[data-hub=q]'); if (i) i.focus(); return; }
     const garderForm = () => { const f = vue.querySelector('form[data-form="inscription"]'); return f ? Object.fromEntries(new FormData(f)) : null; };
     const restaurer = (vals) => { if (!vals) return; const f = vue.querySelector('form[data-form="inscription"]'); if (!f) return; for (const [k, v] of Object.entries(vals)) { const el = f.elements[k]; if (!el) continue; if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v; } };
     if (a === 'distance') { const vals = garderForm(); S.choix.distance = b.dataset.id; rendre(false); restaurer(vals); }
@@ -2428,7 +2443,7 @@
 
   document.addEventListener('input', (ev) => {
     const t = ev.target;
-    if (t.dataset.hub === 'q') { S.hubQ = t.value.slice(0, 80); const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
+    if (t.dataset.hub === 'q') { S.hubQ = t.value.slice(0, 80); S.hubTout = false; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
     if (t.dataset.filtre === 'retrait') { S.adm.r = t.value; document.getElementById('adm-liste').innerHTML = admRetrait(); return; }
     if (t.dataset.filtre === 'vq' || t.dataset.filtre === 'vop') { S.adm[t.dataset.filtre] = t.value; document.getElementById('adm-liste').innerHTML = admVerification(); return; }
     if (t.dataset.filtre === 'parEv' || t.dataset.filtre === 'candType') return;
