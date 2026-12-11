@@ -7,7 +7,8 @@
 - À l'inscription (`creer_billet`), le serveur crée un **jeton aléatoire** (2 UUID v4, 64 caractères hexadécimaux). Il n'est renvoyé qu'une fois, au participant ; la base n'en garde que l'**empreinte SHA-256** (`participations.jeton_hash`).
 - Le QR du pass contient `ODC|B|<jeton>` : ni nom, ni téléphone, ni référence devinable.
 - Le pointage (`pointer_billet`) se fait côté serveur, en une seule opération (`for update` + mise à jour conditionnelle) : 1er passage → « Entrée autorisée » ; 2e → « Déjà entré à HH:MM » ; jeton inconnu, annulé ou d'un autre événement → refus. Chaque tentative est historisée (`pointages`).
-- Secours : l'agent peut taper la référence `PAR-XXXXXX` de la personne qu'il a devant lui.
+- Secours (relecture ChatGPT) : l'agent tape la référence `PAR-XXXXXX` **et** les 4 derniers chiffres du téléphone que la personne lui donne ; le serveur les vérifie sans jamais les afficher. Une référence seule ne suffit pas. Après 5 essais erronés en 15 minutes pour une même inscription, le secours est bloqué (le QR reste valable).
+- Concurrence testée : billets pour les dernières places (capacité jamais dépassée) et même pass scanné sur 5 téléphones en même temps (une seule entrée).
 - Droits : équipe Odyssée (`staff`) ou membre de l'organisation de l'événement avec le rôle `owner`, `admin` ou `scanner` (`membres_organisation`). Un scanner ne lit **jamais** la liste des participants : il reçoit le résultat du scan (prénom, initiale, nombre de personnes) et des compteurs agrégés (`pointage_resume`).
 - Le scanner du retrait des dossards du 10 KM (`ODC|REF|`) n'est pas modifié.
 
