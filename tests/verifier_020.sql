@@ -103,7 +103,7 @@ do $t$ begin
 end $t$;
 reset role;
 update public.organisations set statut = 'active' where id = '00000000-0000-0000-0000-00000000b000';
-grant execute on function public.evenements_publics() to anon;  -- no-op : vérifie que le droit existe
+-- Droits vérifiés tels que la migration les laisse (aucun GRANT dans le test).
 do $t$ begin
   if not has_function_privilege('anon', 'public.evenements_publics()', 'execute')
      or not has_function_privilege('authenticated', 'public.evenements_publics()', 'execute') then
@@ -194,6 +194,13 @@ do $t$ declare r text; begin
       'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001', 'consentement', true));
     raise exception 'ÉCHEC : doublon accepté';
   exception when others then if sqlerrm not like 'Vous êtes déjà inscrit%' then raise; end if; end;
+  -- e-mail fourni mais mal formé : refusé
+  foreach r in array array['awa@', 'awa.test.cm', 'awa @test.cm', 'awa@test'] loop
+    begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
+        'prenom', 'Eva', 'nom', 'Test', 'telephone', '690000009', 'email', r, 'consentement', true));
+      raise exception 'ÉCHEC : e-mail invalide accepté (%)', r;
+    exception when others then if sqlerrm not like 'Adresse e-mail invalide%' then raise; end if; end;
+  end loop;
   -- même numéro, autre membre de la famille : accepté
   perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
       'prenom', 'Ben', 'nom', 'Test', 'telephone', '690000001', 'personnes', 15, 'consentement', true));
