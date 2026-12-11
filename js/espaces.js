@@ -9,7 +9,7 @@
  * Gemini) : app.js lui passe ses outils et ne fait que le brancher.
  */
 window.ODC_ESPACES = function (x) {
-  const { S, D, esc, entete, I, segments, rendre } = x;
+  const { S, D, esc, entete, I, rendre, lienOnglet, passQR } = x;
 
   const TYPES = {
     webinaire: ['Webinaire', '#6d4bc7'], hackathon: ['Hackathon', '#0b7a4b'], course: ['Course', '#e07b1a'],
@@ -25,12 +25,12 @@ window.ODC_ESPACES = function (x) {
 
   async function charger(slug) {
     if (S.espaceCharge === slug) return;
-    S.espaceCharge = slug; S.espace = null; S.espErreur = null; S.espOnglet = 'programme'; S.espAct = null; S.espFait = {};
+    S.espaceCharge = slug; S.espace = null; S.espErreur = null; S.espAct = null; S.espFait = {};
     try {
       S.espace = await D.espace(slug);
       if (!S.espace) S.espErreur = 'Cet espace n\'est pas (ou plus) disponible.';
     } catch (e) { S.espErreur = e.utilisateur ? e.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; S.espaceCharge = null; }
-    if (location.hash === '#event/' + slug) rendre(false);
+    if (location.hash.indexOf('#event/' + encodeURIComponent(slug)) === 0) rendre(false);
   }
 
   function formulaire(a, esp) {
@@ -79,30 +79,57 @@ window.ODC_ESPACES = function (x) {
     if (slug && S.espaceCharge !== slug) charger(slug);
     const esp = S.espace;
     if (!esp) {
-      return `${entete(ev ? ev.titre : 'Espace', 'evenements')}
+      return `${entete(ev ? ev.titre : 'Espace', 'accueil')}
         <div class="pad">${S.espErreur ? `<p class="vide">${esc(S.espErreur)}</p><button class="btn contour" type="button" data-action="esp-recharger">Réessayer</button>` : '<p class="vide">Chargement…</p>'}</div>`;
     }
     const acts = esp.activites || [];
     const lieu = [esp.lieu, esp.ville].filter(Boolean).join(', ');
-    const onglet = S.espOnglet || 'programme';
+    const onglet = S.evOnglet || 'accueil';
     const quand = esp.date_texte || (esp.date_debut ? new Date(esp.date_debut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
-    const contenu = onglet === 'apropos'
-      ? `<div class="carte pile" style="gap:8px">${esp.resume ? `<b>${esc(esp.resume)}</b>` : ''}${esp.description ? `<p style="margin:0;white-space:pre-line">${esc(esp.description)}</p>` : ''}
-          <p class="note" style="margin:0">Organisé par ${esc(esp.organisation.nom)}${esp.organisation.site_web ? ` · <a href="${esc(esp.organisation.site_web)}" rel="noopener" target="_blank">site web</a>` : ''}</p></div>`
-      : (acts.length ? acts.map((a) => carteActivite(a, esp)).join('') : '<p class="vide">Le programme sera publié bientôt.</p>');
-    return `${entete(esp.titre, 'evenements', esp.organisation.nom)}
+    const evl = { slug: esp.slug };
+    const accueilRetour = lienOnglet(evl).slice(1);
+    const org = esp.organisation;
+    const apropos = `<div class="carte pile" style="gap:8px">${esp.resume ? `<b>${esc(esp.resume)}</b>` : ''}${esp.description ? `<p style="margin:0;white-space:pre-line">${esc(esp.description)}</p>` : ''}
+          <p class="note" style="margin:0">Organisé par ${esc(org.nom)}${org.site_web ? ` · <a href="${esc(org.site_web)}" rel="noopener" target="_blank">site web</a>` : ''}</p></div>`;
+    const pied = '<p class="note" style="text-align:center;margin:6px 0 0">Espace propulsé par Odyssée Connect</p>';
+    if (onglet === 'programme') {
+      return `${entete('Programme', accueilRetour, esp.titre)}
+        <div class="pad pile">${acts.length ? acts.map((a) => carteActivite(a, esp)).join('') : '<p class="vide">Le programme sera publié bientôt.</p>'}${pied}</div>`;
+    }
+    if (onglet === 'communaute') {
+      return `${entete('Communauté', accueilRetour, esp.titre)}
+        <div class="pad pile">
+          <div class="carte pile" style="gap:10px"><b>Faire grandir la communauté</b>
+            <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(esp.titre)}.</span>
+            <button class="btn" type="button" data-action="partager-ev">${I.partage} Partager l'événement</button>
+            ${org.site_web ? `<a class="btn contour" href="${esc(org.site_web)}" rel="noopener" target="_blank">Site de ${esc(org.nom)} ${I.fleche}</a>` : ''}
+          </div>
+          <div class="carte pile" style="gap:6px"><b>Organisé par</b><span>${esc(org.nom)}</span></div>
+          ${pied}
+        </div>`;
+    }
+    if (onglet === 'pass') {
+      const faits = acts.filter((a) => S.espFait[a.id]);
+      return `${entete('Mon pass', accueilRetour, esp.titre)}
+        <div class="pad pile">
+          ${faits.length ? faits.map((a) => passQR(S.espFait[a.id], a.titre)).join('')
+            : `<p class="vide">Pas encore d'inscription à cet événement sur cet appareil.</p><a class="btn" href="${lienOnglet(evl, 'programme')}">Voir le programme et s'inscrire</a>`}
+          ${pied}
+        </div>`;
+    }
+    return `${entete(esp.titre, 'accueil', org.nom)}
       <section class="esp-hero">
-        ${esp.logo_url || esp.organisation.logo_url ? `<img class="esp-logo" src="${esc(esp.logo_url || esp.organisation.logo_url)}" alt="">` : ''}
-        <span class="esp-org">${esc(esp.organisation.nom)}</span>
+        ${esp.logo_url || org.logo_url ? `<img class="esp-logo" src="${esc(esp.logo_url || org.logo_url)}" alt="">` : ''}
+        <span class="esp-org">${esc(org.nom)}</span>
         <h2>${esc(esp.titre)}</h2>
         ${esp.resume ? `<p>${esc(esp.resume)}</p>` : ''}
         <span class="esp-meta">${quand ? `<span>${I.cal}${esc(quand)}</span>` : ''}${lieu ? `<span>${I.lieu}${esc(lieu)}</span>` : ''}</span>
         <span class="esp-compte">${acts.length} activité${acts.length > 1 ? 's' : ''}</span>
       </section>
       <div class="pad pile">
-        ${segments('espOnglet', [['programme', 'Programme'], ['apropos', 'À propos']])}
-        ${contenu}
-        <p class="note" style="text-align:center;margin:6px 0 0">Espace propulsé par Odyssée Connect</p>
+        ${apropos}
+        <a class="btn" href="${lienOnglet(evl, 'programme')}">Voir le programme ${I.fleche}</a>
+        ${pied}
       </div>`;
   }
 
