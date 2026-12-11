@@ -867,8 +867,9 @@
   function chargerScript(src) {
     return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
   }
-  async function demarrerScan() {
+  async function demarrerScan(rappel) {
     const zone = document.getElementById('scan-zone'); if (!zone) return;
+    const cb = rappel || surQR;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { zone.innerHTML = `<div class="info r">${I.info}<span>Caméra indisponible sur cet appareil. Tapez la référence ou le numéro.</span></div>`; return; }
     zone.innerHTML = `<div class="scanner"><video playsinline muted></video><span class="cadre"></span></div><button class="btn contour petit" data-action="scan-stop">Arrêter la caméra</button>`;
     const video = zone.querySelector('video');
@@ -890,7 +891,7 @@
             const img = ctx.getImageData(0, 0, canvas.width, canvas.height); const r = window.jsQR(img.data, img.width, img.height); if (r) texte = r.data;
           }
         } catch (e) { /* image suivante */ }
-        if (texte) { surQR(texte); return; }
+        if (texte) { cb(texte); return; }
         setTimeout(boucle, 250);
       };
       boucle();
@@ -902,7 +903,7 @@
   }
   function arreterScan() {
     if (scan) { scan.actif = false; scan.flux.getTracks().forEach((t) => t.stop()); scan = null; }
-    const z = document.getElementById('scan-zone'); if (z) z.innerHTML = boutonScan();
+    const z = document.getElementById('scan-zone'); if (z) z.innerHTML = z.dataset.mode === 'pointage' ? boutonPointage() : boutonScan();
   }
   function surQR(texte) {
     arreterScan();
@@ -915,6 +916,139 @@
     toast(m ? 'QR code lu' : 'Ce QR code ne vient pas de l’appli');
   }
   const boutonScan = () => `<button class="btn j" data-action="scan">Scanner le QR code du coureur</button>`;
+  const boutonPointage = () => `<button class="btn j grand-scan" data-action="scan-pt">${I.appareil} Scanner un pass</button>`;
+
+  // ---------------------------------------------------------------
+  // Accueil des invités : pointage des pass QR à l'entrée
+  // ---------------------------------------------------------------
+  const RES_PT = {
+    accepte: ['ok', 'Entrée autorisée'], deja: ['deja', 'Déjà entré'], invalide: ['ko', 'Pass invalide'],
+    autre_evenement: ['ko', 'Pass d\'un autre événement'], annule: ['ko', 'Inscription annulée'],
+    verification: ['ko', 'Vérification refusée : référence ou chiffres du téléphone incorrects'],
+    bloque: ['ko', 'Trop d\'essais pour cette référence : demandez le QR code ou réessayez dans 15 minutes']
+  };
+  async function surPointage(texte, tel4) {
+    arreterScan();
+    const ev = S.evContext; if (!ev) return;
+    try {
+      const r = await D.pointerBillet(String(texte || ''), ev.id, tel4);
+      S.ptDernier = r;
+      if (navigator.vibrate) { try { navigator.vibrate(r.resultat === 'accepte' ? 150 : [90, 60, 90, 60, 250]); } catch (e) { /* sans vibreur */ } }
+      try { S.ptResume = await D.pointageResume(ev.id); } catch (e) { /* compteurs plus tard */ }
+    } catch (e) { S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' }; }
+    const z = document.getElementById('pt-res'); if (z) z.innerHTML = resultatPointage();
+    const c = document.getElementById('pt-compteurs'); if (c) c.innerHTML = compteursPointage();
+    clearTimeout(S.ptRelance);
+    if (S.ptAuto !== false && S.ptDernier.resultat !== 'erreur') S.ptRelance = setTimeout(() => { if (document.getElementById('scan-zone') && ongletEv() === 'pointage' && !scan) demarrerScan(surPointage); }, 2200);
+  }
+  function resultatPointage() {
+    const r = S.ptDernier; if (!r) return '';
+    if (r.resultat === 'erreur') return `<div class="pt-res ko"><b>Erreur</b><span>${esc(r.message)}</span></div>`;
+    const [cls, titre] = RES_PT[r.resultat] || RES_PT.invalide;
+    const qui = r.prenom ? `${esc(r.prenom)} ${esc(r.initiale || '')}.${r.personnes > 1 ? ` · <b>${esc(r.personnes)} personnes</b>` : ''}` : '';
+    const heure = r.arrivee_le ? new Date(r.arrivee_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<div class="pt-res ${cls}" role="status"><b>${titre}${r.resultat === 'deja' && heure ? ` à ${heure}` : ''}</b>${qui ? `<span>${qui}</span>` : ''}${r.reference ? `<span class="ref">${esc(r.reference)}</span>` : ''}</div>`;
+  }
+  const compteursPointage = () => S.ptResume
+    ? `<div class="stat"><b>${esc(S.ptResume.presents)}</b><span>présents</span></div><div class="stat"><b>${esc(S.ptResume.inscrits)}</b><span>inscrits</span></div>`
+    : '';
+  function vuePointage(e) {
+    if (S.pointeur === undefined) {
+      (D.connecte ? D.connecte() : Promise.resolve(false)).then((ok) => { S.pointeur = !!ok; if (ongletEv() === 'pointage') rendre(false); }).catch(() => { S.pointeur = false; rendre(false); });
+      return `${entete('Accueil des invités', retourEv(e), e.titre)}<p class="vide">Chargement…</p>`;
+    }
+    if (!S.pointeur) {
+      return `${entete('Accueil des invités', retourEv(e), e.titre)}
+        <div class="pad pile">
+          <p class="note" style="margin:0">Réservé à l'équipe d'accueil de l'événement. Connectez-vous avec le compte que l'organisateur vous a donné.</p>
+          <form data-form="connexion-pointage" class="carte" novalidate>
+            <label class="champ">E-mail<input name="email" type="email" required autocomplete="username"></label>
+            <label class="champ">Mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label>
+            <p class="erreur" role="alert"></p>
+            <button class="btn" type="submit">Se connecter</button>
+          </form>
+        </div>`;
+    }
+    if (!S.ptResume && !S.ptCharge) {
+      S.ptCharge = true;
+      D.pointageResume(e.id).then((r) => { S.ptResume = r; S.ptRefus = null; }).catch((x) => { S.ptRefus = x.message || 'Accès refusé'; })
+        .finally(() => { S.ptCharge = false; if (ongletEv() === 'pointage') rendre(false); });
+    }
+    if (S.ptRefus) {
+      return `${entete('Accueil des invités', retourEv(e), e.titre)}
+        <div class="pad pile"><div class="info r">${I.info}<span>Ce compte n'a pas accès à l'accueil de cet événement. Demandez à l'organisateur de vous ajouter comme « scanner ».</span></div>
+        <button class="btn contour" data-action="pt-deconnexion">Changer de compte</button></div>`;
+    }
+    return `${entete('Accueil des invités', retourEv(e), e.titre)}
+      <div class="pad pile">
+        <div class="stats" id="pt-compteurs">${compteursPointage()}</div>
+        <div id="pt-res" aria-live="assertive">${resultatPointage()}</div>
+        <div id="scan-zone" data-mode="pointage">${boutonPointage()}</div>
+        <form data-form="pointage-manuel" class="carte" novalidate style="gap:8px">
+          <b>Pas de QR ?</b>
+          <div class="grille2"><label class="champ">Référence du pass<input name="code" required maxlength="80" placeholder="PAR-XXXXXX" autocapitalize="characters" autocomplete="off"></label>
+          <label class="champ">4 derniers chiffres du téléphone<input name="tel4" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="0000" autocomplete="off"></label></div>
+          <span class="note" style="margin:0">Demandez-les à la personne : l'application ne les affiche jamais.</span>
+          <p class="erreur" role="alert"></p>
+          <button class="btn contour" type="submit">Vérifier la référence</button>
+        </form>
+        <button class="btn contour petit" data-action="pt-deconnexion">Se déconnecter</button>
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------
+  // Visuel « Je serai là ! » (photo traitée uniquement sur l'appareil)
+  // ---------------------------------------------------------------
+  function vueCadre(e) {
+    if (!S.cadre || S.cadre.ev !== e.id) S.cadre = { ev: e.id, img: null, zoom: 1, dx: 0, dy: 0, prenom: (S.moi && S.moi.prenom) || '', blob: null };
+    const ph = window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type) : 'JE SERAI LÀ !';
+    return `${entete('Mon visuel', retourEv(e), e.titre)}
+      <div class="pad pile">
+        <p class="note" style="margin:0">Créez votre image « ${esc(ph)} » pour votre statut WhatsApp. <b>Votre photo reste sur votre téléphone</b> : elle n'est envoyée nulle part.</p>
+        <div class="cadre-apercu"><canvas id="cadre-canvas" width="1080" height="1920" role="img" aria-label="Aperçu de votre visuel « ${esc(ph)} »"></canvas></div>
+        <div class="grille2">
+          <label class="btn clair fichier">${I.appareil} Selfie<input type="file" accept="image/*" capture="user" data-cadre-photo hidden></label>
+          <label class="btn clair fichier">${I.image} Galerie<input type="file" accept="image/*" data-cadre-photo hidden></label>
+        </div>
+        <label class="champ">Zoom<input type="range" min="1" max="3" step="0.01" value="${esc(S.cadre.zoom)}" data-cadre="zoom"></label>
+        <span class="note" style="margin:0">Faites glisser la photo dans l'aperçu pour la placer.</span>
+        <label class="champ">Votre prénom <small>facultatif</small><input maxlength="40" data-cadre="prenom" value="${esc(S.cadre.prenom)}"></label>
+        <button class="btn wa" type="button" data-action="cadre-partager">${I.partage} Partager (statut WhatsApp)</button>
+        <button class="btn contour" type="button" data-action="cadre-telecharger">Télécharger l'image</button>
+      </div>`;
+  }
+  function dessinerCadre() {
+    const cv = document.getElementById('cadre-canvas'); const e = S.evContext; if (!cv || !e || !window.ODC_CADRE || !S.cadre) return;
+    if (!S.cadreQR || S.cadreQR.slug !== e.slug) {
+      const div = document.createElement('div');
+      try { new window.QRCode(div, { text: lienPublicEv(e), width: 240, height: 240, colorDark: '#13241a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); } catch (x) { /* sans QR */ }
+      S.cadreQR = { slug: e.slug, el: div.querySelector('canvas') };
+    }
+    window.ODC_CADRE.dessiner(cv, { photo: S.cadre.img, zoom: S.cadre.zoom, dx: S.cadre.dx, dy: S.cadre.dy, titre: e.titre,
+      org: e.organisation_nom || "L'Odyssée de l'environnement", date: quand(e), lieu: [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', '),
+      phrase: window.ODC_CADRE.phrase(e.type), prenom: S.cadre.prenom, couleur: e.couleur || '#0e6b3c', accent: e.couleur_accent || '#f7c51e', qr: S.cadreQR.el });
+    // Image prête d'avance : le partage part tout de suite au toucher (exigence d'iPhone)
+    clearTimeout(S.cadreT); S.cadre.blob = null;
+    S.cadreT = setTimeout(() => cv.toBlob((b) => { if (S.cadre) S.cadre.blob = b; }, 'image/jpeg', 0.9), 120);
+  }
+  const lienPublicEv = (e) => location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug);
+  function texteInvitation(e) {
+    const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
+    return `${e.titre}\n${quand(e)}${lieu ? '\n' + lieu : ''}\n${e.inscription === 'participation' ? 'Inscription gratuite et pass QR' : 'Toutes les infos'} sur Odyssée Connect : ${lienPublicEv(e)}`;
+  }
+  async function partagerFichier(fichier, e) {
+    const texte = texteInvitation(e);
+    if (fichier && navigator.canShare && navigator.canShare({ files: [fichier] })) {
+      try { await navigator.share({ files: [fichier], text: texte }); return true; } catch (x) { if (x && x.name === 'AbortError') return true; }
+    }
+    return false;
+  }
+  function telecharger(blob, nom) {
+    const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 1500);
+  }
+  const ouvrirWhatsApp = (e) => window.open('https://wa.me/?text=' + encodeURIComponent(texteInvitation(e)), '_blank', 'noopener');
+
 
   // ---------------------------------------------------------------
   // Plateforme communautaire : modules
@@ -922,7 +1056,8 @@
   const TYPES = {
     course: ['Course', I.coureur], hackathon: ['Hackathon', I.info], forum: ['Forum', I.info], atelier: ['Atelier', I.info],
     collecte: ['Collecte de déchets', I.sac], reboisement: ['Reboisement', I.feuille], recyclage: ['Recyclage', I.feuille],
-    sensibilisation: ['Sensibilisation', I.info], autre: ['Autre', I.info]
+    sensibilisation: ['Sensibilisation', I.info], autre: ['Autre', I.info],
+    soiree: ['Soirée', I.info], conference: ['Conférence', I.info], webinaire: ['Webinaire', I.info]
   };
   const MODULES = [
     ['evenements', 'Événements', I.cal, 'vert'], ['course', 'Inscription 10 KM', '<img src="images/coureur-vert.webp" alt="" class="m-coureur">', 'jaune'], ['parcours', 'Parcours', I.lieu, 'clair'],
@@ -1026,7 +1161,9 @@
   // l'en-tête et les couleurs deviennent ceux de l'événement. Même structure pour chaque
   // événement : Accueil, Programme, Communauté, Mon pass, plus « Odyssée » pour revenir au Hub.
   // ---------------------------------------------------------------
-  const EV_ONGLETS = ['accueil', 'programme', 'communaute', 'pass'];
+  const EV_ONGLETS = ['accueil', 'programme', 'communaute', 'pass', 'cadre', 'pointage'];
+  // Affiches supplémentaires (ex. dress code), par événement
+  const AFFICHES_SUP = { 'cmci-nouvel-an-2027': 'images/cmci-nouvel-an-2027-dresscode.jpg' };
   const lienOnglet = (ev, o) => '#event/' + encodeURIComponent(ev.slug) + (!o || o === 'accueil' ? '' : '/' + o);
   const ongletEv = () => (S.evContext && S.evContext.slug ? S.evOnglet || 'accueil' : 'tout');
   // Retour de l'en-tête : depuis un sous-onglet, vers l'accueil de l'événement ; depuis l'accueil, vers le Hub.
@@ -1043,13 +1180,14 @@
     const items = [['odyssee', 'Odyssée'], ['accueil', 'Accueil'], ['programme', 'Programme'], ['communaute', 'Communauté'], ['pass', 'Mon pass']];
     return items.map(([k, t]) => k === 'odyssee'
       ? `<a href="#accueil" data-tab="ev-sortie" class="tab-sortie" title="Revenir à Odyssée Connect"><span class="tab-ico">${ICO_NAV[k]}</span>${t}<span class="sr">, quitter l'événement</span></a>`
-      : `<a href="${lienOnglet(ev, k)}" data-tab="ev-${k}"${k === (S.evOnglet || 'accueil') ? ' aria-current="page"' : ''}><span class="tab-ico">${ICO_NAV[k]}</span>${t}</a>`).join('');
+      : `<a href="${lienOnglet(ev, k)}" data-tab="ev-${k}"${k === ({ cadre: 'communaute', pointage: 'communaute' }[S.evOnglet] || S.evOnglet || 'accueil') ? ' aria-current="page"' : ''}><span class="tab-ico">${ICO_NAV[k]}</span>${t}</a>`).join('');
   }
   // Pass QR d'une inscription (dessiné après rendu par apresRendu → [data-qr]).
-  function passQR(ref, titre, sous) {
+  function passQR(ref, titre, sous, jeton, personnes) {
+    if (jeton && !sous) sous = 'Présentez ce QR code à l\'entrée : l\'équipe d\'accueil le scanne.' + (personnes > 1 ? ` Valable pour ${personnes} personnes.` : '');
     return `<div class="carte pile pass-ev">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
-        <div class="qr-pass" data-qr="${esc('ODC|' + ref + '|')}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>
+        <div class="qr-pass" data-qr="${esc(jeton ? 'ODC|B|' + jeton : 'ODC|' + ref + '|')}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>
         <span class="ref">${esc(ref)}</span>
         <span class="note">${sous || 'Référence de votre inscription, enregistrée sur cet appareil. Gardez-la : l\'équipe peut vous la demander à l\'accueil.'}</span>
       </div>`;
@@ -1061,14 +1199,17 @@
     return `<div class="carte pile" style="gap:10px">
         <b>Faire grandir la communauté</b>
         <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(e.titre)}.</span>
-        <button class="btn" type="button" data-action="partager-ev">${I.partage} Partager l'événement</button>
+        <button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>
+        ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type) : 'JE SERAI LÀ !')} »</a>` : ''}
+        <button class="btn contour" type="button" data-action="partager-ev">Autres applications</button>
         ${off ? `<a class="btn contour" href="${esc(off.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>` : ''}
       </div>
       <div class="carte pile" style="gap:6px">
         <b>Organisé par</b><span>${esc(orga)}</span>
         ${odyssee && C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
         ${odyssee && C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
-      </div>`;
+      </div>
+      ${e.slug && e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Équipe d'accueil : scanner les pass à l'entrée</a>` : ''}`;
   }
 
   // Interface dédiée d'un hackathon : héros thématisé + onglets + candidature.
@@ -1192,6 +1333,8 @@
     const e = S.evs && S.evs.find((x) => x.id === S.evSel);
     const retour = e && e.rubrique === 'action' ? 'actions' : 'evenements';
     if (!e) return `${entete('Événement', retour)}<p class="vide">${S.evs ? 'Événement introuvable.' : 'Chargement…'}</p>`;
+    if (ongletEv() === 'cadre') return vueCadre(e);
+    if (ongletEv() === 'pointage') return vuePointage(e);
     if (e.type === 'hackathon') return interfaceHackathon(e);
     const [lib] = TYPES[e.type] || TYPES.autre;
     const fini = passe(e); const plein = e.places && e.inscrits >= e.places;
@@ -1200,7 +1343,10 @@
     if (e.inscription === 'course20km') action = `<a class="btn j" href="#course">S'inscrire à la course</a>`;
     else if (e.inscription === 'externe' && e.lien) action = `<a class="btn" href="${esc(e.lien)}" rel="noopener">S'inscrire sur le site de l'événement</a>`;
     else if (e.inscription === 'participation' && !fini) {
-      if (S.partFaite === e.id) action = `<div class="info">${I.ok}<span>C'est noté ! Référence <span class="ref">${esc(deja ? deja.reference : '')}</span>. L'équipe vous contactera avant l'action.</span></div>`;
+      if (S.partFaite === e.id) action = e.rubrique === 'action'
+        ? `<div class="info">${I.ok}<span>C'est noté ! Référence <span class="ref">${esc(deja ? deja.reference : '')}</span>. L'équipe vous contactera avant l'action.</span></div>`
+        : `<div class="info">${I.ok}<span>Inscription confirmée ! Votre pass QR est ci-dessus : présentez-le à l'entrée.</span></div>
+           <button class="btn contour" type="button" data-action="part-autre">Inscrire une autre personne</button>`;
       else if (plein) action = `<div class="info j">${I.info}<span>Complet. Suivez les actualités pour la prochaine date.</span></div>`;
       else action = `${deja ? `<div class="info">${I.ok}<span>Vous êtes inscrit (${esc(deja.reference)}). Vous pouvez inscrire une autre personne.</span></div>` : ''}
         <form data-form="participation" class="carte" novalidate>
@@ -1209,9 +1355,11 @@
           <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
           <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail <small>facultatif</small><input name="email" type="email" maxlength="120"></label></div>
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
-          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement au Cameroun garde mes coordonnées pour organiser cette action (loi n° 2024/017).</span></label>
+          <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
+            ? 'J\'accepte que L\'Odyssée de l\'environnement au Cameroun garde mes coordonnées pour organiser cette action (loi n° 2024/017).'
+            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Connect, pour organiser cet événement et m'accueillir à l'entrée.`}</span></label>
           <p class="erreur" role="alert"></p>
-          <button class="btn" type="submit">Confirmer ma participation</button>
+          <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : 'M\'inscrire et recevoir mon pass QR'}</button>
         </form>`;
     } else if (!fini) action = `<div class="info">${I.info}<span>Pas d'inscription nécessaire. Les informations pratiques seront publiées dans les actualités.</span></div>`;
     const bilan = e.bilan || e.dechets_kg > 0 || e.arbres > 0 || e.sensibilises > 0;
@@ -1227,18 +1375,22 @@
           ${e.bilan ? `<p style="margin:0;white-space:pre-line">${esc(e.bilan)}</p>` : ''}</div>` : '';
       const ouvert = !fini && e.inscription && e.inscription !== 'aucune';
       const cta = e.inscription === 'course20km' ? `<a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a>`
-        : ouvert ? `<a class="btn j" href="${lienOnglet(e, 'pass')}">${e.inscription === 'externe' ? 'Comment s\'inscrire' : 'Je participe'} ${I.fleche}</a>` : '';
+        : ouvert ? `<a class="btn j" href="${lienOnglet(e, 'pass')}">${e.inscription === 'externe' ? 'Comment s\'inscrire' : e.rubrique === 'action' ? 'Je participe' : 'Je m\'inscris gratuitement'} ${I.fleche}</a>` : '';
       const sec = {
         accueil: () => `${entete(e.titre, 'accueil', lib)}
           <div class="pad pile">
+            ${e.image || HEROS[e.slug] ? `<img class="affiche-ev" src="${esc(e.image || HEROS[e.slug])}" alt="Affiche : ${esc(e.titre)}" width="1086" height="1448">` : ''}
+            ${e.organisation_nom && e.organisation_slug !== 'odyssee' ? `<span class="note" style="margin:0">${esc(e.organisation_nom)}</span>` : ''}
             <h2 style="margin:0;font-size:24px;line-height:1.2">${esc(e.titre)}</h2>
             ${e.resume ? `<p style="margin:0;color:var(--doux)">${esc(e.resume)}</p>` : ''}
             ${infos}
             ${e.description ? `<p style="margin:0;white-space:pre-line">${esc(e.description)}</p>` : ''}
             ${bilanBloc}
+            ${e.slug && !fini ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : ''}
           </div>${cta ? `<div class="barre-bas">${cta}</div>` : ''}`,
         programme: () => `${entete('Programme', retourEv(e), e.titre)}
-          <div class="pad pile">${infos}${e.description ? `<div class="carte"><p style="margin:0;white-space:pre-line">${esc(e.description)}</p></div>` : '<p class="vide">Le programme détaillé sera publié bientôt.</p>'}</div>`,
+          <div class="pad pile">${infos}${e.description ? `<div class="carte"><p style="margin:0;white-space:pre-line">${esc(e.description)}</p></div>` : '<p class="vide">Le programme détaillé sera publié bientôt.</p>'}
+            ${AFFICHES_SUP[e.slug] ? `<img class="affiche-ev" src="${esc(AFFICHES_SUP[e.slug])}" alt="Affiche complémentaire : ${esc(e.titre)}" loading="lazy">` : ''}</div>`,
         communaute: () => `${entete('Communauté', retourEv(e), e.titre)}<div class="pad pile">${communauteEv(e, null)}</div>`,
         pass: () => `${entete('Mon pass', retourEv(e), e.titre)}
           <div class="pad pile">
@@ -1248,7 +1400,9 @@
                   <span class="note">Le QR code officiel (celui que l'équipe scanne au retrait du dossard) s'affiche dans « Mon dossard » une fois le paiement confirmé.</span></div>
                   <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
-              : `${deja ? passQR(deja.reference, e.titre) : ''}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}`}
+              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes)).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
+                ${deja && !fini && e.slug ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Partagez l'affiche et votre visuel sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
+                  <div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div></div>` : ''}`}
           </div>`
       };
       return (sec[mode] || sec.accueil)();
@@ -2381,6 +2535,22 @@
   }
 
   function apresRendu(r) {
+    const evc = S.evContext;
+    if (evc && evc.slug && (evc.image || HEROS[evc.slug]) && (!S.affiche || S.affiche.slug !== evc.slug)) {
+      const src = evc.image || HEROS[evc.slug]; S.affiche = { slug: evc.slug, fichier: null };
+      fetch(src).then((x) => x.blob()).then((b) => { if (S.affiche && S.affiche.slug === evc.slug) S.affiche.fichier = new File([b], evc.slug + '.jpg', { type: b.type || 'image/jpeg' }); }).catch(() => { /* partage du lien seul */ });
+    }
+    const cv = document.getElementById('cadre-canvas');
+    if (cv) {
+      dessinerCadre();
+      let glisse = null;
+      cv.addEventListener('pointerdown', (x) => { if (!S.cadre || !S.cadre.img) return; glisse = { x: x.clientX, y: x.clientY, dx: S.cadre.dx, dy: S.cadre.dy }; cv.setPointerCapture(x.pointerId); });
+      cv.addEventListener('pointermove', (x) => {
+        if (!glisse) return; const k = 1080 / cv.clientWidth;
+        S.cadre.dx = glisse.dx + (x.clientX - glisse.x) * k; S.cadre.dy = glisse.dy + (x.clientY - glisse.y) * k; dessinerCadre();
+      });
+      const fin = () => { glisse = null; }; cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+    }
     document.querySelectorAll('[data-qr]').forEach((el) => {
       const t = el.dataset.qr;
       if (window.QRCode) { try { new window.QRCode(el, { text: t, width: 170, height: 170, colorDark: '#13241a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); return; } catch (e) { /* repli texte */ } }
@@ -2557,6 +2727,23 @@
       } catch (e) { toast(e.message); }
     }
     else if (a === 'scan') demarrerScan();
+    else if (a === 'scan-pt') { clearTimeout(S.ptRelance); demarrerScan(surPointage); }
+    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
+    else if (a === 'part-autre') { S.partFaite = null; rendre(false); }
+    else if (a === 'partager-wa') {
+      const e = S.evContext; if (!e || !e.slug) return;
+      if (!(await partagerFichier(S.affiche && S.affiche.slug === e.slug ? S.affiche.fichier : null, e))) ouvrirWhatsApp(e);
+    }
+    else if (a === 'cadre-partager' || a === 'cadre-telecharger') {
+      const e = S.evContext; if (!e || !S.cadre) return;
+      if (!S.cadre.img) { toast('Ajoutez d\'abord votre photo (selfie ou galerie).'); return; }
+      const blob = S.cadre.blob || await new Promise((ok) => document.getElementById('cadre-canvas').toBlob(ok, 'image/jpeg', 0.9));
+      const nom = 'je-serai-la-' + e.slug + '.jpg';
+      if (a === 'cadre-partager' && await partagerFichier(new File([blob], nom, { type: 'image/jpeg' }), e)) return;
+      telecharger(blob, nom);
+      toast(a === 'cadre-partager' ? 'Image enregistrée : ajoutez-la à votre statut WhatsApp.' : 'Image enregistrée dans vos téléchargements.');
+      if (a === 'cadre-partager') setTimeout(() => ouvrirWhatsApp(e), 600);
+    }
     else if (a === 'scan-stop') arreterScan();
     else if (a === 'supprimer-annonce') { b.disabled = true; try { await D.supprimerAnnonce(b.dataset.id); toast('Actualité supprimée'); await admCharger(); } catch (e) { toast(e.message); b.disabled = false; } }
     else if (a === 'vider-resultats') {
@@ -2601,6 +2788,8 @@
 
   document.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.dataset.cadre === 'zoom' && S.cadre) { S.cadre.zoom = parseFloat(t.value) || 1; dessinerCadre(); return; }
+    if (t.dataset.cadre === 'prenom' && S.cadre) { S.cadre.prenom = t.value.slice(0, 40); dessinerCadre(); return; }
     if (t.dataset.hub === 'q') { S.hubQ = t.value.slice(0, 80); S.hubTout = false; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
     if (t.dataset.filtre === 'retrait') { S.adm.r = t.value; document.getElementById('adm-liste').innerHTML = admRetrait(); return; }
     if (t.dataset.filtre === 'vq' || t.dataset.filtre === 'vop') { S.adm[t.dataset.filtre] = t.value; document.getElementById('adm-liste').innerHTML = admVerification(); return; }
@@ -2615,6 +2804,13 @@
 
   document.addEventListener('change', async (ev) => {
     const t = ev.target;
+    if (t.matches && t.matches('input[data-cadre-photo]') && t.files && t.files[0] && S.cadre) {
+      // Lecture locale uniquement : l'image n'est envoyée nulle part.
+      const url = URL.createObjectURL(t.files[0]); const im = new Image();
+      im.onload = () => { S.cadre.img = im; S.cadre.zoom = 1; S.cadre.dx = 0; S.cadre.dy = 0; const z = vue.querySelector('[data-cadre=zoom]'); if (z) z.value = 1; dessinerCadre(); };
+      im.onerror = () => toast('Image illisible'); im.src = url; t.value = '';
+      return;
+    }
     if (t.matches && t.matches('input[data-photo-pub]') && t.files && t.files[0]) {
       const f = vue.querySelector('form[data-form="publication"]'); const vals = f ? Object.fromEntries(new FormData(f)) : {};
       try { const r = await preparerPhoto(t.files[0]); S.pubPhoto = r; S.pubApercu = r.dataUrl; } catch (e) { toast('Image illisible'); return; }
@@ -2758,9 +2954,13 @@
       } else if (type === 'participation') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         const e = S.evs.find((x) => x.id === S.evSel);
-        const ref = await D.creerParticipation({ evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message });
-        S.parts = [{ reference: ref, evenement_id: S.evSel, titre: e ? e.titre : '' }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
-        S.partFaite = S.evSel; chargerEtat(); rendre(true);
+        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message };
+        let ref, jeton = null;
+        if (D.creerBillet) { const b = await D.creerBillet(champs); ref = b.reference; jeton = b.jeton; } else ref = await D.creerParticipation(champs);
+        const n = Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
+        S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '' }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
+        S.partFaite = S.evSel; chargerEtat();
+        if (e && e.slug && S.evContext && S.evOnglet !== 'pass') location.hash = lienOnglet(e, 'pass'); else rendre(true);
       } else if (type === 'candidature') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return echec("L'adresse e-mail n'est pas valide.");
@@ -2777,6 +2977,10 @@
         if (p.type === 'quiz') { try { p.quiz = lireQuiz(p.quiz); } catch (e) { return echec(e.message); } if (!p.quiz.length) return echec('Ajoutez au moins une question.'); }
         else p.quiz = null;
         await D.enregistrerContenu(p); S.adm.ctEdit = null; S.contenus = null; toast('Enregistré'); await admCharger();
+      } else if (type === 'connexion-pointage') {
+        await D.connexion(v.email, v.mdp); S.pointeur = true; S.ptResume = null; rendre(true);
+      } else if (type === 'pointage-manuel') {
+        await surPointage(v.code, v.tel4); f.reset();
       } else if (type === 'connexion') {
         await D.connexion(v.email, v.mdp); S.staff = true; rendre(true); admCharger();
       } else if (type === 'refus') {

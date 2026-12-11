@@ -597,3 +597,17 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 .pass-ev{align-items:center;text-align:center;gap:8px}
 .qr-pass{display:grid;place-items:center;min-height:170px;min-width:170px;padding:10px;background:#fff;border-radius:12px;border:1px solid var(--ligne)}
 .qr-pass img,.qr-pass canvas{display:block}
+/* Affiche, partage WhatsApp, visuel « Je serai là », accueil des invités */
+.affiche-ev{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.btn.wa:hover{background:#178f47}
+.lien-equipe{display:block;text-align:center;font-size:13px;color:var(--doux);margin:4px 0 0}
+.cadre-apercu{display:flex;justify-content:center}
+.cadre-apercu canvas{width:min(78vw,300px);height:auto;aspect-ratio:9/16;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);touch-action:none;cursor:grab}
+.grand-scan{min-height:64px;font-size:18px}
+.pt-res{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:18px;border-radius:16px;color:#fff;font-size:17px}
+.pt-res b{font-size:24px}
+.pt-res.ok{background:#16833f}
+.pt-res.deja{background:#c77700}
+.pt-res.ko{background:#b3261e}
+.pt-res .ref{color:#fff;opacity:.9}
