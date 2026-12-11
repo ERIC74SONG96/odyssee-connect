@@ -1,7 +1,7 @@
 /* Odyssée Connect · fonctionnement hors connexion (coquille de l'appli) */
-const CACHE = 'odc-v18';
+const CACHE = 'odc-v19';
 const FICHIERS = ['./', './index.html', './css/app.css', './css/polices.css', './css/polices/inter-latin.woff2',
-  './js/config.js', './js/data.js', './js/parcours.js', './js/app.js', './js/vendor/qrcode.min.js',
+  './js/config.js', './js/data.js', './js/parcours.js', './js/espaces.js', './js/app.js', './js/vendor/qrcode.min.js',
   './parcours/parcours-3km.gpx', './parcours/parcours-5km.gpx', './parcours/parcours-10km.gpx',
   './images/hero-accueil.webp', './images/coureur-blanc.webp', './images/coureur-vert.webp', './images/coureur-blanc-petit.webp',
   './icons/icon-192.png', './icons/icon-512.png', './manifest.webmanifest'];

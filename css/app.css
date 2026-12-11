@@ -546,3 +546,17 @@ img.dist-ico{width:40px;height:auto;object-fit:contain}
 .trace-reel .cp-legende{color:#13241a;display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;background:#fff;font-size:12px}
 .trace-reel .cp-legende i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .info button.lien,button.lien{background:none;border:0;padding:0;box-shadow:none;min-height:0;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer}
+
+/* Espaces des organisations (js/espaces.js) : couleurs pilotées par --vert / --jaune */
+.esp-hero{background:linear-gradient(140deg,var(--vert) 0%,var(--vert-f) 100%);color:#fff;padding:22px 18px 20px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.esp-hero::after{content:"";position:absolute;right:-40px;bottom:-60px;width:180px;height:180px;border-radius:50%;background:var(--jaune);opacity:.18}
+.esp-hero h2{margin:0;font-size:24px;line-height:1.15;font-weight:800}
+.esp-hero p{margin:0;opacity:.92}
+.esp-logo{width:56px;height:56px;border-radius:14px;object-fit:contain;background:#fff;padding:4px}
+.esp-org{align-self:flex-start;background:var(--jaune);color:#13241a;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.03em}
+.esp-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-top:4px}
+.esp-meta span{display:inline-flex;gap:6px;align-items:center}
+.esp-meta svg,.esp-act .note svg{width:16px;height:16px;flex:none}
+.esp-compte{font-size:13px;font-weight:700;opacity:.85}
+.esp-badge{display:inline-block;color:#fff;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px}
+.esp-badge.clair{background:var(--vert-c);color:var(--vert-f)}
