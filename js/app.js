@@ -46,6 +46,7 @@
   }
 
   const I = {
+    loupe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     retour: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
     cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
     lieu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
@@ -259,6 +260,55 @@
 
   const prenomActuel = () => (S.profil && S.profil.prenom) || (S.moi && S.moi.prenom) || '';
 
+  // ---------- Hub « Découvrir » (étape 1 du modèle multi-organisations) ----------
+  // Catégories du catalogue : un clic filtre tous les événements, quelle que soit l'organisation.
+  const HUB_CATS = [
+    ['tous', 'Tous', I.groupe, null],
+    ['webinaire', 'Webinaires', I.lecture, ['webinaire']],
+    ['hackathon', 'Hackathons', I.appareil, ['hackathon']],
+    ['course', 'Marathons', I.coureur, ['course']],
+    ['conference', 'Conférences', I.bulle, ['forum', 'conference']],
+    ['formation', 'Formations', I.chapeau, ['atelier', 'formation']]
+  ];
+  const lienEv = (e) => (e.slug ? `href="#event/${encodeURIComponent(e.slug)}"` : `href="#evenement" data-action="ouvrir-ev" data-id="${esc(e.id)}"`);
+  const orgEv = (e) => e.organisation_nom || "L'Odyssée de l'environnement";
+  function hubCatalogue() {
+    if (!S.evs) return '<p class="vide">Chargement…</p>';
+    const cat = HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous'));
+    const q = (S.hubQ || '').trim().toLowerCase();
+    const l = S.evs.filter((e) => e.rubrique !== 'action' && !passe(e))
+      .filter((e) => !cat[3] || cat[3].includes(e.type))
+      .filter((e) => !q || [e.titre, e.ville, e.resume, orgEv(e)].filter(Boolean).join(' ').toLowerCase().includes(q));
+    if (!l.length) return `<p class="vide">${q ? 'Aucun événement ne correspond à « ' + esc(S.hubQ) + ' ».' : 'Aucun événement de ce type pour le moment. Revenez bientôt.'}</p>`;
+    return l.map((e) => `<a class="carte hub-ev" ${lienEv(e)}>
+        ${visuelEv(e, 'ev-vignette')}
+        <span class="pile" style="gap:2px;flex:1;min-width:0">
+          <b>${esc(e.titre)}</b>
+          <span class="note">${esc(orgEv(e))}</span>
+          <span class="note" style="display:flex;gap:6px;align-items:center">${I.cal}${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span>
+        </span><span class="chevron" aria-hidden="true">›</span></a>`).join('');
+  }
+  function hubUne() {
+    const evs = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && e.inscription !== 'course20km').slice(0, 6);
+    const dixKm = `<a class="une-carte" href="#course"><img src="images/coureurs.webp" alt="" loading="lazy"><span class="une-voile"></span>
+        <span class="une-txt"><b>10 KM de Yaoundé 2027</b><span>${esc(C.evenement.dateTexte)} · Yaoundé</span><em>L'Odyssée de l'environnement</em></span></a>`;
+    return dixKm + evs.map((e) => {
+      const img = e.image || HEROS[e.slug] || null;
+      return `<a class="une-carte" ${lienEv(e)}>${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="une-fond" style="background:${esc(e.couleur || 'var(--vert)')}"></span>`}<span class="une-voile"></span>
+        <span class="une-txt"><b>${esc(e.titre)}</b><span>${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span><em>${esc(orgEv(e))}</em></span></a>`;
+    }).join('');
+  }
+  function hubOrganisations() {
+    const vues = new Map();
+    for (const e of (S.evs || []).filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, espace: null }); const o = vues.get(n); o.n += 1; if (e.mini_app && e.slug && !o.espace) o.espace = e.slug; }
+    const l = [...vues.values()];
+    if (!l.length) return '';
+    return `<h2 class="titre" style="margin:16px 0 8px">Organisations</h2>
+      <div class="hub-orgs">${l.map((o) => `<a class="hub-org" ${o.espace ? `href="#event/${encodeURIComponent(o.espace)}"` : 'href="#evliste" data-action="type-ev" data-type="espaces"'}>
+        <span class="hub-org-ico">${esc(o.nom.replace(/^L'/, '').charAt(0))}</span><b>${esc(o.nom)}</b><span class="note">${o.n} événement${o.n > 1 ? 's' : ''}</span></a>`).join('')}
+        <a class="hub-org hub-org-plus" href="#partenariat"><span class="hub-org-ico">${I.plus}</span><b>Votre organisation ?</b><span class="note">Créer votre espace</span></a></div>`;
+  }
+
   V.accueil = () => {
     const { f, pct, html } = jaugeFonds();
     const prochains = S.evs ? S.evs.filter((e) => !passe(e)) : [];
@@ -274,28 +324,26 @@
         <h1>Accueil</h1>
         <a class="rond-clair" href="#actualites" aria-label="Actualités">${I.cloche}${S.annonces.length ? '<i class="pastille-rouge"></i>' : ''}</a>
       </header>
-      <section class="hero-hub" aria-label="L'Odyssée de l'environnement">
-        <svg class="hero-hub-logo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="none" stroke="#f7c51e" stroke-width="4"/><circle cx="60" cy="60" r="48" fill="#f7c51e"/><path d="M36 84c0-30 21-46 49-49-3 30-21 49-49 49z" fill="#0b4d2c"/><path d="M42 78l34-34" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
-        <h2 class="hero-hub-nom"><span>L'ODYSSÉE</span><small>de l'environnement</small></h2>
-        <p class="hero-hub-slogan">Ensemble, agissons pour un environnement durable.</p>
-        <svg class="hero-hub-sol" viewBox="0 0 390 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 L0 36 C120 8 270 8 390 32 L390 70 Z" fill="#083b22" opacity=".55"/><path d="M0 54 C130 26 260 22 390 42" fill="none" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
+      <section class="hub-tete">
+        <h2>Découvrir les événements</h2>
+        <p>Webinaires, hackathons, courses et conférences de toutes les organisations, au même endroit.</p>
+        <label class="hub-recherche">${I.loupe}<input type="search" data-hub="q" placeholder="Rechercher un événement, une organisation…" value="${esc(S.hubQ || '')}" aria-label="Rechercher un événement ou une organisation"></label>
       </section>
+      <nav class="hub-cats" aria-label="Types d'événements">${HUB_CATS.map(([v, t, ico]) => `<button type="button" data-action="hub-cat" data-v="${v}" aria-pressed="${(S.hubCat || 'tous') === v}"><span>${ico}</span>${t}</button>`).join('')}</nav>
+      <h2 class="titre" style="margin:14px 16px 8px">Événements à la une</h2>
+      <div class="une-carrousel">${hubUne()}</div>
+      <div class="pad pile" style="padding-bottom:0">
+        <h2 class="titre" style="margin:6px 0 0">${esc((HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous')) || HUB_CATS[0])[1] === 'Tous' ? 'Tous les événements' : HUB_CATS.find((c) => c[0] === S.hubCat)[1])}</h2>
+        <div id="hub-res" class="pile">${hubCatalogue()}</div>
+        ${hubOrganisations()}
+        <h2 class="titre" style="margin:16px 0 0">Odyssée Connect</h2>
+      </div>
       <nav class="tuiles" aria-label="Services principaux">${tuiles.map(([h, t, ico, c]) => `<a href="#${h}" class="${c}"><span>${ico}</span>${t}</a>`).join('')}</nav>
       <a class="tous-services" href="#services">Tous les services ›</a>
-      <h2 class="titre" style="margin-top:14px">Événement à la une</h2>
-      <div style="padding:0 16px">
-        <a class="une-ev" href="#event/10km-yaounde-2027" aria-label="10 KM de Yaoundé 2027">
-          <img class="une-ev-fond" src="images/coureurs.webp" alt="" loading="lazy">
-          <span class="une-ev-ico" aria-hidden="true">${I.coupe}</span>
-          <span class="une-ev-txt"><b>10 KM</b><i>de Yaoundé</i><b>2027</b></span>
-          <span class="une-ev-fleche" aria-hidden="true">${I.fleche}</span>
-        </a>
-      </div>
       ${S.fil && S.fil.filter((x) => x.statut === 'publie').length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 16px"><h2 class="titre" style="margin:14px 0 8px">Dernières photos</h2><a href="#fil" style="font-weight:700;font-size:14px">Voir le fil</a></div>
       <div class="bande-photos">${S.fil.filter((x) => x.statut === 'publie').slice(0, 6).map((x) => `<a href="#fil"><img src="${esc(D.urlPhoto(x.photo))}" alt="${esc(x.texte || 'Photo de ' + x.auteur)}" loading="lazy"><span>${esc(x.auteur)}</span></a>`).join('')}</div>` : ''}
       <div class="pad pile">
         ${compte()}
-        ${prochains.filter((e) => e !== course).length ? `<h2 class="titre" style="margin:10px 0 0">À venir</h2>${prochains.filter((e) => e !== course).slice(0, 3).map(carteEv).join('')}` : ''}
         <a class="carte pile" href="#fonds" style="text-decoration:none;color:inherit;gap:8px">
           <span style="display:flex;justify-content:space-between;gap:8px"><b>Fonds de solidarité environnementale</b><span style="color:var(--vert);font-weight:700;font-size:14px">Voir</span></span>
           ${html}
@@ -882,6 +930,7 @@
     collecte: ['#0b4d2c', '#f7c51e'], reboisement: ['#2f7a46', '#e7f3dc'], recyclage: ['#1f6b5a', '#dcf0ec'], sensibilisation: ['#7a5b00', '#fdf1c4'], autre: ['#0b4d2c', '#e3f1e6'] };
   function visuelEv(e, cls) {
     if (e.image) return `<img class="${cls}" src="${esc(e.image)}" alt="" loading="lazy">`;
+    if (e.slug && HEROS[e.slug]) return `<img class="${cls}" src="${esc(HEROS[e.slug])}" alt="" loading="lazy">`;
     if (e.type === 'course') return `<img class="${cls}" src="images/hero-accueil.webp" alt="" loading="lazy">`;
     const [fond, clair] = BANNIERES[e.type] || BANNIERES.autre;
     return `<span class="${cls} ev-motif" style="background:${fond};color:${clair}">${(TYPES[e.type] || TYPES.autre)[1]}</span>`;
@@ -2218,6 +2267,7 @@
     const b = ev.target.closest('[data-action]'); if (!b) return;
     const a = b.dataset.action;
     if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
+    if (a === 'hub-cat') { S.hubCat = b.dataset.v; rendre(false); return; }
     const garderForm = () => { const f = vue.querySelector('form[data-form="inscription"]'); return f ? Object.fromEntries(new FormData(f)) : null; };
     const restaurer = (vals) => { if (!vals) return; const f = vue.querySelector('form[data-form="inscription"]'); if (!f) return; for (const [k, v] of Object.entries(vals)) { const el = f.elements[k]; if (!el) continue; if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v; } };
     if (a === 'distance') { const vals = garderForm(); S.choix.distance = b.dataset.id; rendre(false); restaurer(vals); }
@@ -2378,6 +2428,7 @@
 
   document.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.dataset.hub === 'q') { S.hubQ = t.value.slice(0, 80); const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
     if (t.dataset.filtre === 'retrait') { S.adm.r = t.value; document.getElementById('adm-liste').innerHTML = admRetrait(); return; }
     if (t.dataset.filtre === 'vq' || t.dataset.filtre === 'vop') { S.adm[t.dataset.filtre] = t.value; document.getElementById('adm-liste').innerHTML = admVerification(); return; }
     if (t.dataset.filtre === 'parEv' || t.dataset.filtre === 'candType') return;
