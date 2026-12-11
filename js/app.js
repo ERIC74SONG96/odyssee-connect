@@ -175,7 +175,7 @@
       const [etat, ann, evs] = await Promise.all([D.etatPublic(), D.annonces().catch(() => S.annonces), D.evenements().catch(() => S.evs || [])]);
       S.etat = etat; S.annonces = ann || []; S.evs = evs || [];
       const v = route();
-      if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement'].includes(v)) rendre(false);
+      if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement', 'espace'].includes(v)) rendre(false);
     } catch (e) { /* hors ligne : les écrans affichent sans chiffres */ }
   }
 
@@ -1049,9 +1049,9 @@
   function passQR(ref, titre, sous) {
     return `<div class="carte pile pass-ev">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
-        <div class="qr-pass" data-qr="${esc('ODC|' + ref)}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>
+        <div class="qr-pass" data-qr="${esc('ODC|' + ref + '|')}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>
         <span class="ref">${esc(ref)}</span>
-        <span class="note">${sous || 'Présentez ce code à l\'accueil de l\'événement.'}</span>
+        <span class="note">${sous || 'Référence de votre inscription, enregistrée sur cet appareil. Gardez-la : l\'équipe peut vous la demander à l\'accueil.'}</span>
       </div>`;
   }
   // Bloc « Communauté » commun à tous les événements de L'Odyssée.
@@ -1173,7 +1173,7 @@
           </div>`,
         pass: () => `${entete('Mon pass', retourEv(e), e.titre)}
           <div class="pad pile">
-            ${deja ? passQR(deja.reference, off ? 'pré-inscription' : 'candidature', off ? 'Pré-inscription enregistrée dans l\'application. Seule la candidature officielle compte pour la sélection.' : 'Candidature enregistrée. Présentez ce code le jour de la finale.') : ''}
+            ${deja ? passQR(deja.reference, off ? 'pré-inscription' : 'candidature', off ? 'Pré-inscription enregistrée dans l\'application. Seule la candidature officielle compte pour la sélection.' : 'Candidature enregistrée. Gardez cette référence : l\'équipe peut vous la demander.') : ''}
             ${deja ? officiel : insTab}
           </div>`
       };
@@ -1244,7 +1244,9 @@
           <div class="pad pile">
             ${e.inscription === 'course20km'
               ? (S.mes.length
-                ? S.mes.map((m) => passQR(m.reference, 'inscription à la course', 'Votre dossard et votre QR code définitifs apparaissent dans « Mon dossard » une fois le paiement confirmé.')).join('') + `<a class="btn" href="#dossard">Voir mon dossard ${I.fleche}</a>`
+                ? `<div class="carte pile" style="gap:8px"><b>Mes inscriptions à la course</b>${S.mes.map((m) => `<span style="display:flex;justify-content:space-between;gap:8px"><span>${esc(m.prenom || 'Inscription')}</span><span class="ref">${esc(m.reference)}</span></span>`).join('')}
+                  <span class="note">Le QR code officiel (celui que l'équipe scanne au retrait du dossard) s'affiche dans « Mon dossard » une fois le paiement confirmé.</span></div>
+                  <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
               : `${deja ? passQR(deja.reference, e.titre) : ''}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}`}
           </div>`
@@ -2311,11 +2313,15 @@
       if (ev && ev.mini_app && ESP) {                  // espace multi-activités : couleurs de l'espace ou de son organisation
         const esp = S.espace && S.espace.slug === ev.slug ? S.espace : null;
         S.evContext = esp ? Object.assign({}, ev, { couleur: esp.couleur || ev.couleur, couleur_accent: esp.couleur_accent || ev.couleur_accent }) : ev;
-        S.evSel = ev.id; return 'espace';
+        S.evSel = ev.id; S.evGarde = null; return 'espace';
       }
-      if (ev) { if (ev.id !== S.evSel) S.ongletHack = 'presentation'; S.evContext = ev; S.evSel = ev.id; return 'evenement'; }
+      if (ev) { if (ev.id !== S.evSel) S.ongletHack = 'presentation'; S.evContext = ev; S.evSel = ev.id; S.evGarde = ev.inscription === 'course20km' ? ev : null; return 'evenement'; }
       S.evContext = null; return 'accueil';          // slug inconnu (ou événements pas encore chargés) → Hub
     }
+    // Pages de la course (inscription, paiement, dossard…) ouvertes depuis l'événement 10 KM : on reste dans l'événement.
+    const OC = { course: 'accueil', inscription: 'pass', paiement: 'pass', confirmation: 'pass', dossard: 'pass', parcours: 'programme', resultats: 'programme' };
+    if (S.evGarde && OC[h]) { S.evContext = S.evGarde; S.evOnglet = OC[h]; return h; }
+    S.evGarde = null;
     S.evContext = null; S.evOnglet = null;            // hors espace événement : thème par défaut
     return ROUTES.includes(h) ? h : 'accueil';
   }
@@ -2339,7 +2345,7 @@
   const NAV_ODC_LABEL = navTabs ? navTabs.getAttribute('aria-label') : '';
   function majNav(r) {
     const ev = S.evContext;
-    const enEv = !!(ev && ev.slug && (r === 'evenement' || r === 'espace'));
+    const enEv = !!(ev && ev.slug && (r === 'evenement' || r === 'espace' || (S.evGarde && ev === S.evGarde)));
     document.body.classList.toggle('mode-ev', enEv);
     if (!navTabs) return enEv;
     if (enEv) {
@@ -2378,7 +2384,7 @@
     document.querySelectorAll('[data-qr]').forEach((el) => {
       const t = el.dataset.qr;
       if (window.QRCode) { try { new window.QRCode(el, { text: t, width: 170, height: 170, colorDark: '#13241a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); return; } catch (e) { /* repli texte */ } }
-      el.textContent = t.replace(/^ODC\|/, ''); el.style.fontWeight = '800';
+      el.textContent = t.replace(/^ODC\|/, '').replace(/\|$/, ''); el.style.fontWeight = '800';
     });
     if (r === 'carte') initCarte();
     if (r === 'admin') { const o = document.querySelector('.onglets-adm [aria-pressed=true]'); if (o) o.scrollIntoView({ inline: 'center', block: 'nearest' }); }

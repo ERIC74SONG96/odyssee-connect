@@ -23,9 +23,14 @@ window.ODC_ESPACES = function (x) {
   };
   const restantes = (a) => (a.places ? Math.max(0, a.places - (a.inscrits || 0)) : null);
 
+  // Inscriptions faites dans un espace : gardées sur l'appareil (référence + activité), pour « Mon pass ».
+  const cleFaits = (slug) => 'odc_esp_' + slug;
+  function lireFaits(slug) { try { const v = JSON.parse(localStorage.getItem(cleFaits(slug)) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+  function ecrireFaits(slug, v) { try { localStorage.setItem(cleFaits(slug), JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } }
+
   async function charger(slug) {
     if (S.espaceCharge === slug) return;
-    S.espaceCharge = slug; S.espace = null; S.espErreur = null; S.espAct = null; S.espFait = {};
+    S.espaceCharge = slug; S.espace = null; S.espErreur = null; S.espAct = null; S.espFait = lireFaits(slug);
     try {
       S.espace = await D.espace(slug);
       if (!S.espace) S.espErreur = 'Cet espace n\'est pas (ou plus) disponible.';
@@ -143,7 +148,7 @@ window.ODC_ESPACES = function (x) {
   async function soumettre(f, v) {
     const r = await D.creerParticipationActivite({ activite_id: f.dataset.activite, prenom: v.prenom, nom: v.nom, telephone: v.telephone,
       email: v.email, consentement: v.consentement === 'on' });
-    S.espFait[f.dataset.activite] = r; S.espAct = null;
+    S.espFait[f.dataset.activite] = r; S.espAct = null; ecrireFaits(S.espace.slug, S.espFait);
     // Rafraîchir le nombre de places sans perdre la page
     try { const e = await D.espace(S.espace.slug); if (e) S.espace = e; } catch (e) { /* on garde l'affichage */ }
     rendre(false);
