@@ -242,6 +242,44 @@ def main():
             echecs.append("fil : le bouton « publier » est visible pour le public")
         else:
             print("ok  fil : seule l'équipe publie, publication immédiate, bouton masqué pour le public")
+
+        # Mode événement : la barre du bas devient celle de l'événement, puis celle d'Odyssée revient.
+        def barre():
+            return page.eval_on_selector_all("nav.tabs a", "l => l.map(a => a.innerText.trim().split('\\n')[0] + (a.getAttribute('aria-current') ? '*' : '')).join('|')")
+        erreurs.clear()
+        attendu = {"": "Accueil*", "programme": "Programme*", "communaute": "Communauté*", "pass": "Mon pass*"}
+        for slug in ["brussels-hackathon-2027", "10km-yaounde-2027", "demo-journees-innovation"]:
+            for o, actif in attendu.items():
+                page.goto(f"{URL}#event/{slug}" + (f"/{o}" if o else "")); page.reload(); page.wait_for_timeout(1300)
+                b = barre()
+                if not b.startswith("Odyssée|") or actif not in b:
+                    echecs.append(f"mode événement : #event/{slug}/{o} → barre {b!r}")
+        page.goto(f"{URL}#event/brussels-hackathon-2027/inconnu"); page.wait_for_timeout(600)
+        if "Accueil*" not in barre():
+            echecs.append("mode événement : un sous-onglet inconnu ne retombe pas sur l'Accueil")
+        page.goto(f"{URL}#event/10km-yaounde-2027"); page.wait_for_timeout(600)
+        page.goto(f"{URL}#dossard"); page.wait_for_timeout(600)
+        if "Mon pass*" not in barre():
+            echecs.append(f"mode événement : le dossard du 10 KM sort de l'événement ({barre()!r})")
+        page.click("nav.tabs a.tab-sortie"); page.wait_for_timeout(600)
+        if barre() != "Accueil*|Événements|Actions|Communauté|Profil" or page.evaluate("document.body.classList.contains('mode-ev')"):
+            echecs.append(f"mode événement : la barre Odyssée ne revient pas ({barre()!r})")
+        # Pass d'un espace : deux inscriptions, retrouvées après rechargement
+        page.goto(f"{URL}#event/demo-journees-innovation/programme"); page.reload(); page.wait_for_timeout(1500)
+        for i in range(2):
+            page.locator("[data-action=esp-inscrire]").first.click(); page.wait_for_timeout(300)
+            f = page.locator("form[data-form=esp-participation]")
+            f.locator("[name=prenom]").fill("Awa"); f.locator("[name=nom]").fill(f"Pass{i}")
+            f.locator("[name=telephone]").fill(f"+23767111000{i}"); f.locator("[name=consentement]").check()
+            f.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+        page.goto(f"{URL}#event/demo-journees-innovation/pass"); page.reload(); page.wait_for_timeout(1800)
+        n_pass = page.locator(".pass-ev").count(); n_qr = page.locator(".qr-pass canvas, .qr-pass img").count()
+        if n_pass < 2 or n_qr < 2:
+            echecs.append(f"mode événement : pass de l'espace après rechargement = {n_pass} pass, {n_qr} QR")
+        elif erreurs:
+            echecs.append(f"mode événement : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  mode événement : barre de l'événement, sous-onglets, rechargement, 10 KM, retour au Hub, pass d'espace conservé")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

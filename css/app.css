@@ -590,3 +590,10 @@ img.dist-ico{width:40px;height:auto;object-fit:contain}
 .hub-org-ico svg{width:18px;height:18px}
 .hub-org-plus{border-style:dashed}
 .hub-org-plus .hub-org-ico{background:var(--jaune);color:var(--vert-f)}
+/* Mode événement : la barre du bas devient celle de l'événement */
+body.mode-ev .tabs{border-top:3px solid var(--vert)}
+.tabs a.tab-sortie{color:#7a857e;border-right:1px solid var(--ligne)}
+.tabs .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pass-ev{align-items:center;text-align:center;gap:8px}
+.qr-pass{display:grid;place-items:center;min-height:170px;min-width:170px;padding:10px;background:#fff;border-radius:12px;border:1px solid var(--ligne)}
+.qr-pass img,.qr-pass canvas{display:block}
