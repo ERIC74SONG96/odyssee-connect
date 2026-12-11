@@ -187,8 +187,9 @@ do $t$ declare r text; begin
       'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001'));
     raise exception 'ÉCHEC : inscription sans consentement';
   exception when others then if sqlerrm not like 'Merci d''accepter%' then raise; end if; end;
+  -- inscription valide avec un e-mail bien formé : acceptée (test positif de l'e-mail)
   r := public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
-      'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001', 'consentement', true));
+      'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001', 'email', 'awa@test.cm', 'consentement', true));
   if r is null then raise exception 'ÉCHEC : pas de référence'; end if;
   begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
       'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001', 'consentement', true));
