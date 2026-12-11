@@ -560,3 +560,33 @@ img.dist-ico{width:40px;height:auto;object-fit:contain}
 .esp-compte{font-size:13px;font-weight:700;opacity:.85}
 .esp-badge{display:inline-block;color:#fff;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px}
 .esp-badge.clair{background:var(--vert-c);color:var(--vert-f)}
+
+/* Hub « Découvrir » (accueil multi-organisations) */
+.hub-tete{background:linear-gradient(140deg,var(--vert) 0%,var(--vert-f) 100%);color:#fff;padding:18px 16px 20px;display:flex;flex-direction:column;gap:6px}
+.hub-tete h2{margin:0;font-size:24px;line-height:1.15;font-weight:800}
+.hub-tete p{margin:0;opacity:.9;font-size:14px}
+.hub-recherche{display:flex;align-items:center;gap:8px;background:#fff;color:#4a5a50;border-radius:14px;padding:0 12px;margin-top:8px;min-height:46px}
+.hub-recherche svg{width:18px;height:18px;flex:none}
+.hub-recherche input{border:0;outline:0;flex:1;font:inherit;font-size:15px;background:transparent;color:#13241a;min-height:44px}
+.hub-cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 16px 0}
+.hub-cats button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--ligne,#dce5df);border-radius:14px;background:#fff;color:var(--vert-f);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.hub-cats button span{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--vert-c,#e3f1e6);color:var(--vert)}
+.hub-cats button span svg{width:20px;height:20px}
+.hub-cats button[aria-pressed=true]{background:var(--vert);border-color:var(--vert);color:#fff}
+.hub-cats button[aria-pressed=true] span{background:var(--jaune);color:var(--vert-f)}
+.une-carrousel{display:flex;gap:12px;overflow-x:auto;padding:0 16px 6px;scroll-snap-type:x mandatory}
+.une-carte{position:relative;flex:0 0 78%;max-width:320px;height:150px;border-radius:18px;overflow:hidden;scroll-snap-align:start;color:#fff;text-decoration:none;background:var(--vert)}
+.une-carte img,.une-fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.une-voile{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,40,24,.88) 0%,rgba(8,40,24,.25) 70%)}
+.une-txt{position:absolute;left:14px;right:14px;bottom:12px;display:flex;flex-direction:column;gap:2px}
+.une-txt b{font-size:17px;line-height:1.2}
+.une-txt span{font-size:13px;opacity:.92}
+.une-txt em{font-style:normal;font-size:12px;font-weight:700;color:var(--jaune)}
+.hub-ev{display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit}
+.hub-ev .note svg{width:14px;height:14px;flex:none}
+.hub-orgs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hub-org{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--ligne,#dce5df);border-radius:14px;background:#fff;color:inherit;text-decoration:none}
+.hub-org-ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--vert);color:#fff;font-weight:800}
+.hub-org-ico svg{width:18px;height:18px}
+.hub-org-plus{border-style:dashed}
+.hub-org-plus .hub-org-ico{background:var(--jaune);color:var(--vert-f)}
