@@ -86,6 +86,10 @@
       contenus: async () => (await rpc('contenus_publics')) || [],
       impact: () => rpc('impact_public'),
       creerParticipation: (f) => rpc('creer_participation', { p: f }),
+      creerBillet: (f) => rpc('creer_billet', { p: f }),
+      pointerBillet: (code, evenement, tel4) => rpc('pointer_billet', { p_code: code, p_evenement: evenement, p_tel4: tel4 || null }),
+      pointageResume: (evenement) => rpc('pointage_resume', { p_evenement: evenement }),
+      connecte: async () => { const { data } = await sb.auth.getSession(); return !!data.session; },
       creerCandidature: (f) => rpc('creer_candidature', { p: f }),
       evenementsAdmin: () => toutLire('evenements'),
       participations: () => toutLire('participations'),
@@ -154,8 +158,18 @@
   }
   // Espace pilote de démonstration (organisation fictive : aucun nom réel tant
   // qu'aucun accord n'est signé). Montre une « mini-app » avec plusieurs activités.
+  // Premier organisateur réel sans site web (accord de l'organisateur, affiche officielle)
+  function exempleCmci() {
+    return { id: 'ev-cmci-2027', created_at: new Date().toISOString(), rubrique: 'evenement', type: 'soiree', titre: 'Soirée du Nouvel An 2027',
+      resume: 'Louanges, adorations et actions de grâce, buffet offert, cadeaux et surprises. Entrée gratuite sur inscription.',
+      description: "Au programme : louanges, adorations et actions de grâce ; buffet offert ; cadeaux, ambiance et surprises.\n\nDress code : bleu nuit, bleu ciel, blanc et or.\n\nEntrée gratuite. Inscrivez-vous (vous pouvez inscrire votre famille) : votre pass QR sera scanné à l'arrivée.\n\nContact : +32 466 14 31 24 / +32 485 07 94 39",
+      date_debut: '2026-12-31', date_fin: '2026-12-31', date_texte: 'Jeudi 31 décembre 2026 · à partir de 20 h', lieu: 'Neerwindenstraat 53, 3400 Landen', ville: 'Landen',
+      inscription: 'participation', lien: null, places: null, publie: true, slug: 'cmci-nouvel-an-2027', couleur: null, couleur_accent: null, hero: null,
+      organisation_id: 'org-cmci', modules: {}, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/cmci-nouvel-an-2027.jpg' };
+  }
   function exemplesOrganisations() {
     return [
+      { id: 'org-cmci', slug: 'cmci-centre-universitaire', nom: 'CMCI-Centre Universitaire Bruxelles', type: 'association', logo_url: null, site_web: null, couleur: '#0B2A6B', couleur_accent: '#C9A227', statut: 'active' },
       { id: 'org-odyssee', slug: 'odyssee', nom: "L'Odyssée de l'environnement", type: 'association', logo_url: null, site_web: null, couleur: null, couleur_accent: null, statut: 'active' },
       { id: 'org-demo', slug: 'organisation-demo', nom: 'Organisation de démonstration', type: 'club', logo_url: null, site_web: null, couleur: '#4b2a8c', couleur_accent: '#f7c51e', statut: 'active' }
     ];
@@ -213,7 +227,7 @@
     let memoire = null;
     function vide() {
       return { inscriptions: [], dons: [], commandes: [], benevoles: [], annonces: [], resultats: {}, staff: false,
-               evenements: exemplesEvenements().concat([exempleEspace()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
+               evenements: exemplesEvenements().concat([exempleEspace(), exempleCmci()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
                participations: [], candidatures: [], groupes: [], contenus: exemplesContenus(),
                points: exemplesPoints(), publications: exemplesPublications(), commentaires: [], reactions: [], signalements: [], suivi: { actif: true },
                reglages: { ouvertes: true, quota: 3000, message: null, delai_paiement_heures: 48 }, refuses: [],
@@ -228,6 +242,9 @@
         for (const e of memoire.evenements) if (!e.organisation_id) e.organisation_id = 'org-odyssee';
         if (!memoire.evenements.some((e) => e.id === 'ex-espace-demo')) memoire.evenements.push(exempleEspace());
       }
+      // Démonstration ouverte avant l'arrivée du CMCI : on l'ajoute
+      if (!memoire.organisations.some((o) => o.id === 'org-cmci')) memoire.organisations.unshift(exemplesOrganisations()[0]);
+      if (!memoire.evenements.some((e) => e.id === 'ev-cmci-2027')) memoire.evenements.push(exempleCmci());
       return memoire;
     }
     function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* mémoire seule */ } }
@@ -266,7 +283,7 @@
     }
     function trouve(liste, id) { const x = liste.find((i) => i.id === id); if (!x) throw erreur('Introuvable'); return x; }
 
-    return {
+    const moteur = {
       mode: 'demo',
       etatPublic: async () => {
         const d = lire(); const n = (k) => d.inscriptions.filter((i) => i.distance === k && tient(d, i)).length;
@@ -568,6 +585,36 @@
           personnes: n, message: texte(f, 'message', 500, false), statut: 'inscrit' };
         d.participations.push(p); ecrire(); return attendre(p.reference);
       },
+      creerBillet: async (f) => {
+        const ref = await moteur.creerParticipation(f);
+        const b = new Uint8Array(32); crypto.getRandomValues(b); const jeton = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        const d = lire(); const p = d.participations.find((x) => x.reference === ref); p.jeton_demo = jeton; ecrire();
+        return { reference: ref, jeton };
+      },
+      pointerBillet: async (code, evenement, tel4) => {
+        const d = lire(); if (!d.staff) throw erreur("Accès réservé à l'équipe d'accueil de cet événement");
+        const c = String(code || '').trim(); let p = null; let autre = false;
+        const m = /^ODC\|B\|([0-9a-f]{64})\|?$/.exec(c);
+        if (m) { p = d.participations.find((x) => x.jeton_demo === m[1] && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.jeton_demo === m[1]); }
+        let manuel = false;
+        if (!m && /^PAR-[A-Z0-9]{4,12}$/i.test(c)) { manuel = true; p = d.participations.find((x) => x.reference === c.toUpperCase() && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.reference === c.toUpperCase()); }
+        let res;
+        const t4 = chiffres(tel4 || ''); d.essais = d.essais || {};
+        if (manuel && p && (d.essais[p.id] || 0) >= 5) res = 'bloque';
+        else if (manuel && p && (t4.length !== 4 || chiffres(p.telephone).slice(-4) !== t4)) { d.essais[p.id] = (d.essais[p.id] || 0) + 1; res = 'verification'; }
+        else if (!p) res = autre ? 'autre_evenement' : 'invalide';
+        else if (p.statut === 'annule') res = 'annule';
+        else if (p.arrivee_le) res = 'deja';
+        else { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; res = 'accepte'; }
+        ecrire(); const ok = p && (res === 'accepte' || res === 'deja');
+        return attendre({ resultat: res, prenom: ok ? p.prenom : null, initiale: ok ? p.nom.slice(0, 1) : null, personnes: ok ? p.personnes : null, reference: ok ? p.reference : null, arrivee_le: ok ? p.arrivee_le : null });
+      },
+      pointageResume: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur("Accès réservé à l'équipe d'accueil de cet événement");
+        const l = d.participations.filter((x) => x.evenement_id === evenement && x.statut !== 'annule');
+        return attendre({ inscrits: l.reduce((a, x) => a + x.personnes, 0), presents: l.filter((x) => x.arrivee_le).reduce((a, x) => a + x.personnes, 0), billets: l.length, pointes: l.filter((x) => x.arrivee_le).length });
+      },
+      connecte: async () => attendre(!!lire().staff),
       creerCandidature: async (f) => {
         const d = lire(); if (!['ambassadeur', 'projet', 'partenaire'].includes(f.type)) throw erreur('Type invalide');
         if (!telValide(f.telephone)) throw erreur('Numéro de téléphone invalide');
@@ -689,6 +736,7 @@
       supprimerPoint: async (id) => { exigerStaff(); const d = lire(); d.points = d.points.filter((o) => o.id !== id); ecrire(); return attendre(); },
       reinitialiser: () => { memoire = vide(); ecrire(); }
     };
+    return moteur;
   }
 
   // ------------------------------------------------------------------

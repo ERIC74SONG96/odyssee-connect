@@ -280,6 +280,39 @@ def main():
             echecs.append(f"mode événement : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  mode événement : barre de l'événement, sous-onglets, rechargement, 10 KM, retour au Hub, pass d'espace conservé")
+
+        # Billets QR et accueil des invités (soirée du CMCI) : inscription, pass, visuel, pointage, 2e passage refusé
+        erreurs.clear()
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); page.reload(); page.wait_for_timeout(1500)
+        f = page.locator("form[data-form=participation]")
+        f.locator("[name=prenom]").fill("Awa"); f.locator("[name=nom]").fill("Billet"); f.locator("[name=telephone]").fill("+32470999001")
+        f.locator("[name=personnes]").fill("2"); f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); page.wait_for_timeout(1500)
+        qr = page.get_attribute(".qr-pass", "data-qr") or ""
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/cadre"); page.wait_for_timeout(900)
+        page.locator("input[data-cadre-photo]").nth(1).set_input_files("images/hero-accueil.webp"); page.wait_for_timeout(700)
+        cadre_ok = page.evaluate("(() => { const c = document.getElementById('cadre-canvas'); return c && c.width === 1080 && c.height === 1920; })()")
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/pointage"); page.wait_for_timeout(1000)
+        page.fill("form[data-form=connexion-pointage] [name=email]", "equipe@exemple.cm"); page.fill("form[data-form=connexion-pointage] [name=mdp]", "odyssee2027")
+        page.click("form[data-form=connexion-pointage] button"); page.wait_for_timeout(1500)
+        res = []
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); page.wait_for_timeout(700)
+        ref_pass = page.inner_text(".pass-ev .ref").strip()
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/pointage"); page.wait_for_timeout(1000)
+        for code, t4 in [(qr, ""), (qr, ""), ("ODC|B|" + "0" * 64, ""), (ref_pass, ""), (ref_pass, "9001")]:
+            page.fill("form[data-form=pointage-manuel] [name=code]", code); page.fill("form[data-form=pointage-manuel] [name=tel4]", t4)
+            page.click("form[data-form=pointage-manuel] button[type=submit]"); page.wait_for_timeout(900)
+            res.append(page.inner_text("#pt-res").split("\n")[0])
+        if not re.match(r"^ODC\|B\|[0-9a-f]{64}$", qr):
+            echecs.append(f"billet : QR du pass mal formé ({qr!r})")
+        elif not cadre_ok:
+            echecs.append("visuel « Je serai là » : aperçu absent ou mauvais format")
+        elif res[0] != "Entrée autorisée" or not res[1].startswith("Déjà entré") or res[2] != "Pass invalide" \
+                or not res[3].startswith("Vérification refusée") or not res[4].startswith("Déjà entré"):
+            echecs.append(f"pointage : résultats inattendus {res}")
+        elif erreurs:
+            echecs.append(f"billets : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  billets QR : inscription, pass, visuel, entrée autorisée, 2e passage refusé, faux pass refusé, référence seule refusée")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
