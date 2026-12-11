@@ -1242,9 +1242,11 @@
         communaute: () => `${entete('Communauté', retourEv(e), e.titre)}<div class="pad pile">${communauteEv(e, null)}</div>`,
         pass: () => `${entete('Mon pass', retourEv(e), e.titre)}
           <div class="pad pile">
-            ${deja ? passQR(deja.reference, e.titre) : ''}
-            ${e.inscription === 'course20km' ? `<a class="btn" href="#dossard">Voir mon dossard ${I.fleche}</a>` : ''}
-            ${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '')}
+            ${e.inscription === 'course20km'
+              ? (S.mes.length
+                ? S.mes.map((m) => passQR(m.reference, 'inscription à la course', 'Votre dossard et votre QR code définitifs apparaissent dans « Mon dossard » une fois le paiement confirmé.')).join('') + `<a class="btn" href="#dossard">Voir mon dossard ${I.fleche}</a>`
+                : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
+              : `${deja ? passQR(deja.reference, e.titre) : ''}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}`}
           </div>`
       };
       return (sec[mode] || sec.accueil)();
