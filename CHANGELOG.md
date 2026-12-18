@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Console de l'équipe multi-événements
+- L'« Espace organisateurs » de L'Odyssée s'ouvre sur **« Tous les événements »** : une carte par événement (10 KM, hackathons, soirées des organisations…) avec organisateur, date, état (publié, brouillon, terminé), inscrits et présents.
+- Sur chaque carte : **Gérer** (espace organisateur de l'événement, tous droits pour l'équipe), **Accueil des invités**, **Copier le lien organisateur**, **Envoyer sur WhatsApp** (message prérempli, envoyé par vous), **Voir la page publique**.
+- Les outils propres au 10 KM sont regroupés (« 10 KM · tableau de bord / paiements à vérifier / inscriptions / retrait dossards ») ; l'alerte des paiements à vérifier apparaît sur la carte du 10 KM.
+- L'onglet « Événements et actions » devient « Créer et modifier ».
+
 ### Mot de passe de l'équipe et des organisateurs
 - **Invitation** : une personne invitée par e-mail (Supabase › Users › *Send invitation*) arrive sur l'appli connectée et **choisit son mot de passe** (écran « Bienvenue dans l'équipe »), puis voit les événements qu'elle gère.
 - **Mot de passe oublié ?** sous les formulaires de connexion (espace organisateurs, espace organisateur d'un événement, accueil des invités) : lien envoyé par e-mail, même écran pour le nouveau mot de passe.

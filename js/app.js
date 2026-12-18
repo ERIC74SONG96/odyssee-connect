@@ -122,7 +122,7 @@
     op: 'mtn',
     panier: {},
     staff: false,
-    adm: { onglet: 'tableau', ins: [], dons: [], cmd: [], ben: [], ann: [], evs: [], par: [], cand: [], grs: [], cts: [], q: '', statut: '', dist: '' }
+    adm: { onglet: 'tous', orgs: [], ins: [], dons: [], cmd: [], ben: [], ann: [], evs: [], par: [], cand: [], grs: [], cts: [], q: '', statut: '', dist: '' }
   };
   S.moi = S.mes[0] || null;
 
@@ -1971,9 +1971,56 @@
       </div>`;
   };
 
+  // Console de l'équipe : tous les événements, quel que soit l'organisateur.
+  const urlAppli = () => location.origin + location.pathname.replace(/index\.html$/, '');
+  const lienOrganisateur = (e) => urlAppli() + '#event/' + encodeURIComponent(e.slug) + '/organisateur';
+  function vueTousEvenements(A) {
+    const orgs = {}; (A.orgs || []).forEach((o) => { orgs[o.id] = o.nom; });
+    const ajd = aujourdhui();
+    const evs = (A.evs || []).filter((e) => e.rubrique !== 'action')
+      .sort((a, b) => { const pa = (a.date_fin || a.date_debut || '9999') < ajd, pb = (b.date_fin || b.date_debut || '9999') < ajd;
+        return pa !== pb ? (pa ? 1 : -1) : String(a.date_debut || '9999').localeCompare(String(b.date_debut || '9999')) * (pa ? -1 : 1); });
+    const somme = (l) => l.reduce((x, p) => x + (Number(p.personnes) || 1), 0);
+    const aVerifier = (A.ins || []).filter((i) => i.statut === 'paiement_declare').length;
+    const carte = (e) => {
+      const fini = (e.date_fin || e.date_debut || '9999') < ajd;
+      let chiffres;
+      if (e.inscription === 'course20km') {
+        const act = (A.ins || []).filter((i) => i.statut !== 'annule');
+        chiffres = `<div class="stat"><b>${act.length}</b><span>inscrits</span></div><div class="stat"><b>${act.filter((i) => i.statut === 'paye').length}</b><span>payés</span></div>`;
+      } else {
+        const ps = (A.par || []).filter((p) => p.evenement_id === e.id && p.statut !== 'annule');
+        chiffres = `<div class="stat"><b>${somme(ps)}</b><span>inscrits</span></div><div class="stat"><b>${somme(ps.filter((p) => p.arrivee_le || p.statut === 'present'))}</b><span>présents</span></div>`;
+      }
+      const msg = `Bonjour, voici ton espace organisateur pour « ${e.titre} » dans Odyssée Connect : ${e.slug ? lienOrganisateur(e) : ''}\nConnecte-toi avec l'adresse e-mail que tu nous as donnée (mot de passe oublié ? le lien est sous le formulaire de connexion).`;
+      return `<article class="carte pile adm-ev" style="gap:8px">
+        <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
+          <b style="font-size:17px">${esc(e.titre)}</b>
+          <span class="org-badge ${e.publie ? 'present' : ''}">${fini ? 'Terminé' : e.publie ? 'Publié' : 'Brouillon'}</span>
+        </span>
+        <span class="note">${esc(orgs[e.organisation_id] || "L'Odyssée de l'environnement")}${quand(e) ? ' · ' + esc(quand(e)) : ''}${e.ville ? ' · ' + esc(e.ville) : ''}</span>
+        <div class="stats">${chiffres}</div>
+        ${e.inscription === 'course20km' && aVerifier ? `<button class="btn r petit" type="button" data-action="adm-onglet" data-k="verification">${aVerifier} paiement${aVerifier > 1 ? 's' : ''} à vérifier</button>` : ''}
+        ${e.slug ? `<div class="grille2">
+            <a class="btn petit" href="#event/${encodeURIComponent(e.slug)}/organisateur">Gérer</a>
+            <a class="btn contour petit" href="#event/${encodeURIComponent(e.slug)}/pointage">Accueil des invités</a>
+            <button class="btn contour petit" type="button" data-action="adm-lien-copier" data-lien="${esc(lienOrganisateur(e))}">Copier le lien organisateur</button>
+            <a class="btn wa petit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
+          </div>
+          <a class="lien-equipe" href="#event/${encodeURIComponent(e.slug)}">Voir la page publique</a>`
+          : '<p class="note" style="margin:0">Pas encore d\'adresse d\'espace (slug) : cet événement n\'a pas de page ni d\'espace organisateur.</p>'}
+        ${e.inscription === 'course20km' ? '<button class="lien" type="button" data-action="adm-onglet" data-k="tableau">Outils du 10 KM (quota, paiements, dossards) ›</button>' : ''}
+      </article>`;
+    };
+    return `<p class="note" style="margin:0 0 10px">Tous les événements, quel que soit l'organisateur. « Gérer » ouvre l'espace organisateur de l'événement (votre compte d'équipe y a tous les droits). Le lien organisateur est à envoyer à la personne qui organise : elle se connecte avec son propre compte.</p>
+      <div class="pile">${evs.length ? evs.map(carte).join('') : '<p class="vide">Aucun événement.</p>'}</div>
+      <p class="note" style="margin-top:10px">Créer ou modifier un événement : onglet <button class="lien" type="button" data-action="adm-onglet" data-k="evenements">Créer et modifier</button>.</p>`;
+  }
+
   function ongletsAdm() {
     const aVerifier = (S.adm.ins || []).filter((i) => i.statut === 'paiement_declare').length;
-    const tabs = [['tableau', 'Tableau de bord'], ['verification', `Paiements à vérifier${aVerifier ? ` (${aVerifier})` : ''}`], ['evenements', 'Événements et actions'], ['participations', 'Participations'], ['inscriptions', 'Inscriptions 10 KM'], ['retrait', 'Retrait dossards'], ['dons', 'Dons'], ['commandes', 'Boutique'], ['benevoles', 'Bénévoles'], ['candidatures', 'Ambassadeurs et demandes'], ['groupes', 'Groupes locaux'], ['contenus', 'Formations'], ['fil', 'Fil et photos'], ['carte', 'Carte et suivi'], ['annonces', 'Actualités'], ['resultats', 'Résultats'], ['fonds', 'Fonds']];
+    const tabs = [['tous', 'Tous les événements'], ['evenements', 'Créer et modifier'], ['participations', 'Participations'],
+      ['tableau', '10 KM · tableau de bord'], ['verification', `10 KM · paiements à vérifier${aVerifier ? ` (${aVerifier})` : ''}`], ['inscriptions', '10 KM · inscriptions'], ['retrait', '10 KM · retrait dossards'], ['dons', 'Dons'], ['commandes', 'Boutique'], ['benevoles', 'Bénévoles'], ['candidatures', 'Ambassadeurs et demandes'], ['groupes', 'Groupes locaux'], ['contenus', 'Formations'], ['fil', 'Fil et photos'], ['carte', 'Carte et suivi'], ['annonces', 'Actualités'], ['resultats', 'Résultats'], ['fonds', 'Fonds']];
     return tabs.map(([k, t]) => `<button type="button" data-action="adm-onglet" data-k="${k}" aria-pressed="${S.adm.onglet === k}">${t}</button>`).join('');
   }
 
@@ -1981,6 +2028,7 @@
     const A = S.adm;
     if (A.chargement) return '<p class="vide">Chargement…</p>';
     if (A.erreur) return `<div class="info r">${I.info}<span>${esc(A.erreur)}</span></div>`;
+    if (A.onglet === 'tous') return vueTousEvenements(A);
     const ins = A.ins; const actifs = ins.filter((i) => i.statut !== 'annule');
     if (A.onglet === 'tableau') {
       const payes = ins.filter((i) => i.statut === 'paye');
@@ -2373,6 +2421,7 @@
         D.evenementsAdmin(), D.participations(), D.candidatures(), D.groupesAdmin(), D.contenusAdmin()]);
       const [pubs, pts, suivi] = await Promise.all([D.publicationsAdmin(), D.pointsAdmin(), D.suiviEtat()]);
       Object.assign(S.adm, { ins, dons, cmd, ben, ann, evs, par, cand, grs, cts, pubs, pts, suivi });
+      try { S.adm.orgs = D.organisationsAdmin ? await D.organisationsAdmin() : []; } catch (e) { S.adm.orgs = []; }
       S.etat = await D.etatPublic(); S.annonces = ann;
     } catch (e) { S.adm.erreur = e.message; }
     S.adm.chargement = false; majAdm();
@@ -2761,6 +2810,10 @@
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
     else if (a === 'adm-onglet') { if (scan) arreterScan(); S.adm.onglet = b.dataset.k; rendre(false); }
+    else if (a === 'adm-lien-copier') {
+      const l = b.dataset.lien;
+      (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien organisateur copié')).catch(() => toast('Copie impossible. Lien : ' + l));
+    }
     else if (a === 'adm-charger') admCharger();
     else if (a === 'adm-anonymiser') { S.adm.anonConfirm = true; majAdm(); }
     else if (a === 'adm-anonymiser-non') { S.adm.anonConfirm = false; majAdm(); }
