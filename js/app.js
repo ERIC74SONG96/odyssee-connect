@@ -1660,6 +1660,12 @@
       </div>
       <div class="pad" style="padding-top:6px">
         <nav class="menu-profil">${items.map(([h, t, ico]) => `<a href="#${h}"><span class="mp-ico">${ico}</span>${t}<span class="chevron">›</span></a>`).join('')}</nav>
+        ${S.compteEquipe ? `<div class="carte pile" id="profil-equipe" style="margin-top:12px;gap:8px"><b>Espace de l'équipe</b>
+          <span class="note">Connecté avec ${esc(S.compteEquipe)}</span>
+          <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="deconnexion-equipe">Se déconnecter</button></div>` : ''}
+        ${S.profil ? `<div class="carte pile" id="profil-sortie" style="margin-top:12px;gap:8px"><b>Quitter mon compte sur ce téléphone</b>
+          <span class="note">Votre compte est gardé sur ce téléphone. En le quittant, votre profil, vos inscriptions et vos badges sont effacés de cet appareil ; vous pourrez retrouver une inscription aux 10 KM avec sa référence et votre téléphone (« Se connecter »).</span>
+          <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="effacer-local">Se déconnecter de ce téléphone</button></div>` : ''}
         ${(C.contact && (C.contact.email || C.contact.telephone)) ? `<div class="carte" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
           <b>Nous contacter</b>
           ${C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
@@ -2627,6 +2633,7 @@
     if (['dossard', 'paiement', 'confirmation'].includes(r)) S.consult = null;
     if (r === 'admin' && !S.staff) { try { S.staff = await D.session(); } catch (e) { S.staff = false; } }
     rendre(true);
+    if (r === 'profil') majCompteEquipe();
     if (r === 'admin' && S.staff) admCharger();
     if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement'].includes(r)) chargerEtat();
     if (r === 'impact') { S.impact = null; S.impactCharge = false; rendre(false); }
@@ -2634,6 +2641,12 @@
     if (r === 'formations') { S.contenusCharge = true; chargerListe('contenus', D.contenus); }
     if (r === 'resultats') chercherResultats(S.resQ || '');
   });
+
+  // Session d'équipe (super-admin, organisateur, accueil) visible dans le profil, pour pouvoir s'en déconnecter.
+  async function majCompteEquipe() {
+    let c = null; try { c = await D.compteConnecte(); } catch (e) { c = null; }
+    if (c !== S.compteEquipe) { S.compteEquipe = c; if (route() === 'profil') rendre(false); }
+  }
 
   // Compte à rebours
   function tic() {
@@ -2752,12 +2765,17 @@
       }
       rendre(true);
     }
+    else if (a === 'deconnexion-equipe') {
+      try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ }
+      Object.assign(S, { staff: false, org: null, pointeur: undefined, compteEquipe: null }); S.adm.ins = [];
+      toast('Vous êtes déconnecté de l’espace de l’équipe'); rendre(false);
+    }
     else if (a === 'quiz-recommencer') { S.quiz = null; rendre(true); }
     else if (a === 'effacer-local') {
       if (b.dataset.confirme !== '1') { b.dataset.confirme = '1'; b.textContent = 'Confirmer : tout effacer de ce téléphone'; return; }
       ['odc_mes', 'odc_moi', 'odc_don', 'odc_parts', 'odc_cands', 'odc_quiz', 'odc_profil', 'odc_vu', 'odc_photo'].forEach((k) => stockage.effacer(k));
       Object.assign(S, { profil: null, mes: [], moi: null, don: null, parts: [], cands: [], quizFaits: {}, consult: null, benevoleFait: null });
-      toast('Données effacées de ce téléphone'); rendre(true);
+      toast('Vous êtes déconnecté : données effacées de ce téléphone'); rendre(true);
     }
     else if (a === 'ev-nouveau') { S.adm.evEdit = 'nouveau'; majAdm(); window.scrollTo(0, 0); }
     else if (a === 'ev-modifier') { S.adm.evEdit = b.dataset.id; majAdm(); window.scrollTo(0, 0); }
@@ -3086,6 +3104,7 @@
     if (route() === 'admin') { try { S.staff = await D.session(); } catch (e) { S.staff = false; } }
     rendre(false);
     if (route() === 'admin' && S.staff) admCharger();
+    if (route() === 'profil') majCompteEquipe();
     if (route() === 'resultats') chercherResultats('');
     chargerEtat();
     if (['accueil', 'fil'].includes(route())) { S.filCharge = true; chargerFil(); }
