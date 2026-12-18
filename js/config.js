@@ -14,8 +14,8 @@ window.ODC_CONFIG = {
   // Événement
   evenement: {
     nom: '10 KM de Yaoundé 2027',
-    depart: '2027-07-10T08:00:00+01:00',
-    dateTexte: 'Samedi 10 juillet 2027',
+    depart: '2027-08-21T08:00:00+01:00',
+    dateTexte: 'Samedi 21 août 2027',
     heureTexte: '8 h',
     dateProvisoire: true,
     lieu: 'Yaoundé, Cameroun'
