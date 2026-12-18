@@ -17,5 +17,5 @@
 - Aucune API web ne publie directement dans un statut WhatsApp : on utilise le partage natif (`navigator.share` avec fichier, préparé d'avance pour l'iPhone), avec repli : téléchargement de l'image + lien `wa.me` prérempli.
 
 ## À venir
-- Création des comptes « scanner » par l'organisateur lui-même (Espace organisateur).
+- ~~Espace organisateur~~ : fait (migration 023, `#event/<slug>/organisateur`). Reste : création des comptes « scanner » par l'organisateur lui-même (demande un service serveur pour créer des comptes ; en attendant, procédure [`docs/equipe/espace-organisateur.md`](../equipe/espace-organisateur.md)).
 - Pass retrouvable sur un autre appareil (compte unique).

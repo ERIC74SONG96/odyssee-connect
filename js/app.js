@@ -1161,7 +1161,7 @@
   // l'en-tête et les couleurs deviennent ceux de l'événement. Même structure pour chaque
   // événement : Accueil, Programme, Communauté, Mon pass, plus « Odyssée » pour revenir au Hub.
   // ---------------------------------------------------------------
-  const EV_ONGLETS = ['accueil', 'programme', 'communaute', 'pass', 'cadre', 'pointage'];
+  const EV_ONGLETS = ['accueil', 'programme', 'communaute', 'pass', 'cadre', 'pointage', 'organisateur'];
   // Affiches supplémentaires (ex. dress code), par événement
   const AFFICHES_SUP = { 'cmci-nouvel-an-2027': 'images/cmci-nouvel-an-2027-dresscode.jpg' };
   const lienOnglet = (ev, o) => '#event/' + encodeURIComponent(ev.slug) + (!o || o === 'accueil' ? '' : '/' + o);
@@ -1180,7 +1180,7 @@
     const items = [['odyssee', 'Odyssée'], ['accueil', 'Accueil'], ['programme', 'Programme'], ['communaute', 'Communauté'], ['pass', 'Mon pass']];
     return items.map(([k, t]) => k === 'odyssee'
       ? `<a href="#accueil" data-tab="ev-sortie" class="tab-sortie" title="Revenir à Odyssée Connect"><span class="tab-ico">${ICO_NAV[k]}</span>${t}<span class="sr">, quitter l'événement</span></a>`
-      : `<a href="${lienOnglet(ev, k)}" data-tab="ev-${k}"${k === ({ cadre: 'communaute', pointage: 'communaute' }[S.evOnglet] || S.evOnglet || 'accueil') ? ' aria-current="page"' : ''}><span class="tab-ico">${ICO_NAV[k]}</span>${t}</a>`).join('');
+      : `<a href="${lienOnglet(ev, k)}" data-tab="ev-${k}"${k === ({ cadre: 'communaute', pointage: 'communaute', organisateur: 'communaute' }[S.evOnglet] || S.evOnglet || 'accueil') ? ' aria-current="page"' : ''}><span class="tab-ico">${ICO_NAV[k]}</span>${t}</a>`).join('');
   }
   // Pass QR d'une inscription (dessiné après rendu par apresRendu → [data-qr]).
   function passQR(ref, titre, sous, jeton, personnes) {
@@ -1209,7 +1209,8 @@
         ${odyssee && C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
         ${odyssee && C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
       </div>
-      ${e.slug && e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Équipe d'accueil : scanner les pass à l'entrée</a>` : ''}`;
+      ${e.slug && e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Équipe d'accueil : scanner les pass à l'entrée</a>` : ''}
+      ${e.slug ? `<a class="lien-equipe" href="${lienOnglet(e, 'organisateur')}">Espace organisateur</a>` : ''}`;
   }
 
   // Interface dédiée d'un hackathon : héros thématisé + onglets + candidature.
@@ -1335,6 +1336,7 @@
     if (!e) return `${entete('Événement', retour)}<p class="vide">${S.evs ? 'Événement introuvable.' : 'Chargement…'}</p>`;
     if (ongletEv() === 'cadre') return vueCadre(e);
     if (ongletEv() === 'pointage') return vuePointage(e);
+    if (ongletEv() === 'organisateur' && ORG) return ORG.vue(e);
     if (e.type === 'hackathon') return interfaceHackathon(e);
     const [lib] = TYPES[e.type] || TYPES.autre;
     const fini = passe(e); const plein = e.places && e.inscrits >= e.places;
@@ -2452,7 +2454,10 @@
   // ---------------------------------------------------------------
   // Espaces des organisations (js/espaces.js) : « application dans l'application »
   const ESP = window.ODC_ESPACES ? window.ODC_ESPACES({ S, D, esc, entete, I, segments, lienOnglet, passQR, rendre: (h) => rendre(h) }) : null;
-  V.espace = () => (ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
+  V.espace = () => (S.evOnglet === 'organisateur' && ORG && S.evContext ? ORG.vue(S.evContext)
+    : ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
+  // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
+  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h) }) : null;
 
   const ROUTES = Object.keys(V);
   function route() {
@@ -2602,6 +2607,7 @@
     const b = ev.target.closest('[data-action]'); if (!b) return;
     const a = b.dataset.action;
     if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
+    if (ORG && a.indexOf('org-') === 0 && ORG.clic(a, b)) return;
     if (a === 'hub-cat') { S.hubCat = b.dataset.v; S.hubTout = false; rendre(false); const c = document.querySelector(`[data-action=hub-cat][data-v="${S.hubCat}"]`); if (c) c.focus({ preventScroll: true }); return; }
     if (a === 'hub-tout') { S.hubTout = true; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
     if (a === 'hub-reset') { S.hubCat = 'tous'; S.hubQ = ''; S.hubTout = false; rendre(false); const i = document.querySelector('[data-hub=q]'); if (i) i.focus(); return; }
@@ -2858,7 +2864,9 @@
     if (manquant) { manquant.focus(); return echec(manquant.type === 'checkbox' ? 'Merci de cocher les cases obligatoires.' : 'Merci de remplir tous les champs obligatoires.'); }
     if (btn) btn.disabled = true; f.classList.add('charge');
     try {
-      if (type === 'ins1') {
+      if (ORG && type.indexOf('org-') === 0) {
+        await ORG.soumettre(type, f, v, echec);
+      } else if (type === 'ins1') {
         if (!window.ODC_DATA.telValide(v.telephone) || !window.ODC_DATA.telValide(v.urgence_tel)) return echec('Vérifiez les numéros de téléphone (8 à 15 chiffres).');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");
         S.insData = v; S.insEtape = 2; cleEnvoi(); rendre(true); return;
@@ -2978,7 +2986,10 @@
         else p.quiz = null;
         await D.enregistrerContenu(p); S.adm.ctEdit = null; S.contenus = null; toast('Enregistré'); await admCharger();
       } else if (type === 'connexion-pointage') {
-        await D.connexion(v.email, v.mdp); S.pointeur = true; S.ptResume = null; rendre(true);
+        // Membre de l'organisation (scanner, admin…) ou équipe Odyssée : rôle vérifié pour CET événement.
+        const role = D.connexionEquipe && S.evContext ? await D.connexionEquipe(v.email, v.mdp, S.evContext.id) : await D.connexion(v.email, v.mdp);
+        if (role === 'lecteur') return echec("Ce compte peut consulter les inscrits, mais pas scanner les pass. Demandez un compte « accueil » à l'organisateur.");
+        S.pointeur = true; S.ptResume = null; S.org = null; rendre(true);
       } else if (type === 'pointage-manuel') {
         await surPointage(v.code, v.tel4); f.reset();
       } else if (type === 'connexion') {

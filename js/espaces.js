@@ -110,6 +110,7 @@ window.ODC_ESPACES = function (x) {
             ${org.site_web ? `<a class="btn contour" href="${esc(org.site_web)}" rel="noopener" target="_blank">Site de ${esc(org.nom)} ${I.fleche}</a>` : ''}
           </div>
           <div class="carte pile" style="gap:6px"><b>Organisé par</b><span>${esc(org.nom)}</span></div>
+          <a class="lien-equipe" href="${lienOnglet(evl, 'organisateur')}">Espace organisateur</a>
           ${pied}
         </div>`;
     }

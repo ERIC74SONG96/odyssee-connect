@@ -90,6 +90,26 @@
       pointerBillet: (code, evenement, tel4) => rpc('pointer_billet', { p_code: code, p_evenement: evenement, p_tel4: tel4 || null }),
       pointageResume: (evenement) => rpc('pointage_resume', { p_evenement: evenement }),
       connecte: async () => { const { data } = await sb.auth.getSession(); return !!data.session; },
+      // Équipe d'un événement (membre d'une organisation, pas forcément « staff »)
+      connexionEquipe: async (email, mdp, evenement) => {
+        const { error } = await sb.auth.signInWithPassword({ email, password: mdp });
+        if (error) throw erreur('Adresse ou mot de passe incorrect.');
+        let role;
+        try { role = await rpc('mon_role_evenement', { p_evenement: evenement }); } catch (e) {
+          // Repli tant que la migration 023 n'est pas appliquée : seule l'équipe Odyssée passe (comme avant).
+          role = (await rpc('est_staff').catch(() => false)) ? 'staff' : null;
+        }
+        if (!role) { await sb.auth.signOut(); throw erreur("Ce compte n'a pas accès à cet événement."); }
+        return role;
+      },
+      monRole: async (evenement) => { const { data } = await sb.auth.getSession(); if (!data.session) return null; return rpc('mon_role_evenement', { p_evenement: evenement }); },
+      mesEvenementsOrganisateur: () => rpc('mes_evenements_organisateur'),
+      orgTableau: (evenement) => rpc('org_tableau', { p_evenement: evenement }),
+      orgInscrits: (evenement, recherche) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: 0 }),
+      orgAnnuler: (evenement, ref) => rpc('org_annuler_inscription', { p_evenement: evenement, p_reference: ref }),
+      orgModifierEspace: (evenement, p) => rpc('org_modifier_espace', { p_evenement: evenement, p }),
+      enregistrerActivite: (p) => rpc('enregistrer_activite', { p }),
+      supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
       creerCandidature: (f) => rpc('creer_candidature', { p: f }),
       evenementsAdmin: () => toutLire('evenements'),
       participations: () => toutLire('participations'),
@@ -615,6 +635,65 @@
         return attendre({ inscrits: l.reduce((a, x) => a + x.personnes, 0), presents: l.filter((x) => x.arrivee_le).reduce((a, x) => a + x.personnes, 0), billets: l.length, pointes: l.filter((x) => x.arrivee_le).length });
       },
       connecte: async () => attendre(!!lire().staff),
+      // Démonstration : le compte de démonstration est « owner » de tous les événements.
+      connexionEquipe: async (email, mdp) => { await moteur.connexion(email, mdp); return attendre('owner'); },
+      monRole: async () => attendre(lire().staff ? 'owner' : null),
+      mesEvenementsOrganisateur: async () => attendre([]),
+      orgTableau: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
+        const o = d.organisations.find((x) => x.id === e.organisation_id);
+        const ps = d.participations.filter((x) => x.evenement_id === evenement); const ok = ps.filter((x) => x.statut !== 'annule');
+        const somme = (l) => l.reduce((a, x) => a + x.personnes, 0);
+        return attendre({ role: 'owner',
+          evenement: { id: e.id, slug: e.slug, titre: e.titre, type: e.type, publie: e.publie, resume: e.resume, description: e.description, date_texte: e.date_texte,
+            lieu: e.lieu, ville: e.ville, date_debut: e.date_debut, places: e.places, couleur: e.couleur, couleur_accent: e.couleur_accent, logo_url: e.logo_url || null, organisation: o ? o.nom : null },
+          totaux: { inscriptions: ok.length, personnes: somme(ok), presents: somme(ok.filter((x) => x.arrivee_le)), annulees: ps.length - ok.length,
+            dernieres_24h: ok.filter((x) => Date.now() - new Date(x.created_at) < 864e5).length },
+          activites: d.activites.filter((a) => a.evenement_id === evenement).sort((x, y) => x.ordre - y.ordre).map((a) => ({ ...a,
+            inscrits: somme(ok.filter((x) => x.activite_id === a.id)), presents: somme(ok.filter((x) => x.activite_id === a.id && x.arrivee_le)) })) });
+      },
+      orgInscrits: async (evenement, recherche) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const q = String(recherche || '').trim().toLowerCase(); const qc = chiffres(q);
+        const l = d.participations.filter((p) => p.evenement_id === evenement && (!q || [p.reference, p.nom, p.prenom, p.email || ''].some((v) => String(v).toLowerCase().includes(q)) || (qc && chiffres(p.telephone).includes(qc))))
+          .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+        const titre = (id) => { const a = d.activites.find((x) => x.id === id); return a ? a.titre : null; };
+        return attendre({ total: l.length, lignes: l.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
+          email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null })) });
+      },
+      orgAnnuler: async (evenement, ref) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const p = d.participations.find((x) => x.evenement_id === evenement && x.reference === String(ref).trim().toUpperCase() && x.statut !== 'annule');
+        if (!p) throw erreur('Inscription introuvable ou déjà annulée');
+        p.statut = 'annule'; ecrire(); return attendre(null);
+      },
+      orgModifierEspace: async (evenement, p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const coul = (c, m) => { c = String(c || '').trim(); if (c && !/^#[0-9A-Fa-f]{6}$/.test(c)) throw erreur(m); return c || null; };
+        const c = coul(p.couleur, 'Couleur invalide (format #RRVVBB)'); const a = coul(p.couleur_accent, "Couleur d'accent invalide (format #RRVVBB)");
+        const logo = String(p.logo_url || '').trim(); if (logo && (!/^https:\/\/[^\s\/]+\.[^\s]+$/.test(logo) || logo.length > 500)) throw erreur('Le logo doit être une adresse https:// complète');
+        const e = d.evenements.find((x) => x.id === evenement);
+        Object.assign(e, { resume: texte(p, 'resume', 300, false), description: texte(p, 'description', 5000, false), date_texte: texte(p, 'date_texte', 80, false),
+          lieu: texte(p, 'lieu', 140, false), couleur: c, couleur_accent: a, logo_url: logo || null });
+        ecrire(); return attendre(null);
+      },
+      enregistrerActivite: async (p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet espace');
+        let a = p.id && d.activites.find((x) => x.id === p.id);
+        if (!a) { a = { id: 'act-' + uid(), evenement_id: p.evenement_id, created_at: new Date().toISOString() }; d.activites.push(a); }
+        if (p.mode_inscription === 'externe' && !/^https:\/\//.test(String(p.lien_inscription || ''))) throw erreur("Indiquez le lien d'inscription (https://)");
+        Object.assign(a, { type: p.type, titre: texte(p, 'titre', 140, true), resume: texte(p, 'resume', 300, false), description: texte(p, 'description', 5000, false),
+          debut: p.debut || null, fin: p.fin || null, date_texte: texte(p, 'date_texte', 80, false), lieu: texte(p, 'lieu', 140, false), en_ligne: !!p.en_ligne,
+          mode_inscription: p.mode_inscription || 'participation', lien_inscription: p.mode_inscription === 'externe' ? p.lien_inscription : null,
+          places: p.places ? parseInt(p.places, 10) : null, gratuit: p.gratuit !== false, ordre: parseInt(p.ordre || 0, 10) || 0, publie: !!p.publie });
+        ecrire(); return attendre(a.id);
+      },
+      supprimerActivite: async (id) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet espace');
+        if (d.participations.some((p) => p.activite_id === id)) throw erreur('Impossible de supprimer une activité qui a des inscriptions : retirez-la du programme à la place');
+        d.activites = d.activites.filter((x) => x.id !== id); ecrire(); return attendre(null);
+      },
       creerCandidature: async (f) => {
         const d = lire(); if (!['ambassadeur', 'projet', 'partenaire'].includes(f.type)) throw erreur('Type invalide');
         if (!telValide(f.telephone)) throw erreur('Numéro de téléphone invalide');
