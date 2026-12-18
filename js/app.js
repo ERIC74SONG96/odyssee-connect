@@ -1694,13 +1694,14 @@
           <span class="crayon">${I.crayon}</span><input type="file" accept="image/*" data-photo hidden></label>
         <b>${prenom ? esc((nom ? nom + ' ' : '') + prenom) : 'Bienvenue'}</b>
         <span>${course ? `Coureur – ${esc(course.km.toUpperCase())}` : S.profil ? 'Membre de la communauté Odyssée' : '<a href="#compte">Créer mon compte</a>'}</span>
+        ${prenom && S.compteEquipe ? '<span class="note">Profil membre gardé sur ce téléphone (inscriptions, badges) : il est distinct de votre compte d\'équipe ci-dessous.</span>' : ''}
       </div>
       <div class="pad" style="padding-top:6px">
         <nav class="menu-profil">${items.map(([h, t, ico]) => `<a href="#${h}"><span class="mp-ico">${ico}</span>${t}<span class="chevron">›</span></a>`).join('')}</nav>
         ${S.compteEquipe ? `<div class="carte pile" id="profil-equipe" style="margin-top:12px;gap:8px"><b>Espace de l'équipe</b>
           <span class="note">Connecté avec ${esc(S.compteEquipe)}</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="deconnexion-equipe">Se déconnecter</button></div>` : ''}
-        ${S.profil ? `<div class="carte pile" id="profil-sortie" style="margin-top:12px;gap:8px"><b>Quitter mon compte sur ce téléphone</b>
+        ${S.profil || S.moi || S.mes.length ? `<div class="carte pile" id="profil-sortie" style="margin-top:12px;gap:8px"><b>Quitter mon compte sur ce téléphone</b>
           <span class="note">Votre compte est gardé sur ce téléphone. En le quittant, votre profil, vos inscriptions et vos badges sont effacés de cet appareil ; vous pourrez retrouver une inscription aux 10 KM avec sa référence et votre téléphone (« Se connecter »).</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="effacer-local">Se déconnecter de ce téléphone</button></div>` : ''}
         ${(C.contact && (C.contact.email || C.contact.telephone)) ? `<div class="carte" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
@@ -2017,6 +2018,34 @@
   // Console de l'équipe : tous les événements, quel que soit l'organisateur.
   const urlAppli = () => location.origin + location.pathname.replace(/index\.html$/, '');
   const lienOrganisateur = (e) => urlAppli() + '#event/' + encodeURIComponent(e.slug) + '/organisateur';
+  // Équipe d'un événement (super-admin) : la personne reçoit un compte (e-mail + mot de passe saisis ici,
+  // créé par la fonction serveur organisation-creer-acces) et un rôle dans l'organisation de l'événement.
+  const ROLES_EQUIPE = [['owner', 'Responsable (tous les droits)'], ['admin', 'Administrateur'], ['scanner', 'Accueil des invités (scan)'], ['lecteur', 'Lecteur (consultation)']];
+  function blocEquipe(e, A) {
+    const q = A.equipe;
+    const liste = !q ? '<p class="vide">Chargement…</p>' : q.erreur ? `<p class="erreur">${esc(q.erreur)}</p>`
+      : (q.membres || []).length ? (q.membres || []).map((m) => `<div class="org-ligne"><span>${esc(m.email)} <em class="note">· ${esc((ROLES_EQUIPE.find((r) => r[0] === m.role) || [0, m.role])[1])}</em></span>
+          ${A.equipeConf === m.user_id ? `<span style="display:flex;gap:6px"><button class="btn r petit" type="button" data-action="adm-equipe-retirer" data-id="${esc(e.id)}" data-user="${esc(m.user_id)}">Confirmer</button><button class="btn contour petit" type="button" data-action="adm-equipe-non">Non</button></span>`
+            : `<button class="lien" type="button" data-action="adm-equipe-retirer-demande" data-user="${esc(m.user_id)}">Retirer</button>`}</div>`).join('')
+      : '<p class="note" style="margin:0">Personne pour le moment.</p>';
+    return `<div class="carte pile equipe-ev" style="gap:8px;background:#f7f8f7">
+        <b>Équipe de ${esc(q && q.organisation ? q.organisation.nom : 'l\'organisation')}</b>
+        ${liste}
+        <form data-form="adm-equipe" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
+          <label class="champ">Adresse e-mail<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
+          <label class="champ">Mot de passe <small>8 caractères minimum · facultatif si la personne a déjà un compte</small><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+          <p class="erreur" role="alert"></p>
+          <button class="btn petit" type="submit">Ajouter à l'équipe</button>
+          <span class="note">La personne se connecte ensuite avec cet e-mail et ce mot de passe (bouton « Copier le lien organisateur »). Les droits valent pour tous les événements de cette organisation. Un compte qui existe déjà garde son mot de passe.</span>
+        </form>
+      </div>`;
+  }
+  async function chargerEquipe(id) {
+    const A = S.adm; A.equipe = null; majAdm();
+    try { A.equipe = await D.equipeEvenement(id); } catch (err) { A.equipe = { erreur: err.message || 'Chargement impossible' }; }
+    if (A.equipeEv === id) majAdm();
+  }
   function vueTousEvenements(A) {
     const orgs = {}; (A.orgs || []).forEach((o) => { orgs[o.id] = o.nom; });
     const ajd = aujourdhui();
@@ -2054,6 +2083,8 @@
           </div>
           <a class="lien-equipe" href="#event/${encodeURIComponent(e.slug)}">Voir la page publique</a>`
           : '<p class="note" style="margin:0">Pas encore d\'adresse d\'espace (slug) : cet événement n\'a pas de page ni d\'espace organisateur.</p>'}
+        ${e.organisation_id ? `<button class="btn contour petit" type="button" data-action="adm-equipe" data-id="${esc(e.id)}" aria-expanded="${A.equipeEv === e.id}">${A.equipeEv === e.id ? 'Fermer l\'équipe' : 'Équipe : ajouter un organisateur'}</button>
+          ${A.equipeEv === e.id ? blocEquipe(e, A) : ''}` : ''}
         ${e.inscription === 'course20km' ? '<button class="lien" type="button" data-action="adm-onglet" data-k="tableau">Outils du 10 KM (quota, paiements, dossards) ›</button>' : ''}
       </article>`;
     };
@@ -2892,6 +2923,13 @@
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
     else if (a === 'adm-onglet') { if (scan) arreterScan(); S.adm.onglet = b.dataset.k; rendre(false); }
+    else if (a === 'adm-equipe') { const id = b.dataset.id; S.adm.equipeConf = null; S.adm.equipeEv = S.adm.equipeEv === id ? null : id; if (S.adm.equipeEv) chargerEquipe(id); else majAdm(); }
+    else if (a === 'adm-equipe-retirer-demande') { S.adm.equipeConf = b.dataset.user; majAdm(); }
+    else if (a === 'adm-equipe-non') { S.adm.equipeConf = null; majAdm(); }
+    else if (a === 'adm-equipe-retirer') {
+      try { await D.retirerEquipe(b.dataset.id, b.dataset.user); toast('Personne retirée de l\'équipe'); } catch (err) { toast(err.message); }
+      S.adm.equipeConf = null; chargerEquipe(b.dataset.id);
+    }
     else if (a === 'adm-lien-copier') {
       const l = b.dataset.lien;
       (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien organisateur copié')).catch(() => toast('Copie impossible. Lien : ' + l));
@@ -3001,6 +3039,12 @@
         await ORG.soumettre(type, f, v, echec);
       } else if (CRE && type.indexOf('cre-') === 0) {
         await CRE.soumettre(type, f, v, echec);
+      } else if (type === 'adm-equipe') {
+        const mdp = String(v.password || '');
+        if (mdp && (mdp.length < 8 || mdp.length > 72)) return echec('Mot de passe : 8 à 72 caractères.');
+        const r = await D.creerAccesEquipe({ evenement_id: f.dataset.id, email: String(v.email).trim(), role: v.role, password: mdp || null });
+        toast(r.cree ? 'Compte créé et ajouté à l\'équipe' : 'Compte existant ajouté à l\'équipe (mot de passe inchangé)');
+        await chargerEquipe(f.dataset.id); return;
       } else if (type === 'ins1') {
         if (!window.ODC_DATA.telValide(v.telephone) || !window.ODC_DATA.telValide(v.urgence_tel)) return echec('Vérifiez les numéros de téléphone (8 à 15 chiffres).');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");

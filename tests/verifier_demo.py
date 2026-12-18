@@ -423,6 +423,42 @@ def main():
             echecs.append(f"organisation : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  organisation : page et événements, création d'un webinaire, lien à partager, inscription, « Rejoindre », lien protégé")
+
+        # Console : le super-admin ajoute un organisateur (e-mail + mot de passe + rôle) sans invitation par e-mail
+        erreurs.clear()
+        page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        carte.locator("button[data-action=adm-equipe]").click(); page.wait_for_timeout(800)
+        fe = carte.locator("form[data-form=adm-equipe]")
+        fe.locator("[name=email]").fill("nouveau@cmci.be"); fe.locator("[name=role]").select_option("admin")
+        fe.locator("button[type=submit]").click(); page.wait_for_timeout(800)
+        err_sans_mdp = fe.locator(".erreur").inner_text()
+        fe.locator("[name=password]").fill("motdepasse-cmci-2027"); fe.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        liste1 = carte.locator(".equipe-ev").inner_text()
+        fe = carte.locator("form[data-form=adm-equipe]")
+        fe.locator("[name=email]").fill("NOUVEAU@cmci.be"); fe.locator("[name=role]").select_option("scanner")
+        fe.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        liste2 = carte.locator(".equipe-ev").inner_text()
+        carte.locator("button[data-action=adm-equipe-retirer-demande]").first.click(); page.wait_for_timeout(400)
+        page.locator("button[data-action=adm-equipe-retirer]").click(); page.wait_for_timeout(1200)
+        liste3 = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator(".equipe-ev").inner_text()
+        mdp_visible = "motdepasse-cmci-2027" in page.content()
+        if "mot de passe" not in err_sans_mdp.lower():
+            echecs.append(f"équipe : nouveau compte sans mot de passe accepté ({err_sans_mdp!r})")
+        elif "nouveau@cmci.be" not in liste1 or "Administrateur" not in liste1:
+            echecs.append(f"équipe : ajout non visible ({liste1!r})")
+        elif "Accueil des invités" not in liste2 or liste2.count("nouveau@cmci.be") != 1:
+            echecs.append(f"équipe : changement de rôle d'un compte existant ({liste2!r})")
+        elif "nouveau@cmci.be" in liste3:
+            echecs.append("équipe : retrait sans effet")
+        elif mdp_visible:
+            echecs.append("équipe : le mot de passe saisi reste affiché dans la page")
+        elif erreurs:
+            echecs.append(f"équipe : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  équipe : le super-admin crée un accès (e-mail + mot de passe + rôle), change le rôle, retire, sans invitation")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

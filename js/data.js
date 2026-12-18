@@ -77,6 +77,16 @@
         if (error) throw erreur('Adresse ou mot de passe incorrect.');
       },
       mesOrganisations: async () => (await rpc('mes_organisations')) || [],
+      // Équipe d'un événement (super-admin). Le compte (e-mail + mot de passe) est créé par la
+      // fonction serveur organisation-creer-acces : la clé de service ne quitte jamais le serveur.
+      equipeEvenement: (evenement) => rpc('equipe_evenement', { p_evenement: evenement }),
+      retirerEquipe: (evenement, user) => rpc('retirer_equipe_evenement', { p_evenement: evenement, p_user: user }),
+      creerAccesEquipe: async (p) => {
+        const { data, error } = await sb.functions.invoke('organisation-creer-acces', { body: p });
+        if (error) throw erreur('Service indisponible : réessayez dans un instant.');
+        if (!data || data.ok !== true) throw erreur((data && data.error) || 'Ajout impossible');
+        return data;
+      },
       orgCreerEvenement: (org, p) => rpc('org_creer_evenement', { p_org: org, p }),
       orgVisio: (evenement) => rpc('org_visio', { p_evenement: evenement }),
       orgModifierVisio: (evenement, lien) => rpc('org_modifier_visio', { p_evenement: evenement, p_lien: lien || null }),
@@ -487,6 +497,28 @@
       connexionCompte: async (email, mdp) => {
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
         lire().staff = true; ecrire(); return attendre(null);
+      },
+      equipeEvenement: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
+        const e = d.evenements.find((x) => x.id === evenement) || {}; const o = d.organisations.find((x) => x.id === e.organisation_id);
+        d.equipe = d.equipe || {};
+        return attendre({ organisation: o ? { id: o.id, slug: o.slug, nom: o.nom } : null, membres: (d.equipe[e.organisation_id] || []).slice() });
+      },
+      retirerEquipe: async (evenement, user) => {
+        const d = lire(); const e = d.evenements.find((x) => x.id === evenement) || {};
+        d.equipe = d.equipe || {}; d.equipe[e.organisation_id] = (d.equipe[e.organisation_id] || []).filter((m) => m.user_id !== user); ecrire(); return attendre(null);
+      },
+      creerAccesEquipe: async (p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
+        const e = d.evenements.find((x) => x.id === p.evenement_id);
+        if (!e || !e.organisation_id) throw erreur("Cet événement appartient à L'Odyssée : son équipe se gère dans Odyris.");
+        if (!['owner', 'admin', 'scanner', 'lecteur'].includes(p.role)) throw erreur('Rôle invalide');
+        const email = String(p.email || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw erreur('Adresse e-mail invalide');
+        d.equipe = d.equipe || {}; const l = d.equipe[e.organisation_id] = d.equipe[e.organisation_id] || [];
+        d.comptes = d.comptes || []; let cree = false;
+        if (!d.comptes.includes(email)) { if (!p.password) throw erreur('Nouveau compte : choisissez un mot de passe (8 caractères minimum)'); d.comptes.push(email); cree = true; }
+        const m = l.find((x) => x.email === email); if (m) m.role = p.role; else l.push({ user_id: uid(), email, role: p.role });
+        ecrire(); return attendre({ ok: true, cree, compte_existant: !cree, role: p.role });
       },
       // Démonstration : le compte connecté gère toutes les organisations actives.
       mesOrganisations: async () => attendre(lire().staff ? lire().organisations.filter((o) => o.statut === 'active').map((o) => ({ id: o.id, slug: o.slug, nom: o.nom, role: 'owner' })) : []),
