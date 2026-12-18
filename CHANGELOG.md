@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### « Mon visuel » proposé après l'inscription
+- Juste après l'inscription (soirée, conférence, webinaire), bouton « Créer mon visuel pour mon statut » dans le message de confirmation ; le pass des hackathons propose aussi « Mon visuel » (absent jusqu'ici).
+- Organisation renommée en base : « CMCI Centre Universitaire Belgique » (adresse de la page inchangée).
+
 ### Hackathons : le pass affiche enfin le vrai QR
 - Corrigé (constaté au test réel du 18/12, « Pass invalide ») : sur les hackathons, le pass de pré-inscription dessinait un QR sans le jeton du billet (« ODC|<référence>| »), que le scan refusait toujours. Il affiche désormais le vrai QR (jeton) et « Garder mon billet ».
 - Plus aucun faux QR : une inscription sans jeton (activités d'un espace, candidature) affiche seulement sa référence, à donner à l'accueil avec les 4 derniers chiffres du téléphone.
