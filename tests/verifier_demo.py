@@ -328,6 +328,21 @@ def main():
             echecs.append("console : bouton « Gérer » absent")
         else:
             print("ok  console : tous les événements, pass de groupe compté une fois (2 personnes), bouton Gérer")
+
+        # Profil : bouton « Se déconnecter » de l'espace de l'équipe (session encore ouverte après la console)
+        erreurs.clear()
+        page.goto(f"{URL}#profil"); page.wait_for_timeout(1200)
+        avant = page.locator("#profil-equipe button[data-action=deconnexion-equipe]").count()
+        if avant: page.click("#profil-equipe button[data-action=deconnexion-equipe]"); page.wait_for_timeout(900)
+        apres = page.locator("#profil-equipe").count()
+        page.goto(f"{URL}#admin"); page.wait_for_timeout(1200)
+        relogin = page.locator("form[data-form=connexion]").count()
+        if avant != 1 or apres != 0 or relogin != 1:
+            echecs.append(f"profil : déconnexion de l'équipe (bouton={avant}, après={apres}, formulaire de connexion={relogin})")
+        elif erreurs:
+            echecs.append(f"profil : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  profil : bouton « Se déconnecter » de l'équipe, session fermée, connexion redemandée")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
