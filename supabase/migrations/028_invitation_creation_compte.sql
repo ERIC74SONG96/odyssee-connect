@@ -1,0 +1,29 @@
+-- =====================================================================
+-- 028 · Invitation d'équipe : création du compte sans ouvrir les inscriptions
+-- =====================================================================
+-- Les inscriptions publiques sont FERMÉES sur le projet Supabase (réglage
+-- « Allow new users to sign up » désactivé) : personne ne peut créer de compte
+-- librement. Une personne qui a reçu un lien d'invitation valide crée donc son
+-- compte par la fonction serveur invitation-creer-compte, qui vérifie le jeton
+-- avec la fonction interne ci-dessous, crée le compte NON confirmé et déclenche
+-- l'e-mail de confirmation. Le rôle n'est accordé qu'après confirmation (027).
+-- Non destructif, relançable.
+-- =====================================================================
+
+-- Interne (fonction serveur uniquement) : l'invitation est-elle utilisable par cette adresse ?
+-- Renvoie l'identifiant de l'invitation, ou null (jeton faux, annulé, utilisé, expiré, adresse réservée différente).
+create or replace function public._invitation_utilisable(p_jeton text, p_email text) returns uuid
+language sql stable security definer set search_path = public as $$
+  select i.id from public.invitations_equipe i
+   where coalesce(p_jeton, '') ~ '^[0-9a-f]{64}$'
+     and i.jeton_hash = public._empreinte(p_jeton)
+     and i.annulee_le is null and i.utilisee_le is null and i.expire_le > now()
+     and (i.email is null or i.email = lower(btrim(p_email)))
+   limit 1;
+$$;
+revoke all on function public._invitation_utilisable(text, text) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant execute on function public._invitation_utilisable(text, text) to service_role';
+  end if;
+end $$;

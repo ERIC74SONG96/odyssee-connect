@@ -108,12 +108,13 @@
       annulerInvitation: async (id, code) => { await confirmerMfa(code); return rpc('annuler_invitation_equipe', { p_id: id }); },
       apercuInvitation: (jeton) => rpc('apercu_invitation_equipe', { p_jeton: jeton }),
       accepterInvitation: (jeton) => rpc('accepter_invitation_equipe', { p_jeton: jeton }),
+      // Les inscriptions publiques sont fermées : le compte est créé par la fonction serveur
+      // invitation-creer-compte, qui exige un lien d'invitation valide puis envoie l'e-mail de confirmation.
       creerCompteInvite: async (email, mdp, jeton) => {
-        const { data, error } = await sb.auth.signUp({ email, password: mdp,
-          options: { emailRedirectTo: location.origin + location.pathname + '?invitation=' + encodeURIComponent(jeton) } });
-        if (error) throw erreur(/registered|exists/i.test(error.message) ? 'Un compte existe déjà avec cette adresse : choisissez « J\'ai déjà un compte ».'
-          : /weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : 'Création du compte impossible. Réessayez.');
-        return { session: !!(data && data.session) };
+        const { data, error } = await sb.functions.invoke('invitation-creer-compte', { body: { jeton, email, password: mdp } });
+        if (error) throw erreur('Service indisponible : réessayez dans un instant.');
+        if (!data || data.ok !== true) { const e = erreur((data && data.error) || 'Création du compte impossible'); e.code = data && data.code; throw e; }
+        return { session: false, renvoye: !!data.renvoye };
       },
       creerAccesEquipe: async (p, code) => {
         if (code) await confirmerMfa(code);
