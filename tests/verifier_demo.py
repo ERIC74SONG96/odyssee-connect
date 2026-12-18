@@ -400,7 +400,7 @@ def main():
         lien = page.input_value("input.champ-lien") if page.locator("input.champ-lien").count() else ""
         wa = page.get_attribute("a.btn.wa", "href") or ""
         slug = lien.split("#event/")[-1] if "#event/" in lien else ""
-        public_sans_lien = True; rejoint = ""; carte_org = 0
+        public_sans_lien = True; rejoint = ""; carte_org = 0; hub_webinaire = 0
         if slug:
             page.goto(f"{URL}#event/{slug}/pass"); page.wait_for_timeout(1500)
             public_sans_lien = "meet.google.com" not in page.content()
@@ -412,6 +412,10 @@ def main():
             rejoint = page.get_attribute(".visio a[target=_blank]", "href") or ""
             page.goto(f"{URL}#event/{slug}/organisateur"); page.wait_for_timeout(1800)
             carte_org = page.locator("form[data-form=org-visio]").count()
+            # Accueil : la catégorie « Webinaires » montre le webinaire créé
+            page.goto(f"{URL}#accueil"); page.wait_for_timeout(1200)
+            page.click("button[data-action=hub-cat][data-v=webinaire]"); page.wait_for_timeout(600)
+            hub_webinaire = page.locator(f"#hub-res a[href='#event/{slug}']").count()
         if org_evs != 1:
             echecs.append(f"organisation : page du CMCI sans son événement ({org_evs})")
         elif not sur_place_bloque or not sur_place_ok:
@@ -426,6 +430,8 @@ def main():
             echecs.append(f"webinaire : « Rejoindre » ne donne pas le lien ({rejoint!r})")
         elif carte_org != 1:
             echecs.append("webinaire : carte du lien absente de l'espace organisateur")
+        elif hub_webinaire != 1:
+            echecs.append("accueil : la catégorie « Webinaires » ne montre pas le webinaire créé")
         elif erreurs:
             echecs.append(f"organisation : erreur JavaScript : {erreurs[0]}")
         else:
