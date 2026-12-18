@@ -258,15 +258,14 @@
 
   // ---------- Hub « Découvrir » (étape 1 du modèle multi-organisations) ----------
   // Catégories du catalogue : un clic filtre tous les événements, quelle que soit l'organisation.
-  // Types réels de public.evenements : course, hackathon, forum, atelier (+ types d'actions).
-  // Les webinaires et conférences d'une organisation sont des ACTIVITÉS de son espace (mini_app) :
-  // la catégorie montre alors les espaces, avec une phrase qui le dit.
+  // Types réels de public.evenements : webinaire, conference, forum, atelier, soiree, hackathon, course
+  // (+ types d'actions). « __enligne » : tout événement en ligne (lieu « En ligne », migration 026).
   const HUB_CATS = [
     ['tous', 'Tous', I.groupe, null, ''],
-    ['webinaire', 'Webinaires', I.lecture, ['__espace'], 'Les webinaires se trouvent dans les espaces des organisations ci-dessous.'],
+    ['webinaire', 'Webinaires', I.lecture, ['webinaire', '__enligne'], ''],
     ['hackathon', 'Hackathons', I.appareil, ['hackathon'], ''],
     ['course', 'Marathons', I.coureur, ['course'], ''],
-    ['conference', 'Conférences', I.bulle, ['forum', '__espace'], ''],
+    ['conference', 'Conférences', I.bulle, ['conference', 'forum'], ''],
     ['formation', 'Formations', I.chapeau, ['atelier'], 'Retrouvez aussi les guides, vidéos et quiz dans <a href="#formations">Formations</a>.']
   ];
   const HUB_MAX = 6;
@@ -277,12 +276,12 @@
     const cat = HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous')) || HUB_CATS[0];
     const q = (S.hubQ || '').trim().toLowerCase();
     const l = S.evs.filter((e) => e.rubrique !== 'action' && !passe(e))
-      .filter((e) => !cat[3] || cat[3].includes(e.type) || (cat[3].includes('__espace') && e.mini_app))
+      .filter((e) => !cat[3] || cat[3].includes(e.type) || (cat[3].includes('__enligne') && estEnLigne(e)))
       .filter((e) => !q || [e.titre, e.ville, e.resume, orgEv(e)].filter(Boolean).join(' ').toLowerCase().includes(q));
     const aide = cat[4] ? `<p class="note" style="margin:0">${cat[4]}</p>` : '';
     const filtre = q || (S.hubCat && S.hubCat !== 'tous');
     if (!l.length) {
-      return `${aide}<div class="carte pile" style="gap:8px;text-align:center"><p class="vide" style="margin:0">${q ? 'Aucun événement ne correspond à « ' + esc(S.hubQ) + ' ».' : 'Aucun événement de ce type pour le moment. Revenez bientôt.'}</p>
+      return `${aide}<div class="carte pile" style="gap:8px;text-align:center"><p class="vide" style="margin:0">${q ? 'Aucun événement ne correspond à « ' + esc(S.hubQ) + ' ».' : cat[0] === 'webinaire' ? 'Aucun webinaire à venir pour le moment. Revenez bientôt.' : 'Aucun événement de ce type pour le moment. Revenez bientôt.'}</p>
         ${filtre ? '<button type="button" class="btn contour" data-action="hub-reset">Réinitialiser la recherche</button>' : ''}</div>`;
     }
     const tout = S.hubTout || l.length <= HUB_MAX;
