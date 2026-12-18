@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Invitation ouverte avec un autre compte connecté
+- Quand une invitation réservée à une adresse est ouverte alors qu'un autre compte est connecté, l'écran ne propose plus « Accepter » (refusé par le serveur) : il l'explique et met en avant « Utiliser un autre compte », qui ramène au formulaire de création de compte. Constaté lors du test réel du 18/12.
+
 ### Audit : liens erronés et sécurité des fonctions utilitaires
 - Un lien d'événement inconnu affiche « Événement introuvable » (au lieu de renvoyer à l'accueil sans explication) ; un lien d'organisation inconnu affiche « Organisation introuvable » au lieu d'une page vide avec « Créer un événement ».
 - Migration : `030_search_path_fonctions_utilitaires.sql` — chemin de recherche fixe pour `_appareil_valide`, `_chiffres`, `_tel_valide`, `_texte` (signalé par le Security Advisor de Supabase). Aucun changement de comportement.
