@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Soirée entre amis – Spéciale Noël (24 décembre 2026, Bruxelles)
+- Nouvel événement, organisé par **Sylvester** : jeudi 24 décembre 2026 à partir de 21 h, Boulevard de la Cambre 32, Bruxelles. Jeux, films, partages, musique, échanges. Affiche officielle, couleurs rouge et or.
+- **Gratuit, sur inscription, avec billet QR** scanné à l'entrée (`#event/soiree-noel-amis-2026/pointage`).
+- Migration `024_seed_soiree_noel_amis.sql` (organisation `sylvester` + événement, relançable). **À appliquer dans Supabase après 023.** Affiche : `images/soiree-noel-amis-2026.jpg`.
+
 ### Accueil sans Fonds, compte à rebours dans l'espace du 10 KM
 - Le **compte à rebours** quitte l'accueil : il s'affiche dans l'espace du 10 KM de Yaoundé (`#event/10km-yaounde-2027`), et seulement tant que la course n'est pas passée.
 - **Fonds de solidarité retiré de l'appli publique** : plus de carte ni de montant sur l'accueil, plus de tuile « Solidarité » dans les services, plus de montant dans « Notre impact », plus de jauge ni d'objectif sur la page du Fonds. Le suivi des dons reste dans l'espace de l'équipe.

@@ -187,11 +187,22 @@
       inscription: 'participation', lien: null, places: null, publie: true, slug: 'cmci-nouvel-an-2027', couleur: null, couleur_accent: null, hero: null,
       organisation_id: 'org-cmci', modules: {}, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/cmci-nouvel-an-2027.jpg' };
   }
+  // Soirée entre amis – Spéciale Noël (organisateur particulier, affiche fournie)
+  function exempleNoel() {
+    return { id: 'ev-noel-amis-2026', created_at: new Date().toISOString(), rubrique: 'evenement', type: 'soiree', titre: 'Soirée entre amis – Spéciale Noël',
+      resume: 'Une soirée conviviale entre amis pour célébrer Noël ensemble ! Entrée gratuite sur inscription.',
+      description: "Au programme : jeux, films, partages, musique et échanges.\n\nEntrée gratuite. Inscrivez-vous : votre pass QR sera scanné à l'arrivée.\n\nTu es le/la bienvenu(e) !\n\nContact : +32 465 33 94 48",
+      date_debut: '2026-12-24', date_fin: '2026-12-24', date_texte: 'Jeudi 24 décembre 2026 · à partir de 21 h', lieu: 'Boulevard de la Cambre 32', ville: 'Bruxelles',
+      inscription: 'participation', lien: null, places: null, publie: true, slug: 'soiree-noel-amis-2026', couleur: null, couleur_accent: null, hero: null,
+      organisation_id: 'org-sylvester', modules: {}, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/soiree-noel-amis-2026.jpg' };
+  }
+  const ORG_SYLVESTER = { id: 'org-sylvester', slug: 'sylvester', nom: 'Sylvester', type: 'autre', logo_url: null, site_web: null, couleur: '#A3121D', couleur_accent: '#F2B33D', statut: 'active' };
   function exemplesOrganisations() {
     return [
       { id: 'org-cmci', slug: 'cmci-centre-universitaire', nom: 'CMCI-Centre Universitaire Bruxelles', type: 'association', logo_url: null, site_web: null, couleur: '#0B2A6B', couleur_accent: '#C9A227', statut: 'active' },
       { id: 'org-odyssee', slug: 'odyssee', nom: "L'Odyssée de l'environnement", type: 'association', logo_url: null, site_web: null, couleur: null, couleur_accent: null, statut: 'active' },
-      { id: 'org-demo', slug: 'organisation-demo', nom: 'Organisation de démonstration', type: 'club', logo_url: null, site_web: null, couleur: '#4b2a8c', couleur_accent: '#f7c51e', statut: 'active' }
+      { id: 'org-demo', slug: 'organisation-demo', nom: 'Organisation de démonstration', type: 'club', logo_url: null, site_web: null, couleur: '#4b2a8c', couleur_accent: '#f7c51e', statut: 'active' },
+      ORG_SYLVESTER
     ];
   }
   function exempleEspace() {
@@ -247,7 +258,7 @@
     let memoire = null;
     function vide() {
       return { inscriptions: [], dons: [], commandes: [], benevoles: [], annonces: [], resultats: {}, staff: false,
-               evenements: exemplesEvenements().concat([exempleEspace(), exempleCmci()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
+               evenements: exemplesEvenements().concat([exempleEspace(), exempleCmci(), exempleNoel()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
                participations: [], candidatures: [], groupes: [], contenus: exemplesContenus(),
                points: exemplesPoints(), publications: exemplesPublications(), commentaires: [], reactions: [], signalements: [], suivi: { actif: true },
                reglages: { ouvertes: true, quota: 3000, message: null, delai_paiement_heures: 48 }, refuses: [],
@@ -265,6 +276,8 @@
       // Démonstration ouverte avant l'arrivée du CMCI : on l'ajoute
       if (!memoire.organisations.some((o) => o.id === 'org-cmci')) memoire.organisations.unshift(exemplesOrganisations()[0]);
       if (!memoire.evenements.some((e) => e.id === 'ev-cmci-2027')) memoire.evenements.push(exempleCmci());
+      if (!memoire.organisations.some((o) => o.id === 'org-sylvester')) memoire.organisations.push(ORG_SYLVESTER);
+      if (!memoire.evenements.some((e) => e.id === 'ev-noel-amis-2026')) memoire.evenements.push(exempleNoel());
       return memoire;
     }
     function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* mémoire seule */ } }
