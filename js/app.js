@@ -2930,7 +2930,7 @@
     }
     else if (a === 'scan') demarrerScan();
     else if (a === 'scan-pt') { clearTimeout(S.ptRelance); demarrerScan(surPointage); }
-    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
+    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
     else if (a === 'part-autre') { S.partFaite = null; rendre(false); }
     else if (a === 'partager-wa') {
       const e = S.evContext; if (!e || !e.slug) return;
@@ -2992,7 +2992,7 @@
       S.adm.anonConfirm = false;
       D.anonymiserInscriptions().then((n) => { toast(`Coordonnées effacées pour ${n} inscription(s).`); admCharger(); }).catch((e) => { toast(e.message); majAdm(); });
     }
-    else if (a === 'deconnexion') { await D.deconnexion(); S.staff = false; S.adm.ins = []; rendre(true); }
+    else if (a === 'deconnexion') { await D.deconnexion(); S.staff = false; S.adm.ins = []; S.org = null; S.pointeur = undefined; rendre(true); }
     else if (a === 'csv') csv(b.dataset.k);
     else if (a === 'refus') { S.adm.refus = b.dataset.id; document.getElementById('adm-liste').innerHTML = admVerification(); }
     else if (a === 'refus-non') { S.adm.refus = null; document.getElementById('adm-liste').innerHTML = admVerification(); }
@@ -3229,7 +3229,9 @@
       } else if (type === 'pointage-manuel') {
         await surPointage(v.code, v.tel4); f.reset();
       } else if (type === 'connexion') {
-        await D.connexion(v.email, v.mdp); S.staff = true; rendre(true); admCharger();
+        // Une seule session pour la console et les espaces organisateurs : on oublie les droits mémorisés
+        // (sinon un espace ouvert avant la connexion redemanderait de se connecter).
+        await D.connexion(v.email, v.mdp); S.staff = true; S.org = null; S.pointeur = undefined; rendre(true); admCharger();
       } else if (type === 'refus') {
         const motif = v.motif === 'autre' ? String(v.autre || '').trim() : v.motif;
         if (!motif || motif.length < 3) return echec('Indiquez le motif du refus.');
