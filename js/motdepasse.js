@@ -1,5 +1,5 @@
 /*
- * Odyssée Connect · mot de passe de l'équipe et des organisateurs
+ * Odyssée Event-Connect · mot de passe de l'équipe et des organisateurs
  *
  * - Invitation (Supabase « Send invitation ») : la personne clique le lien de
  *   l'e-mail, revient sur l'appli connectée (#access_token=…&type=invite) et

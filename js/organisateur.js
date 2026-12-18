@@ -1,5 +1,5 @@
 /*
- * Odyssée Connect · espace organisateur (#event/<slug>/organisateur)
+ * Odyssée Event-Connect · espace organisateur (#event/<slug>/organisateur)
  *
  * Une organisation gère elle-même son événement :
  *   - tableau de bord (inscrits, présents, activités) ;

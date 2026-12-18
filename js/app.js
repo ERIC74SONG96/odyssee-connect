@@ -1,5 +1,5 @@
 /*
- * Odyssée Connect · application
+ * Odyssée Event-Connect · application
  * Écrans : accueil, course, inscription, paiement, dossard, fonds, don,
  * boutique, produits partenaires, espace organisateurs.
  */
@@ -344,7 +344,7 @@
         <h2 class="titre" style="margin:6px 0 0">${esc(!S.hubCat || S.hubCat === 'tous' ? 'Tous les événements' : (HUB_CATS.find((c) => c[0] === S.hubCat) || HUB_CATS[0])[1])}</h2>
         <div id="hub-res" class="pile" aria-live="polite">${hubCatalogue()}</div>
         ${hubOrganisations()}
-        <h2 class="titre" style="margin:16px 0 0">Odyssée Connect</h2>
+        <h2 class="titre" style="margin:16px 0 0">Odyssée Event-Connect</h2>
       </div>
       <nav class="tuiles" aria-label="Services principaux">${tuiles.map(([h, t, ico, c]) => `<a href="#${h}" class="${c}"><span>${ico}</span>${t}</a>`).join('')}</nav>
       <a class="tous-services" href="#services">Tous les services ›</a>
@@ -984,11 +984,11 @@
   }
 
   // ---------------------------------------------------------------
-  // Visuel « Je serai là ! » (photo traitée uniquement sur l'appareil)
+  // Visuel « Je suis invité(e) ! » (photo traitée uniquement sur l'appareil)
   // ---------------------------------------------------------------
   function vueCadre(e) {
     if (!S.cadre || S.cadre.ev !== e.id) S.cadre = { ev: e.id, img: null, zoom: 1, dx: 0, dy: 0, prenom: (S.moi && S.moi.prenom) || '', blob: null };
-    const ph = window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type) : 'JE SERAI LÀ !';
+    const ph = window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type) : 'JE SUIS INVITÉ(E) !';
     return `${entete('Mon visuel', retourEv(e), e.titre)}
       <div class="pad pile">
         <p class="note" style="margin:0">Créez votre image « ${esc(ph)} » pour votre statut WhatsApp. <b>Votre photo reste sur votre téléphone</b> : elle n'est envoyée nulle part.</p>
@@ -1021,7 +1021,7 @@
   const lienPublicEv = (e) => location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug);
   function texteInvitation(e) {
     const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
-    return `${e.titre}\n${quand(e)}${lieu ? '\n' + lieu : ''}\n${e.inscription === 'participation' ? 'Inscription gratuite et pass QR' : 'Toutes les infos'} sur Odyssée Connect : ${lienPublicEv(e)}`;
+    return `${e.titre}\n${quand(e)}${lieu ? '\n' + lieu : ''}\n${e.inscription === 'participation' ? 'Inscription gratuite et pass QR' : 'Toutes les infos'} sur Odyssée Event-Connect : ${lienPublicEv(e)}`;
   }
   async function partagerFichier(fichier, e) {
     const texte = texteInvitation(e);
@@ -1166,7 +1166,7 @@
   function navEvenement(ev) {
     const items = [['odyssee', 'Odyssée'], ['accueil', 'Accueil'], ['programme', 'Programme'], ['communaute', 'Communauté'], ['pass', 'Mon pass']];
     return items.map(([k, t]) => k === 'odyssee'
-      ? `<a href="#accueil" data-tab="ev-sortie" class="tab-sortie" title="Revenir à Odyssée Connect"><span class="tab-ico">${ICO_NAV[k]}</span>${t}<span class="sr">, quitter l'événement</span></a>`
+      ? `<a href="#accueil" data-tab="ev-sortie" class="tab-sortie" title="Revenir à Odyssée Event-Connect"><span class="tab-ico">${ICO_NAV[k]}</span>${t}<span class="sr">, quitter l'événement</span></a>`
       : `<a href="${lienOnglet(ev, k)}" data-tab="ev-${k}"${k === ({ cadre: 'communaute', pointage: 'communaute', organisateur: 'communaute' }[S.evOnglet] || S.evOnglet || 'accueil') ? ' aria-current="page"' : ''}><span class="tab-ico">${ICO_NAV[k]}</span>${t}</a>`).join('');
   }
   // Pass QR d'une inscription (dessiné après rendu par apresRendu → [data-qr]).
@@ -1379,7 +1379,7 @@
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
             ? 'J\'accepte que L\'Odyssée de l\'environnement au Cameroun garde mes coordonnées pour organiser cette action (loi n° 2024/017).'
-            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Connect, pour organiser cet événement et m'accueillir à l'entrée.`}</span></label>
+            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée.`}</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : enLigne ? 'M\'inscrire au webinaire' : 'M\'inscrire et recevoir mon pass QR'}</button>
         </form>`;
@@ -2094,7 +2094,7 @@
         const scannes = ps.filter((p) => p.arrivee_le);
         chiffres = `<div class="stat"><b>${somme(ps)}</b><span>inscrits (${ps.length} pass)</span></div><div class="stat"><b>${somme(scannes)}</b><span>entrés (${scannes.length} pass scanné${scannes.length > 1 ? 's' : ''})</span></div>`;
       }
-      const msg = `Bonjour, voici ton espace organisateur pour « ${e.titre} » dans Odyssée Connect : ${e.slug ? lienOrganisateur(e) : ''}\nConnecte-toi avec l'adresse e-mail que tu nous as donnée (mot de passe oublié ? le lien est sous le formulaire de connexion).`;
+      const msg = `Bonjour, voici ton espace organisateur pour « ${e.titre} » dans Odyssée Event-Connect : ${e.slug ? lienOrganisateur(e) : ''}\nConnecte-toi avec l'adresse e-mail que tu nous as donnée (mot de passe oublié ? le lien est sous le formulaire de connexion).`;
       return `<article class="carte pile adm-ev" style="gap:8px">
         <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
           <b style="font-size:17px">${esc(e.titre)}</b>
@@ -2693,7 +2693,7 @@
       if (actif) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', espace: S.evContext ? S.evContext.titre : 'Espace', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo', motdepasse: 'Mot de passe', 'motdepasse-oubli': 'Mot de passe oublié' };
-    document.title = enEv ? S.evContext.titre + ' · Odyssée Connect' : (titres[r] ? titres[r] + ' · ' : '') + 'Odyssée Connect';
+    document.title = enEv ? S.evContext.titre + ' · Odyssée Event-Connect' : (titres[r] ? titres[r] + ' · ' : '') + 'Odyssée Event-Connect';
     if (haut) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); }
     apresRendu(r);
     tic();
@@ -2807,8 +2807,8 @@
     }
     else if (a === 'partager-pub') {
       const x = (S.fil || []).find((o) => o.id === b.dataset.id) || {};
-      const texte = `${x.auteur} sur Odyssée Connect : ${x.texte || 'une action pour l’environnement'} ${C.siteUrl}`;
-      try { if (navigator.share) { await navigator.share({ title: 'Odyssée Connect', text: texte }); return; } } catch (e) { /* annulé */ }
+      const texte = `${x.auteur} sur Odyssée Event-Connect : ${x.texte || 'une action pour l’environnement'} ${C.siteUrl}`;
+      try { if (navigator.share) { await navigator.share({ title: 'Odyssée Event-Connect', text: texte }); return; } } catch (e) { /* annulé */ }
       try { await navigator.clipboard.writeText(texte); toast('Texte copié : collez-le dans WhatsApp ou Facebook.'); } catch (e) { toast(texte); }
     }
     else if (a === 'signaler') {
@@ -2849,7 +2849,7 @@
     else if (a === 'partager-ev') {
       const ev = S.evContext; if (!ev || !ev.slug) return;
       const url = location.origin + location.pathname + '#event/' + encodeURIComponent(ev.slug);
-      if (navigator.share) { try { await navigator.share({ title: ev.titre, text: ev.titre + ' sur Odyssée Connect', url }); } catch (e) { /* partage annulé */ } return; }
+      if (navigator.share) { try { await navigator.share({ title: ev.titre, text: ev.titre + ' sur Odyssée Event-Connect', url }); } catch (e) { /* partage annulé */ } return; }
       try { await navigator.clipboard.writeText(url); toast('Lien copié : collez-le dans WhatsApp ou Facebook.'); } catch (e) { toast(url); }
     }
     else if (a === 'ouvrir-ev') {

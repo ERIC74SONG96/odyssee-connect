@@ -1,5 +1,5 @@
 /*
- * Odyssée Connect · réglages
+ * Odyssée Event-Connect · réglages
  * C'est le seul fichier à modifier pour la mise en ligne.
  * Laisser supabaseUrl vide = mode démonstration (données gardées dans le navigateur).
  */
