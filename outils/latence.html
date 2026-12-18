@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mesure de connexion · Odyssée Connect</title>
+<title>Mesure de connexion · Odyssée Event-Connect</title>
 <meta name="robots" content="noindex">
 <style>
 :root{--vert:#0b4d2c;--vert-c:#e2efe5;--jaune:#f7c51e;--jaune-c:#fdf1c4;--rouge:#c62828;--fond:#f4f7f2;--ligne:#dde7df;--encre:#13241a;--doux:#4a5a50}
@@ -117,7 +117,7 @@ tr.top td{background:var(--jaune-c);font-weight:700}
     }
     const quand = new Date();
     dernier = [
-      'Mesure Odyssée Connect',
+      'Mesure Odyssée Event-Connect',
       `${quand.toLocaleDateString('fr-FR')} à ${quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
       `${$('op').value} · ${$('res').value} · ${$('lieu').value.trim() || 'lieu non précisé'}`,
       ...valides.map((r) => `${r.ville} (${r.code}) : ${Math.round(r.med)} ms (meilleur ${Math.round(r.min)} ms, ${r.ok}/${ESSAIS} essais)`),
