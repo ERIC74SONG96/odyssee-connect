@@ -564,6 +564,36 @@ def main():
             p3 = page.context.new_page(); p3.route("**/js/config.js*", config_demo); p3.goto(url_inv); p3.wait_for_timeout(1500)
             reutilise = p3.inner_text("body"); p3.close()
         p2.close()
+        # Invitation réservée ouverte avec un autre compte connecté : « Utiliser un autre compte » mis en avant, puis formulaire
+        erreurs.clear()
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        fi = carte.locator("form[data-form=adm-invitation]"); fi.locator("[name=role]").select_option("lecteur")
+        fi.locator("[name=email]").fill("invitee@cmci.be"); fi.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        url_res = carte.locator(".equipe-ev input.champ-lien").input_value() if carte.locator(".equipe-ev input.champ-lien").count() else ""
+        p4 = page.context.new_page(); p4.on("pageerror", lambda e: erreurs.append(str(e))); p4.route("**/js/config.js*", config_demo)
+        p4.goto(f"{URL}#accueil"); p4.wait_for_timeout(800)
+        p4.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true; d.compteInvite = 'demo@odyssee-env.org'; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        p4.goto(url_res); p4.wait_for_timeout(1500)
+        accepter_visible = p4.locator("button[data-action=rej-accepter]").count()
+        autre_primaire = p4.locator("button.btn.j[data-action=deconnexion-equipe]").count()
+        if autre_primaire: p4.locator("button[data-action=deconnexion-equipe]").click(); p4.wait_for_timeout(1200)
+        formulaire = p4.locator("form[data-form=rej-creer]").count()
+        p4.close()
+        if "?invitation=" not in url_res:
+            echecs.append("invitation réservée : lien non créé")
+        elif accepter_visible or not autre_primaire:
+            echecs.append(f"invitation réservée, mauvais compte : « Accepter » encore proposé ({accepter_visible}) ou « Utiliser un autre compte » pas en avant ({autre_primaire})")
+        elif not formulaire:
+            echecs.append("invitation réservée : après « Utiliser un autre compte », le formulaire de création n'apparaît pas")
+        elif erreurs:
+            echecs.append(f"invitation réservée : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  invitation réservée ouverte avec un autre compte : pas de bouton « Accepter », « Utiliser un autre compte » mène au formulaire")
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        carte.locator("form[data-form=adm-invitation] [name=code_mfa]").fill("123456")
+        carte.locator("button[data-action=adm-invitation-annuler]").first.click(); page.wait_for_timeout(1000)
+
         # Annulation d'une 2e invitation : le code 2FA saisi est transmis (step-up) puis l'invitation disparaît
         carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
         fi = carte.locator("form[data-form=adm-invitation]"); fi.locator("[name=role]").select_option("lecteur"); fi.locator("button[type=submit]").click(); page.wait_for_timeout(1000)
