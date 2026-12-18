@@ -39,6 +39,11 @@ do $t$ begin
   begin perform public.org_equipe('00000000-0000-0000-0000-000000290e01'); raise exception 'ÉCHEC : responsable d''une autre organisation voit l''équipe';
   exception when raise_exception then if sqlerrm not like 'Accès réservé%' then raise; end if; end;
 end $t$;
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000029a1';
+do $t$ begin
+  begin perform public.org_equipe('00000000-0000-0000-0000-0000000029ff'); raise exception 'ÉCHEC : événement inexistant accepté';
+  exception when raise_exception then if sqlerrm like 'ÉCHEC%' then raise; end if; end;
+end $t$;
 reset role;
 do $t$ begin
   if not exists (select 1 from public.odyris_journal where action = 'organisateur_voir_equipe') then raise exception 'ÉCHEC : consultation non journalisée'; end if;

@@ -15,6 +15,7 @@ declare v_role text := public._exiger_role_evenement(p_evenement, array['owner',
         v_org uuid; v_res jsonb;
 begin
   select organisation_id into v_org from public.evenements where id = p_evenement;
+  if v_org is null then raise exception 'Événement sans organisation : aucune équipe à afficher'; end if;
   v_res := jsonb_build_object(
     'organisation', (select nom from public.organisations where id = v_org),
     'membres', coalesce((select jsonb_agg(jsonb_build_object('email', u.email, 'role', m.role, 'moi', m.user_id = auth.uid())

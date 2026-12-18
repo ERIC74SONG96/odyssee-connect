@@ -53,8 +53,10 @@ window.ODC_ORGANISATEUR = function (x) {
   const ROLES = { owner: 'Responsable', admin: 'Administrateur', scanner: 'Accueil des invités (scan)', lecteur: 'Lecteur (consultation)' };
   function chargerEquipe(o) {
     o.equipe = null;
+    // o est l'état de CET événement : si on change d'événement entre-temps, S.org est un autre objet
+    // et la réponse tardive n'est ni affichée ni mélangée à l'événement suivant.
     D.orgEquipe(o.evId).then((r) => { o.equipe = r; }, (err) => { o.equipe = { erreur: err.utilisateur ? err.message : 'Chargement impossible.' }; })
-      .then(() => { if (S.evOnglet === 'organisateur' && S.orgOnglet === 'equipe') rendre(false); });
+      .then(() => { if (S.org === o && S.evOnglet === 'organisateur' && S.orgOnglet === 'equipe') rendre(false); });
   }
   function equipe(o) {
     if (o.equipe === undefined) chargerEquipe(o);
