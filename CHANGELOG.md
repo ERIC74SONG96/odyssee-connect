@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Accueil sans Fonds, compte à rebours dans l'espace du 10 KM
+- Le **compte à rebours** quitte l'accueil : il s'affiche dans l'espace du 10 KM de Yaoundé (`#event/10km-yaounde-2027`), et seulement tant que la course n'est pas passée.
+- **Fonds de solidarité retiré de l'appli publique** : plus de carte ni de montant sur l'accueil, plus de tuile « Solidarité » dans les services, plus de montant dans « Notre impact », plus de jauge ni d'objectif sur la page du Fonds. Le suivi des dons reste dans l'espace de l'équipe.
+- **10 KM au samedi 21 août 2027** (date provisoire) : compte à rebours et données de démonstration (reprend la PR #99).
+
 ### Espace organisateur : l'organisation gère son événement
 - **`#event/<slug>/organisateur`** (lien « Espace organisateur » dans l'onglet Communauté) : tableau de bord (personnes inscrites, présentes, dernières 24 h, places restantes, détail par activité), **liste des inscrits** avec recherche (nom, téléphone, e-mail, référence), **export Excel/CSV**, **annulation** d'une inscription, **programme** (ajouter, modifier, publier, retirer, supprimer une activité), **textes et couleurs** de l'espace.
 - Rôles : `owner`/`admin` (tout), `lecteur` (consultation), `scanner` (accueil seulement, jamais la liste). Le titre, la date et la publication restent décidés par L'Odyssée. Chaque consultation de la liste est journalisée.
