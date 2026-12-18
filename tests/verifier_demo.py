@@ -133,6 +133,7 @@ def main():
                 echecs.append("interrupteur : le formulaire reste accessible quand c'est fermé")
             else:
                 page.goto(URL + "#admin"); page.wait_for_timeout(1500)
+                page.click('button[data-action="adm-onglet"][data-k="tableau"]'); page.wait_for_timeout(600)   # outils du 10 KM
                 page.check('form[data-form="reglages"] input[name="ouvertes"][value="oui"]')
                 page.fill('form[data-form="reglages"] input[name="quota"]', "3000")
                 page.click('form[data-form="reglages"] button[type="submit"]'); page.wait_for_timeout(1200)
@@ -175,6 +176,7 @@ def main():
             echecs.append(f"délai : paiement d'une inscription expirée accepté alors que c'est complet ({r['refus']!r})")
         else:
             page.goto(URL + "#admin"); page.reload(); page.wait_for_timeout(1800)
+            page.click('button[data-action="adm-onglet"][data-k="tableau"]'); page.wait_for_timeout(600)   # outils du 10 KM
             tableau = page.inner_text("body")
             page.click('button[data-action="adm-onglet"][data-k="inscriptions"]'); page.wait_for_timeout(800)
             if "hors délai" not in tableau or "délai dépassé" not in page.inner_text("body"):
@@ -313,6 +315,19 @@ def main():
             echecs.append(f"billets : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  billets QR : inscription, pass, visuel, entrée autorisée, 2e passage refusé, faux pass refusé, référence seule refusée")
+
+        # Console de l'équipe : un pass de 2 personnes scanné une fois = 2 entrés, 1 pass scanné (même règle que pointage_resume)
+        page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        txt = carte.inner_text() if carte.count() else ""
+        if "Tous les événements" not in page.inner_text("#adm-onglets") or not carte.count():
+            echecs.append("console : l'onglet « Tous les événements » ou la carte de la soirée manque")
+        elif not re.search(r"2\s*entrés \(1 pass scanné\)", txt) or not re.search(r"2\s*inscrits \(1 pass\)", txt):
+            echecs.append(f"console : compteurs inattendus pour un pass de 2 personnes : {txt!r}")
+        elif carte.locator("a[href='#event/cmci-nouvel-an-2027/organisateur']").count() != 1:
+            echecs.append("console : bouton « Gérer » absent")
+        else:
+            print("ok  console : tous les événements, pass de groupe compté une fois (2 personnes), bouton Gérer")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
