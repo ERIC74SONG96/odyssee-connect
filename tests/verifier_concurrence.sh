@@ -125,4 +125,34 @@ if [ "$(reussis ann)" != "5" ] || [ "$mauvais" != "0" ]; then
   echo "ÉCHEC : $(reussis ann)/5 annulations réussies, $mauvais inscriptions non annulées à la fin"; exit 1
 fi
 echo "ok  annulation et déclaration simultanées (5 fois) : l'inscription finit toujours annulée"
+
+# 5. Billets : dernières places d'un événement disputées (billets de 2 personnes)
+ev5=$(q -c "insert into public.evenements (rubrique, type, titre, publie, date_debut, inscription, places)
+            values ('evenement','soiree','Concurrence billets',true,current_date + 5,'participation',5) returning id" | tail -1)
+for i in $(seq 1 8); do
+  lancer "bil$i" "set role anon; select public.creer_billet(jsonb_build_object('evenement_id','$ev5','prenom','B$i','nom','Concurrence',
+      'telephone','+3247050$(printf '%04d' "$i")','personnes',2))"
+done
+wait
+motifs bil "Il ne reste plus assez de places"
+pris=$(q -c "select coalesce(sum(personnes),0) from public.participations where evenement_id = '$ev5' and statut <> 'annule'")
+sans=$(q -c "select count(*) from public.participations where evenement_id = '$ev5' and jeton_hash is null")
+q -c "delete from public.evenements where id = '$ev5'" >/dev/null
+if [ "$(reussis bil)" != "2" ] || [ "$pris" != "4" ] || [ "$sans" != "0" ]; then
+  echo "ÉCHEC : billets $(reussis bil)/2 acceptés, $pris places prises sur 5, $sans billet(s) sans jeton"; exit 1
+fi
+echo "ok  8 billets de 2 personnes pour 5 places en parallèle : 2 acceptés (4 places), capacité jamais dépassée, chaque billet a son jeton"
+
+# 6. Même pass scanné en même temps sur 5 téléphones : une seule entrée autorisée
+ev6=$(q -c "insert into public.evenements (rubrique, type, titre, publie, date_debut, inscription)
+            values ('evenement','soiree','Concurrence scan',true,current_date + 5,'participation') returning id" | tail -1)
+jeton=$(q -c "set role anon; select public.creer_billet(jsonb_build_object('evenement_id','$ev6','prenom','S','nom','Concurrence','telephone','+32470600001')) ->> 'jeton'" | tail -1)
+for i in $(seq 1 5); do
+  lancer "scan$i" "set role authenticated; set request.jwt.uid = '00000000-0000-0000-0000-00000000c0c0'; select public.pointer_billet('ODC|B|$jeton', '$ev6') ->> 'resultat'"
+done
+wait
+acceptes=$(cat "$dossier"/scan*.out | grep -cx accepte || true); dejas=$(cat "$dossier"/scan*.out | grep -cx deja || true)
+q -c "delete from public.evenements where id = '$ev6'" >/dev/null
+if [ "$acceptes" != "1" ] || [ "$dejas" != "4" ]; then echo "ÉCHEC : scans simultanés : $acceptes acceptés, $dejas « déjà »"; exit 1; fi
+echo "ok  même pass scanné 5 fois en même temps : 1 entrée autorisée, 4 « déjà entré »"
 echo "Concurrence : OK"

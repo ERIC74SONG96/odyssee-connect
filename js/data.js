@@ -86,6 +86,30 @@
       contenus: async () => (await rpc('contenus_publics')) || [],
       impact: () => rpc('impact_public'),
       creerParticipation: (f) => rpc('creer_participation', { p: f }),
+      creerBillet: (f) => rpc('creer_billet', { p: f }),
+      pointerBillet: (code, evenement, tel4) => rpc('pointer_billet', { p_code: code, p_evenement: evenement, p_tel4: tel4 || null }),
+      pointageResume: (evenement) => rpc('pointage_resume', { p_evenement: evenement }),
+      connecte: async () => { const { data } = await sb.auth.getSession(); return !!data.session; },
+      // Équipe d'un événement (membre d'une organisation, pas forcément « staff »)
+      connexionEquipe: async (email, mdp, evenement) => {
+        const { error } = await sb.auth.signInWithPassword({ email, password: mdp });
+        if (error) throw erreur('Adresse ou mot de passe incorrect.');
+        let role;
+        try { role = await rpc('mon_role_evenement', { p_evenement: evenement }); } catch (e) {
+          // Repli tant que la migration 023 n'est pas appliquée : seule l'équipe Odyssée passe (comme avant).
+          role = (await rpc('est_staff').catch(() => false)) ? 'staff' : null;
+        }
+        if (!role) { await sb.auth.signOut(); throw erreur("Ce compte n'a pas accès à cet événement."); }
+        return role;
+      },
+      monRole: async (evenement) => { const { data } = await sb.auth.getSession(); if (!data.session) return null; return rpc('mon_role_evenement', { p_evenement: evenement }); },
+      mesEvenementsOrganisateur: () => rpc('mes_evenements_organisateur'),
+      orgTableau: (evenement) => rpc('org_tableau', { p_evenement: evenement }),
+      orgInscrits: (evenement, recherche) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: 0 }),
+      orgAnnuler: (evenement, ref) => rpc('org_annuler_inscription', { p_evenement: evenement, p_reference: ref }),
+      orgModifierEspace: (evenement, p) => rpc('org_modifier_espace', { p_evenement: evenement, p }),
+      enregistrerActivite: (p) => rpc('enregistrer_activite', { p }),
+      supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
       creerCandidature: (f) => rpc('creer_candidature', { p: f }),
       evenementsAdmin: () => toutLire('evenements'),
       participations: () => toutLire('participations'),
@@ -154,8 +178,18 @@
   }
   // Espace pilote de démonstration (organisation fictive : aucun nom réel tant
   // qu'aucun accord n'est signé). Montre une « mini-app » avec plusieurs activités.
+  // Premier organisateur réel sans site web (accord de l'organisateur, affiche officielle)
+  function exempleCmci() {
+    return { id: 'ev-cmci-2027', created_at: new Date().toISOString(), rubrique: 'evenement', type: 'soiree', titre: 'Soirée du Nouvel An 2027',
+      resume: 'Louanges, adorations et actions de grâce, buffet offert, cadeaux et surprises. Entrée gratuite sur inscription.',
+      description: "Au programme : louanges, adorations et actions de grâce ; buffet offert ; cadeaux, ambiance et surprises.\n\nDress code : bleu nuit, bleu ciel, blanc et or.\n\nEntrée gratuite. Inscrivez-vous (vous pouvez inscrire votre famille) : votre pass QR sera scanné à l'arrivée.\n\nContact : +32 466 14 31 24 / +32 485 07 94 39",
+      date_debut: '2026-12-31', date_fin: '2026-12-31', date_texte: 'Jeudi 31 décembre 2026 · à partir de 20 h', lieu: 'Neerwindenstraat 53, 3400 Landen', ville: 'Landen',
+      inscription: 'participation', lien: null, places: null, publie: true, slug: 'cmci-nouvel-an-2027', couleur: null, couleur_accent: null, hero: null,
+      organisation_id: 'org-cmci', modules: {}, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/cmci-nouvel-an-2027.jpg' };
+  }
   function exemplesOrganisations() {
     return [
+      { id: 'org-cmci', slug: 'cmci-centre-universitaire', nom: 'CMCI-Centre Universitaire Bruxelles', type: 'association', logo_url: null, site_web: null, couleur: '#0B2A6B', couleur_accent: '#C9A227', statut: 'active' },
       { id: 'org-odyssee', slug: 'odyssee', nom: "L'Odyssée de l'environnement", type: 'association', logo_url: null, site_web: null, couleur: null, couleur_accent: null, statut: 'active' },
       { id: 'org-demo', slug: 'organisation-demo', nom: 'Organisation de démonstration', type: 'club', logo_url: null, site_web: null, couleur: '#4b2a8c', couleur_accent: '#f7c51e', statut: 'active' }
     ];
@@ -213,7 +247,7 @@
     let memoire = null;
     function vide() {
       return { inscriptions: [], dons: [], commandes: [], benevoles: [], annonces: [], resultats: {}, staff: false,
-               evenements: exemplesEvenements().concat([exempleEspace()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
+               evenements: exemplesEvenements().concat([exempleEspace(), exempleCmci()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
                participations: [], candidatures: [], groupes: [], contenus: exemplesContenus(),
                points: exemplesPoints(), publications: exemplesPublications(), commentaires: [], reactions: [], signalements: [], suivi: { actif: true },
                reglages: { ouvertes: true, quota: 3000, message: null, delai_paiement_heures: 48 }, refuses: [],
@@ -228,6 +262,9 @@
         for (const e of memoire.evenements) if (!e.organisation_id) e.organisation_id = 'org-odyssee';
         if (!memoire.evenements.some((e) => e.id === 'ex-espace-demo')) memoire.evenements.push(exempleEspace());
       }
+      // Démonstration ouverte avant l'arrivée du CMCI : on l'ajoute
+      if (!memoire.organisations.some((o) => o.id === 'org-cmci')) memoire.organisations.unshift(exemplesOrganisations()[0]);
+      if (!memoire.evenements.some((e) => e.id === 'ev-cmci-2027')) memoire.evenements.push(exempleCmci());
       return memoire;
     }
     function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* mémoire seule */ } }
@@ -266,7 +303,7 @@
     }
     function trouve(liste, id) { const x = liste.find((i) => i.id === id); if (!x) throw erreur('Introuvable'); return x; }
 
-    return {
+    const moteur = {
       mode: 'demo',
       etatPublic: async () => {
         const d = lire(); const n = (k) => d.inscriptions.filter((i) => i.distance === k && tient(d, i)).length;
@@ -568,6 +605,95 @@
           personnes: n, message: texte(f, 'message', 500, false), statut: 'inscrit' };
         d.participations.push(p); ecrire(); return attendre(p.reference);
       },
+      creerBillet: async (f) => {
+        const ref = await moteur.creerParticipation(f);
+        const b = new Uint8Array(32); crypto.getRandomValues(b); const jeton = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        const d = lire(); const p = d.participations.find((x) => x.reference === ref); p.jeton_demo = jeton; ecrire();
+        return { reference: ref, jeton };
+      },
+      pointerBillet: async (code, evenement, tel4) => {
+        const d = lire(); if (!d.staff) throw erreur("Accès réservé à l'équipe d'accueil de cet événement");
+        const c = String(code || '').trim(); let p = null; let autre = false;
+        const m = /^ODC\|B\|([0-9a-f]{64})\|?$/.exec(c);
+        if (m) { p = d.participations.find((x) => x.jeton_demo === m[1] && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.jeton_demo === m[1]); }
+        let manuel = false;
+        if (!m && /^PAR-[A-Z0-9]{4,12}$/i.test(c)) { manuel = true; p = d.participations.find((x) => x.reference === c.toUpperCase() && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.reference === c.toUpperCase()); }
+        let res;
+        const t4 = chiffres(tel4 || ''); d.essais = d.essais || {};
+        if (manuel && p && (d.essais[p.id] || 0) >= 5) res = 'bloque';
+        else if (manuel && p && (t4.length !== 4 || chiffres(p.telephone).slice(-4) !== t4)) { d.essais[p.id] = (d.essais[p.id] || 0) + 1; res = 'verification'; }
+        else if (!p) res = autre ? 'autre_evenement' : 'invalide';
+        else if (p.statut === 'annule') res = 'annule';
+        else if (p.arrivee_le) res = 'deja';
+        else { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; res = 'accepte'; }
+        ecrire(); const ok = p && (res === 'accepte' || res === 'deja');
+        return attendre({ resultat: res, prenom: ok ? p.prenom : null, initiale: ok ? p.nom.slice(0, 1) : null, personnes: ok ? p.personnes : null, reference: ok ? p.reference : null, arrivee_le: ok ? p.arrivee_le : null });
+      },
+      pointageResume: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur("Accès réservé à l'équipe d'accueil de cet événement");
+        const l = d.participations.filter((x) => x.evenement_id === evenement && x.statut !== 'annule');
+        return attendre({ inscrits: l.reduce((a, x) => a + x.personnes, 0), presents: l.filter((x) => x.arrivee_le).reduce((a, x) => a + x.personnes, 0), billets: l.length, pointes: l.filter((x) => x.arrivee_le).length });
+      },
+      connecte: async () => attendre(!!lire().staff),
+      // Démonstration : le compte de démonstration est « owner » de tous les événements.
+      connexionEquipe: async (email, mdp) => { await moteur.connexion(email, mdp); return attendre('owner'); },
+      monRole: async () => attendre(lire().staff ? 'owner' : null),
+      mesEvenementsOrganisateur: async () => attendre([]),
+      orgTableau: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
+        const o = d.organisations.find((x) => x.id === e.organisation_id);
+        const ps = d.participations.filter((x) => x.evenement_id === evenement); const ok = ps.filter((x) => x.statut !== 'annule');
+        const somme = (l) => l.reduce((a, x) => a + x.personnes, 0);
+        return attendre({ role: 'owner',
+          evenement: { id: e.id, slug: e.slug, titre: e.titre, type: e.type, publie: e.publie, resume: e.resume, description: e.description, date_texte: e.date_texte,
+            lieu: e.lieu, ville: e.ville, date_debut: e.date_debut, places: e.places, couleur: e.couleur, couleur_accent: e.couleur_accent, logo_url: e.logo_url || null, organisation: o ? o.nom : null },
+          totaux: { inscriptions: ok.length, personnes: somme(ok), presents: somme(ok.filter((x) => x.arrivee_le)), annulees: ps.length - ok.length,
+            dernieres_24h: ok.filter((x) => Date.now() - new Date(x.created_at) < 864e5).length },
+          activites: d.activites.filter((a) => a.evenement_id === evenement).sort((x, y) => x.ordre - y.ordre).map((a) => ({ ...a,
+            inscrits: somme(ok.filter((x) => x.activite_id === a.id)), presents: somme(ok.filter((x) => x.activite_id === a.id && x.arrivee_le)) })) });
+      },
+      orgInscrits: async (evenement, recherche) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const q = String(recherche || '').trim().toLowerCase(); const qc = chiffres(q);
+        const l = d.participations.filter((p) => p.evenement_id === evenement && (!q || [p.reference, p.nom, p.prenom, p.email || ''].some((v) => String(v).toLowerCase().includes(q)) || (qc && chiffres(p.telephone).includes(qc))))
+          .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+        const titre = (id) => { const a = d.activites.find((x) => x.id === id); return a ? a.titre : null; };
+        return attendre({ total: l.length, lignes: l.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
+          email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null })) });
+      },
+      orgAnnuler: async (evenement, ref) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const p = d.participations.find((x) => x.evenement_id === evenement && x.reference === String(ref).trim().toUpperCase() && x.statut !== 'annule');
+        if (!p) throw erreur('Inscription introuvable ou déjà annulée');
+        p.statut = 'annule'; ecrire(); return attendre(null);
+      },
+      orgModifierEspace: async (evenement, p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const coul = (c, m) => { c = String(c || '').trim(); if (c && !/^#[0-9A-Fa-f]{6}$/.test(c)) throw erreur(m); return c || null; };
+        const c = coul(p.couleur, 'Couleur invalide (format #RRVVBB)'); const a = coul(p.couleur_accent, "Couleur d'accent invalide (format #RRVVBB)");
+        const logo = String(p.logo_url || '').trim(); if (logo && (!/^https:\/\/[^\s\/]+\.[^\s]+$/.test(logo) || logo.length > 500)) throw erreur('Le logo doit être une adresse https:// complète');
+        const e = d.evenements.find((x) => x.id === evenement);
+        Object.assign(e, { resume: texte(p, 'resume', 300, false), description: texte(p, 'description', 5000, false), date_texte: texte(p, 'date_texte', 80, false),
+          lieu: texte(p, 'lieu', 140, false), couleur: c, couleur_accent: a, logo_url: logo || null });
+        ecrire(); return attendre(null);
+      },
+      enregistrerActivite: async (p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet espace');
+        let a = p.id && d.activites.find((x) => x.id === p.id);
+        if (!a) { a = { id: 'act-' + uid(), evenement_id: p.evenement_id, created_at: new Date().toISOString() }; d.activites.push(a); }
+        if (p.mode_inscription === 'externe' && !/^https:\/\//.test(String(p.lien_inscription || ''))) throw erreur("Indiquez le lien d'inscription (https://)");
+        Object.assign(a, { type: p.type, titre: texte(p, 'titre', 140, true), resume: texte(p, 'resume', 300, false), description: texte(p, 'description', 5000, false),
+          debut: p.debut || null, fin: p.fin || null, date_texte: texte(p, 'date_texte', 80, false), lieu: texte(p, 'lieu', 140, false), en_ligne: !!p.en_ligne,
+          mode_inscription: p.mode_inscription || 'participation', lien_inscription: p.mode_inscription === 'externe' ? p.lien_inscription : null,
+          places: p.places ? parseInt(p.places, 10) : null, gratuit: p.gratuit !== false, ordre: parseInt(p.ordre || 0, 10) || 0, publie: !!p.publie });
+        ecrire(); return attendre(a.id);
+      },
+      supprimerActivite: async (id) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet espace');
+        if (d.participations.some((p) => p.activite_id === id)) throw erreur('Impossible de supprimer une activité qui a des inscriptions : retirez-la du programme à la place');
+        d.activites = d.activites.filter((x) => x.id !== id); ecrire(); return attendre(null);
+      },
       creerCandidature: async (f) => {
         const d = lire(); if (!['ambassadeur', 'projet', 'partenaire'].includes(f.type)) throw erreur('Type invalide');
         if (!telValide(f.telephone)) throw erreur('Numéro de téléphone invalide');
@@ -689,6 +815,7 @@
       supprimerPoint: async (id) => { exigerStaff(); const d = lire(); d.points = d.points.filter((o) => o.id !== id); ecrire(); return attendre(); },
       reinitialiser: () => { memoire = vide(); ecrire(); }
     };
+    return moteur;
   }
 
   // ------------------------------------------------------------------
