@@ -46,6 +46,7 @@ window.ODC_ORGANISATEUR = function (x) {
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">Se connecter</button>
         </form>
+        ${D.mode !== 'demo' ? '<a class="lien-equipe" href="#motdepasse-oubli">Mot de passe oublié ?</a>' : ''}
       </div>`;
   }
 
