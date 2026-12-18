@@ -216,7 +216,7 @@ begin
    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
      and p.proname not in ('aimer','annonces_publiques','arreter_position','commentaires_publics','commenter',
        'consulter_inscription','contenus_publics','creer_benevole','creer_candidature','creer_commande','creer_don',
-       'creer_billet','creer_inscription','creer_participation','creer_participation_activite','declarer_don','declarer_paiement','est_staff','est_admin',
+       'creer_billet','creer_inscription','creer_participation','creer_participation_activite','declarer_don','declarer_paiement','est_staff','est_admin','lien_visio_participant',
        'espace_public','est_membre_org','etat_public','evenements_publics','fil_public','groupes_publics','impact_public','partager_position',
        'points_publics','positions_publiques','resultats_publics','signaler','suivi_etat');
   if f is not null then raise exception 'ÉCHEC : fonctions exécutables par anon hors liste blanche : %', f; end if;
@@ -242,7 +242,7 @@ begin
               and not has_function_privilege('anon', p.oid, 'execute')
               -- Fonctions « sur soi-même » (023) : elles ne renvoient que les droits de la
               -- personne connectée (null / liste vide pour un compte sans rôle), sans refuser.
-              and p.proname not in ('mes_evenements_organisateur', 'mon_role_evenement') loop
+              and p.proname not in ('mes_evenements_organisateur', 'mon_role_evenement', 'mes_organisations') loop
     select string_agg('null::' || format_type(t, null), ',') into argl from unnest(f.proargtypes::oid[]) t;
     begin
       perform set_config('request.jwt.uid', '00000000-0000-0000-0000-0000000000bb', true);

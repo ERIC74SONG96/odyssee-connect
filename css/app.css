@@ -625,3 +625,5 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 .org-inscrit a{color:inherit}
 .lien-btn{background:none;border:0;padding:4px 0;color:var(--rouge);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;align-self:flex-start}
 .pass-expire .statut{background:#fde2e1;color:#a3121d;border-radius:999px;padding:4px 12px;font-weight:700}
+.champ-lien{width:100%;padding:10px 12px;border:1px solid var(--ligne,#d7dcd9);border-radius:10px;font:inherit;font-size:14px;background:#f7f8f7}
+.cre-presentiel[hidden],.cre-en-ligne[hidden]{display:none!important}

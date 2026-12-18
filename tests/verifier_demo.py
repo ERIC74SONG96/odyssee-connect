@@ -365,6 +365,56 @@ def main():
             echecs.append(f"profil : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  profil : bouton « Se déconnecter » de l'équipe, session fermée, connexion redemandée")
+
+        # Organisation : page de l'organisation (ses événements), création d'un webinaire, partage, inscription, « Rejoindre »
+        erreurs.clear()
+        page.goto(f"{URL}#accueil"); page.reload(); page.wait_for_timeout(1500)
+        page.click("a.hub-org[href='#organisation/cmci-centre-universitaire']"); page.wait_for_timeout(1000)
+        org_evs = page.locator("a.lien-carte[href='#event/cmci-nouvel-an-2027']").count()
+        page.click("a[href='#organisation/cmci-centre-universitaire/creer']"); page.wait_for_timeout(1000)
+        page.fill("form[data-form=cre-connexion] [name=email]", "cmci@exemple.be"); page.fill("form[data-form=cre-connexion] [name=mdp]", "odyssee2027")
+        page.click("form[data-form=cre-connexion] button[type=submit]"); page.wait_for_timeout(1200)
+        f = page.locator("form[data-form=cre-evenement]")
+        sans_lien_err = ""
+        if f.count():
+            f.locator("[name=titre]").fill("Webinaire : Réussir sa première année")
+            f.locator("[name=date_debut]").fill("2027-02-10"); f.locator("[name=heure_debut]").fill("19:30")
+            f.locator("[name=description]").fill("Conseils pratiques.")
+            f.locator("button[type=submit]").click(); page.wait_for_timeout(700)
+            sans_lien_err = f.locator(".erreur").inner_text()
+            f.locator("[name=lien_visio]").fill("https://meet.google.com/abc-defg-hij")
+            f.locator("button[type=submit]").click(); page.wait_for_timeout(1500)
+        lien = page.input_value("input.champ-lien") if page.locator("input.champ-lien").count() else ""
+        wa = page.get_attribute("a.btn.wa", "href") or ""
+        slug = lien.split("#event/")[-1] if "#event/" in lien else ""
+        public_sans_lien = True; rejoint = ""; carte_org = 0
+        if slug:
+            page.goto(f"{URL}#event/{slug}/pass"); page.wait_for_timeout(1500)
+            public_sans_lien = "meet.google.com" not in page.content()
+            fp = page.locator("form[data-form=participation]")
+            fp.locator("[name=prenom]").fill("Ines"); fp.locator("[name=nom]").fill("Visio"); fp.locator("[name=telephone]").fill("+32470555001")
+            fp.locator("[name=consentement]").check(); fp.locator("button[type=submit]").click(); page.wait_for_timeout(1500)
+            page.goto(f"{URL}#event/{slug}"); page.wait_for_timeout(1200)
+            page.click("button[data-action=rejoindre-visio]"); page.wait_for_timeout(1500)
+            rejoint = page.get_attribute(".visio a[target=_blank]", "href") or ""
+            page.goto(f"{URL}#event/{slug}/organisateur"); page.wait_for_timeout(1800)
+            carte_org = page.locator("form[data-form=org-visio]").count()
+        if org_evs != 1:
+            echecs.append(f"organisation : page du CMCI sans son événement ({org_evs})")
+        elif "lien" not in sans_lien_err.lower():
+            echecs.append(f"création : webinaire sans lien accepté ({sans_lien_err!r})")
+        elif not re.search(r"#event/webinaire-reussir-sa-premiere-annee-[0-9a-f]{4}$", lien) or "wa.me" not in wa:
+            echecs.append(f"création : lien à partager inattendu ({lien!r}, {wa[:40]!r})")
+        elif not public_sans_lien:
+            echecs.append("webinaire : le lien de visio apparaît sur la page publique avant inscription")
+        elif rejoint != "https://meet.google.com/abc-defg-hij":
+            echecs.append(f"webinaire : « Rejoindre » ne donne pas le lien ({rejoint!r})")
+        elif carte_org != 1:
+            echecs.append("webinaire : carte du lien absente de l'espace organisateur")
+        elif erreurs:
+            echecs.append(f"organisation : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  organisation : page et événements, création d'un webinaire, lien à partager, inscription, « Rejoindre », lien protégé")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

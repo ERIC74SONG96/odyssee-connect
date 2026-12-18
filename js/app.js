@@ -175,7 +175,7 @@
       const [etat, ann, evs] = await Promise.all([D.etatPublic(), D.annonces().catch(() => S.annonces), D.evenements().catch(() => S.evs || [])]);
       S.etat = etat; S.annonces = ann || []; S.evs = evs || [];
       const v = route();
-      if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement', 'espace'].includes(v)) rendre(false);
+      if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement', 'espace', 'organisation'].includes(v)) rendre(false);
     } catch (e) { /* hors ligne : les écrans affichent sans chiffres */ }
   }
 
@@ -308,11 +308,11 @@
   }
   function hubOrganisations() {
     const vues = new Map();
-    for (const e of (S.evs || []).filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, espace: null }); const o = vues.get(n); o.n += 1; if (e.mini_app && e.slug && !o.espace) o.espace = e.slug; }
+    for (const e of (S.evs || []).filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, slug: e.organisation_slug || 'odyssee' }); vues.get(n).n += 1; }
     const l = [...vues.values()];
     if (!l.length) return '';
     return `<h2 class="titre" style="margin:16px 0 2px">Organisations</h2><p class="note" style="margin:0 0 8px">Organisations qui ont des événements publiés.</p>
-      <div class="hub-orgs">${l.map((o) => `<a class="hub-org" ${o.espace ? `href="#event/${encodeURIComponent(o.espace)}"` : 'href="#evliste" data-action="type-ev" data-type="espaces"'}>
+      <div class="hub-orgs">${l.map((o) => `<a class="hub-org" href="#organisation/${encodeURIComponent(o.slug)}">
         <span class="hub-org-ico">${esc(o.nom.replace(/^L'/, '').charAt(0))}</span><b>${esc(o.nom)}</b><span class="note">${o.n} événement${o.n > 1 ? 's' : ''}</span></a>`).join('')}
         <a class="hub-org hub-org-plus" href="#partenariat"><span class="hub-org-ico">${I.plus}</span><b>Votre organisation ?</b><span class="note">Créer votre espace</span></a></div>`;
   }
@@ -1177,6 +1177,22 @@
     const fin = window.ODC_DATA.finBillets(e);
     return fin !== null && Date.now() >= fin;
   }
+  // Événement en ligne (webinaire) : pas de QR, un bouton « Rejoindre » qui demande le lien à la base
+  // avec le jeton du billet gardé sur ce téléphone (le lien Zoom / Meet n'est jamais public).
+  const estEnLigne = (e) => !!e && (e.en_ligne === true || e.type === 'webinaire' || /^en ligne/i.test(e.lieu || ''));
+  function blocVisio(e) {
+    if (billetExpire(e)) return `<div class="info j">${I.info}<span>Le webinaire est terminé.</span></div>`;
+    const v = S.visio && S.visio.id === e.id ? S.visio : null;
+    return `<div class="carte pile visio" style="gap:8px">
+        <b>Webinaire en ligne</b><span class="note">${esc(quand(e))}</span>
+        <button class="btn j" type="button" data-action="rejoindre-visio" data-id="${esc(e.id)}">${I.fleche} Rejoindre le webinaire</button>
+        ${v && v.lien ? `<span class="note">Si rien ne s'ouvre : <a href="${esc(v.lien)}" target="_blank" rel="noopener noreferrer">ouvrir le lien de connexion</a>.</span>` : ''}
+        ${v && v.message ? `<div class="info j">${I.info}<span>${esc(v.message)}</span></div>` : ''}
+      </div>`;
+  }
+  function passVisio(x, e) {
+    return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
+  }
   function passQR(ref, titre, sous, jeton, personnes, expire) {
     if (jeton && expire) return `<div class="carte pile pass-ev pass-expire">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
@@ -1341,16 +1357,19 @@
     const [lib] = TYPES[e.type] || TYPES.autre;
     const fini = passe(e); const plein = e.places && e.inscrits >= e.places;
     const deja = S.parts.find((p) => p.evenement_id === e.id);
+    const enLigne = estEnLigne(e);
     let action = '';
     if (e.inscription === 'course20km') action = `<a class="btn j" href="#course">S'inscrire à la course</a>`;
     else if (e.inscription === 'externe' && e.lien) action = `<a class="btn" href="${esc(e.lien)}" rel="noopener">S'inscrire sur le site de l'événement</a>`;
     else if (e.inscription === 'participation' && !fini) {
       if (S.partFaite === e.id) action = e.rubrique === 'action'
         ? `<div class="info">${I.ok}<span>C'est noté ! Référence <span class="ref">${esc(deja ? deja.reference : '')}</span>. L'équipe vous contactera avant l'action.</span></div>`
+        : enLigne ? `${blocVisio(e)}<div class="info">${I.ok}<span>Inscription confirmée ! Le jour J, touchez « Rejoindre le webinaire » pour vous connecter. Le bouton reste aussi dans « Mon pass ».</span></div>
+           <button class="btn contour" type="button" data-action="part-autre">Inscrire une autre personne</button>`
         : `<div class="info">${I.ok}<span>Inscription confirmée ! Votre pass QR est ci-dessus : présentez-le à l'entrée.</span></div>
            <button class="btn contour" type="button" data-action="part-autre">Inscrire une autre personne</button>`;
       else if (plein) action = `<div class="info j">${I.info}<span>Complet. Suivez les actualités pour la prochaine date.</span></div>`;
-      else action = `${deja ? `<div class="info">${I.ok}<span>Vous êtes inscrit (${esc(deja.reference)}). Vous pouvez inscrire une autre personne.</span></div>` : ''}
+      else action = `${deja && enLigne ? blocVisio(e) : ''}${deja ? `<div class="info">${I.ok}<span>Vous êtes inscrit (${esc(deja.reference)}). Vous pouvez inscrire une autre personne.</span></div>` : ''}
         <form data-form="participation" class="carte" novalidate>
           <b>Je participe</b>
           <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" value="${esc(S.moi && !deja ? S.moi.prenom || '' : '')}"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
@@ -1361,7 +1380,7 @@
             ? 'J\'accepte que L\'Odyssée de l\'environnement au Cameroun garde mes coordonnées pour organiser cette action (loi n° 2024/017).'
             : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Connect, pour organiser cet événement et m'accueillir à l'entrée.`}</span></label>
           <p class="erreur" role="alert"></p>
-          <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : 'M\'inscrire et recevoir mon pass QR'}</button>
+          <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : enLigne ? 'M\'inscrire au webinaire' : 'M\'inscrire et recevoir mon pass QR'}</button>
         </form>`;
     } else if (!fini) action = `<div class="info">${I.info}<span>Pas d'inscription nécessaire. Les informations pratiques seront publiées dans les actualités.</span></div>`;
     const bilan = e.bilan || e.dechets_kg > 0 || e.arbres > 0 || e.sensibilises > 0;
@@ -1376,7 +1395,9 @@
           <div class="stats">${e.dechets_kg > 0 ? `<div class="stat"><b>${esc(fmtKg(e.dechets_kg))}</b><span>de déchets collectés</span></div>` : ''}${e.arbres > 0 ? `<div class="stat"><b>${esc(e.arbres)}</b><span>arbres plantés</span></div>` : ''}${e.sensibilises > 0 ? `<div class="stat"><b>${esc(e.sensibilises)}</b><span>personnes sensibilisées</span></div>` : ''}</div>
           ${e.bilan ? `<p style="margin:0;white-space:pre-line">${esc(e.bilan)}</p>` : ''}</div>` : '';
       const ouvert = !fini && e.inscription && e.inscription !== 'aucune';
+      const visioIci = enLigne && deja && deja.jeton && !fini;   // inscrit à un webinaire : « Rejoindre » dès l'accueil
       const cta = e.inscription === 'course20km' ? `<a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a>`
+        : visioIci ? ''
         : ouvert ? `<a class="btn j" href="${lienOnglet(e, 'pass')}">${e.inscription === 'externe' ? 'Comment s\'inscrire' : e.rubrique === 'action' ? 'Je participe' : 'Je m\'inscris gratuitement'} ${I.fleche}</a>` : '';
       const sec = {
         accueil: () => `${entete(e.titre, 'accueil', lib)}
@@ -1387,6 +1408,7 @@
             ${e.resume ? `<p style="margin:0;color:var(--doux)">${esc(e.resume)}</p>` : ''}
             ${e.inscription === 'course20km' && !fini ? compte() : ''}
             ${infos}
+            ${visioIci ? blocVisio(e) : ''}
             ${e.description ? `<p style="margin:0;white-space:pre-line">${esc(e.description)}</p>` : ''}
             ${bilanBloc}
             ${e.slug && !fini ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : ''}
@@ -1403,7 +1425,7 @@
                   <span class="note">Le QR code officiel (celui que l'équipe scanne au retrait du dossard) s'affiche dans « Mon dossard » une fois le paiement confirmé.</span></div>
                   <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
-              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e))).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
+              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e)))).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
                 ${deja && !fini && e.slug ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Partagez l'affiche et votre visuel sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
                   <div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div></div>` : ''}`}
           </div>`
@@ -2519,6 +2541,8 @@
   const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h) }) : null;
 
   // Mot de passe de l'équipe et des organisateurs (js/motdepasse.js)
+  const CRE = window.ODC_CREATION ? window.ODC_CREATION({ S, D, esc, entete, quand, I, toast: (m) => toast(m), chargerEtat: () => chargerEtat(), rendre: (h) => rendre(h) }) : null;
+  V.organisation = () => (CRE ? CRE.vue() : `${entete('Organisation', 'accueil')}<p class="vide">Indisponible.</p>`);
   const MDP = window.ODC_MOTDEPASSE ? window.ODC_MOTDEPASSE({ S, D, esc, entete, rendre: (h) => rendre(h) }) : null;
   V.motdepasse = () => (MDP ? MDP.vue() : `${entete('Mot de passe', 'accueil')}<p class="vide">Indisponible.</p>`);
   V['motdepasse-oubli'] = () => (MDP ? MDP.vueOubli() : `${entete('Mot de passe', 'accueil')}<p class="vide">Indisponible.</p>`);
@@ -2542,6 +2566,12 @@
       }
       if (ev) { if (ev.id !== S.evSel) S.ongletHack = 'presentation'; S.evContext = ev; S.evSel = ev.id; S.evGarde = ev.inscription === 'course20km' ? ev : null; return 'evenement'; }
       S.evContext = null; return 'accueil';          // slug inconnu (ou événements pas encore chargés) → Hub
+    }
+    // Page d'une organisation : #organisation/<slug>[/creer]
+    if (h.indexOf('organisation/') === 0) {
+      const m = h.slice(13).split('/'); let slug = m[0] || 'odyssee'; try { slug = decodeURIComponent(slug); } catch (e) { /* lien abîmé */ }
+      S.orgPage = { slug: /^[a-z0-9-]{2,60}$/.test(slug) ? slug : 'odyssee', mode: m[1] === 'creer' ? 'creer' : null };
+      S.evGarde = null; S.evContext = null; S.evOnglet = null; return 'organisation';
     }
     // Pages de la course (inscription, paiement, dossard…) ouvertes depuis l'événement 10 KM : on reste dans l'événement.
     const OC = { course: 'accueil', inscription: 'pass', paiement: 'pass', confirmation: 'pass', dossard: 'pass', parcours: 'programme', resultats: 'programme' };
@@ -2649,7 +2679,7 @@
     rendre(true);
     if (r === 'profil') majCompteEquipe();
     if (r === 'admin' && S.staff) admCharger();
-    if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement'].includes(r)) chargerEtat();
+    if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement', 'organisation'].includes(r)) chargerEtat();
     if (r === 'impact') { S.impact = null; S.impactCharge = false; rendre(false); }
     if (r === 'groupes') { S.groupesCharge = true; chargerListe('groupes', D.groupes); }
     if (r === 'formations') { S.contenusCharge = true; chargerListe('contenus', D.contenus); }
@@ -2681,6 +2711,7 @@
     const a = b.dataset.action;
     if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
     if (ORG && a.indexOf('org-') === 0 && ORG.clic(a, b)) return;
+    if (CRE && a.indexOf('cre-') === 0 && CRE.clic(a, b)) return;
     if (a === 'hub-cat') { S.hubCat = b.dataset.v; S.hubTout = false; rendre(false); const c = document.querySelector(`[data-action=hub-cat][data-v="${S.hubCat}"]`); if (c) c.focus({ preventScroll: true }); return; }
     if (a === 'hub-tout') { S.hubTout = true; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
     if (a === 'hub-reset') { S.hubCat = 'tous'; S.hubQ = ''; S.hubTout = false; rendre(false); const i = document.querySelector('[data-hub=q]'); if (i) i.focus(); return; }
@@ -2781,8 +2812,24 @@
     }
     else if (a === 'deconnexion-equipe') {
       try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ }
-      Object.assign(S, { staff: false, org: null, pointeur: undefined, compteEquipe: null }); S.adm.ins = [];
+      Object.assign(S, { staff: false, org: null, pointeur: undefined, compteEquipe: null, cre: null }); S.adm.ins = [];
       toast('Vous êtes déconnecté de l’espace de l’équipe'); rendre(false);
+    }
+    else if (a === 'rejoindre-visio') {
+      const e = (S.evs || []).find((x) => x.id === b.dataset.id); if (!e) return;
+      const p = S.parts.find((x) => x.evenement_id === e.id && x.jeton);
+      if (!p) { S.visio = { id: e.id, message: 'Inscription introuvable sur ce téléphone : inscrivez-vous pour recevoir le lien.' }; rendre(false); return; }
+      const w = window.open('', '_blank');   // ouvert tout de suite (sinon bloqué), rempli quand le lien arrive
+      let r = null; try { r = await D.lienVisio(e.id, p.jeton); } catch (x) { r = { lien: null, raison: 'erreur' }; }
+      if (r && r.lien) {
+        if (w) { try { w.opener = null; w.location.href = r.lien; } catch (x) { /* fenêtre fermée */ } }
+        S.visio = { id: e.id, lien: r.lien };
+      } else {
+        if (w) try { w.close(); } catch (x) { /* déjà fermée */ }
+        S.visio = { id: e.id, message: ({ termine: 'Le webinaire est terminé.', pas_de_lien: "L'organisateur n'a pas encore ajouté le lien de connexion. Réessayez un peu plus tard.",
+          invalide: 'Cette inscription n\'est plus valable (annulée ?). Contactez l\'organisateur.' })[r && r.raison] || 'Connexion impossible : vérifiez votre réseau et réessayez.' };
+      }
+      rendre(false);
     }
     else if (a === 'quiz-recommencer') { S.quiz = null; rendre(true); }
     else if (a === 'effacer-local') {
@@ -2918,6 +2965,7 @@
       return;
     }
     if (t.dataset.filtre === 'parEv' || t.dataset.filtre === 'candType') { S.adm[t.dataset.filtre] = t.value; majAdm(); return; }
+    if (CRE && t.dataset.actionChange && t.dataset.actionChange.indexOf('cre-') === 0 && CRE.change(t)) return;
     if (t.dataset.actionChange === 'statut-participation') {
       try { await D.majParticipation(t.dataset.id, t.value); toast('Présence mise à jour'); await admCharger(); } catch (e) { toast(e.message); }
     }
@@ -2950,6 +2998,8 @@
         await MDP.soumettre(type, f, v, echec);
       } else if (ORG && type.indexOf('org-') === 0) {
         await ORG.soumettre(type, f, v, echec);
+      } else if (CRE && type.indexOf('cre-') === 0) {
+        await CRE.soumettre(type, f, v, echec);
       } else if (type === 'ins1') {
         if (!window.ODC_DATA.telValide(v.telephone) || !window.ODC_DATA.telValide(v.urgence_tel)) return echec('Vérifiez les numéros de téléphone (8 à 15 chiffres).');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");
