@@ -39,7 +39,7 @@ window.ODC_REJOINDRE = function (x) {
       r.fait = await D.accepterInvitation(r.jeton); r.erreur = null; oublier();
       history.replaceState(null, '', location.pathname + '#rejoindre');   // adresse propre, l'écran de bienvenue reste affiché
     }
-    catch (err) { r.erreur = err.message; }
+    catch (err) { r.erreur = err.message; r.mauvaisCompte = /autre adresse e-mail/i.test(err.message || ''); }
   }
 
   function vue() {
@@ -62,9 +62,13 @@ window.ODC_REJOINDRE = function (x) {
         <span>${esc(a.organisation || '')}${titre ? ` · ${esc(titre)}` : ''}</span>
         <span class="note">Rôle : ${esc(ROLES[a.role] || a.role)}${a.email_reserve ? ' · invitation réservée à une adresse e-mail précise' : ''}</span></div>`;
     if (r.compte) return `${entete("Rejoindre l'équipe", 'accueil')}<div class="pad pile">${intro}
-        ${r.erreur ? `<div class="info j">${I.info}<span>${esc(r.erreur)}</span></div>` : ''}
+        ${r.mauvaisCompte
+          // Compte connecté ≠ adresse réservée : « Accepter » ne peut pas marcher, on met en avant le changement de compte.
+          ? `<div class="info j">${I.info}<span>Cette invitation est réservée à une autre adresse que <b>${esc(r.compte)}</b>. Déconnectez-vous, puis créez le compte (ou connectez-vous) avec l'adresse invitée.</span></div>
+        <button class="btn j" type="button" data-action="deconnexion-equipe">Utiliser un autre compte</button></div>`
+          : `${r.erreur ? `<div class="info j">${I.info}<span>${esc(r.erreur)}</span></div>` : ''}
         <button class="btn j" type="button" data-action="rej-accepter">Accepter avec ${esc(r.compte)}</button>
-        <button class="lien" type="button" data-action="deconnexion-equipe">Utiliser un autre compte</button></div>`;
+        <button class="lien" type="button" data-action="deconnexion-equipe">Utiliser un autre compte</button></div>`}`;
     if (r.envoye) return `${entete("Rejoindre l'équipe", 'accueil')}<div class="pad pile">${intro}
         <div class="info">${I.ok}<span>Compte créé. Ouvrez l'e-mail envoyé à <b>${esc(r.envoye)}</b> et cliquez sur le lien de confirmation : vous reviendrez ici et votre accès sera activé. Pensez à regarder dans les courriers indésirables.</span></div></div>`;
     const creer = r.mode !== 'connexion';

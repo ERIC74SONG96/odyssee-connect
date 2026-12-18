@@ -2886,6 +2886,7 @@
     else if (a === 'deconnexion-equipe') {
       try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ }
       Object.assign(S, { staff: false, org: null, pointeur: undefined, compteEquipe: null, cre: null }); S.adm.ins = [];
+      if (S.rej) Object.assign(S.rej, { compte: null, erreur: null, mauvaisCompte: false, mode: 'creer' });   // invitation : on repart du formulaire
       toast('Vous êtes déconnecté de l’espace de l’équipe'); rendre(false);
     }
     else if (a === 'rejoindre-visio') {
