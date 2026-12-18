@@ -1356,7 +1356,7 @@
   V.evenement = () => {
     const e = S.evs && S.evs.find((x) => x.id === S.evSel);
     const retour = e && e.rubrique === 'action' ? 'actions' : 'evenements';
-    if (!e) return `${entete('Événement', retour)}<p class="vide">${S.evs ? 'Événement introuvable.' : 'Chargement…'}</p>`;
+    if (!e) return `${entete('Événement', retour)}${S.evs ? `<div class="pad pile"><p class="vide" style="margin:0">Événement introuvable. Le lien est peut-être incomplet, ou l'événement n'est plus publié.</p><a class="btn contour" href="#evenements">Voir les événements</a></div>` : '<p class="vide">Chargement…</p>'}`;
     if (ongletEv() === 'cadre') return vueCadre(e);
     if (ongletEv() === 'pointage') return vuePointage(e);
     if (ongletEv() === 'organisateur' && ORG) return ORG.vue(e);
@@ -2635,7 +2635,9 @@
         S.evSel = ev.id; S.evGarde = null; return 'espace';
       }
       if (ev) { if (ev.id !== S.evSel) S.ongletHack = 'presentation'; S.evContext = ev; S.evSel = ev.id; S.evGarde = ev.inscription === 'course20km' ? ev : null; return 'evenement'; }
-      S.evContext = null; return 'accueil';          // slug inconnu (ou événements pas encore chargés) → Hub
+      S.evContext = null; S.evGarde = null;
+      if (S.evs) { S.evSel = null; S.evOnglet = null; return 'evenement'; }   // slug inconnu : « Événement introuvable »
+      return 'accueil';                                 // événements pas encore chargés → Hub, puis nouvelle lecture du lien
     }
     // Page d'une organisation : #organisation/<slug>[/creer]
     if (h.indexOf('organisation/') === 0) {
