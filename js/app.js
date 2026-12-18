@@ -1174,12 +1174,21 @@
   // jour à 06:00, heure de Bruxelles. Le serveur fait foi au scan ; ici, on masque seulement le QR.
   function billetExpire(e) {
     if (!e) return false;
-    if (e.fin_billets) return Date.now() >= new Date(e.fin_billets).getTime();
-    const d = e.date_fin || e.date_debut; if (!d) return false;
-    const j = new Date(String(d).slice(0, 10) + 'T06:00:00Z'); if (isNaN(j)) return false;
-    j.setUTCDate(j.getUTCDate() + 1);
-    const ete = j.getUTCMonth() > 2 && j.getUTCMonth() < 10; // approximation de l'heure d'été de Bruxelles
-    return Date.now() >= j.getTime() - (ete ? 2 : 1) * 3600e3;
+    const fin = finBillets(e);
+    return fin !== null && Date.now() >= fin;
+  }
+  // Instant (ms) du lendemain du dernier jour à 06:00 à Bruxelles, heure d'été comprise (Intl), ou null.
+  function finBillets(e) {
+    if (e.fin_billets) { const t = new Date(e.fin_billets).getTime(); return isNaN(t) ? null : t; }
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(e.date_fin || e.date_debut || '')); if (!m) return null;
+    const visee = Date.UTC(+m[1], +m[2] - 1, +m[3] + 1, 6, 0, 0); // 06:00 « locale » du lendemain, écrite en UTC
+    const decalage = (t) => { // écart Bruxelles − UTC à l'instant t
+      const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        .formatToParts(new Date(t)).forEach((x) => { p[x.type] = x.value; });
+      return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - t;
+    };
+    let t = visee - decalage(visee); t = visee - decalage(t);
+    return t;
   }
   function passQR(ref, titre, sous, jeton, personnes, expire) {
     if (jeton && expire) return `<div class="carte pile pass-ev pass-expire">

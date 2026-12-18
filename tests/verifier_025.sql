@@ -21,6 +21,11 @@ do $t$ begin
     raise exception 'ÉCHEC : heure de fin des billets %', public._fin_billets('00000000-0000-0000-0000-000000250a01');
   end if;
   if public._fin_billets('00000000-0000-0000-0000-000000250a05') is not null then raise exception 'ÉCHEC : un événement sans date expire'; end if;
+  -- Changements d'heure (mêmes valeurs que tests/verifier_fin_billets.js côté appli)
+  if (('2027-03-28'::date)::timestamp + interval '6 hours') at time zone 'Europe/Brussels' <> '2027-03-28 04:00:00+00'::timestamptz
+     or (('2027-10-31'::date)::timestamp + interval '6 hours') at time zone 'Europe/Brussels' <> '2027-10-31 05:00:00+00'::timestamptz then
+    raise exception 'ÉCHEC : heure d''été / d''hiver';
+  end if;
   if '2026-12-25 05:00:00+00'::timestamptz <> (('2026-12-24'::date + 1)::timestamp + interval '6 hours') at time zone 'Europe/Brussels' then
     raise exception 'ÉCHEC : la soirée du 24/12 doit expirer le 25/12 à 06:00 (Bruxelles)';
   end if;
