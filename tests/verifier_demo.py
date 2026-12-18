@@ -473,6 +473,27 @@ def main():
         else:
             print("ok  équipe : le super-admin crée un accès (e-mail + mot de passe + rôle), change le rôle, retire, sans invitation")
 
+        # Une seule session : espace organisateur ouvert déconnecté, puis connexion console, puis « Gérer »
+        erreurs.clear()
+        page.goto(f"{URL}#admin"); page.wait_for_timeout(800)
+        page.locator("button[data-action=deconnexion]").click(); page.wait_for_timeout(1000)
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); page.wait_for_timeout(1500)
+        avant = page.locator("form[data-form=org-connexion]").count()
+        page.goto(f"{URL}#admin"); page.wait_for_timeout(1000)
+        fc = page.locator("form[data-form=connexion]")
+        fc.locator("[name=email]").fill("equipe@odyssee.be"); fc.locator("[name=mdp]").fill("odyssee2027"); fc.locator("button[type=submit]").click(); page.wait_for_timeout(1500)
+        page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator("a", has_text="Gérer").click(); page.wait_for_timeout(1500)
+        if avant != 1:
+            echecs.append("session : l'espace organisateur ne demande pas la connexion quand on est déconnecté")
+        elif page.locator("form[data-form=org-connexion]").count():
+            echecs.append("session : « Gérer » redemande la connexion après la connexion à la console")
+        elif page.locator("button[data-cle=orgOnglet][data-v=equipe]").count() != 1:
+            echecs.append("session : onglet « Équipe » absent pour le super-admin")
+        elif erreurs:
+            echecs.append(f"session : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  session : connecté à la console, « Gérer » ouvre l'espace sans reconnexion, onglet « Équipe » visible")
+
         # Onglet « Équipe » de l'espace organisateur : la personne ajoutée y apparaît
         erreurs.clear()
         page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
