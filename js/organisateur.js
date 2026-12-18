@@ -21,6 +21,18 @@ window.ODC_ORGANISATEUR = function (x) {
   const pl = (n, mot) => `${n} ${mot}${Number(n) > 1 ? 's' : ''}`;
   const heure = (d) => { try { return new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 
+  const enLigne = (t) => !!t && !!t.evenement && /^en ligne/i.test(t.evenement.lieu || '');   // lieu « En ligne » posé par la base (026)
+  // Lien Zoom / Meet / Teams : visible ici par l'équipe de l'événement, jamais sur la page publique.
+  function carteVisio(o) {
+    const lien = o.visio && o.visio.lien_visio;
+    return `<form data-form="org-visio" class="carte pile" style="gap:8px" novalidate>
+        <b>Lien de connexion du webinaire</b>
+        ${peutEcrire() ? `<label class="champ">Lien Zoom, Google Meet ou Teams<input name="lien" type="url" inputmode="url" maxlength="500" value="${esc(lien || '')}" placeholder="https://…"></label>
+          <p class="erreur" role="alert"></p><button class="btn petit" type="submit" style="align-self:flex-start">Enregistrer le lien</button>`
+        : `<span class="note">${lien ? esc(lien) : 'Pas encore de lien.'}</span>`}
+        <span class="note">Seules les personnes inscrites le reçoivent, via le bouton « Rejoindre le webinaire » (jusqu'à la fin de l'événement). Chaque connexion compte comme présence.</span>
+      </form>`;
+  }
   function etat(e) {
     if (!S.org || S.org.evId !== e.id) { S.org = { evId: e.id, role: undefined, tableau: null, inscrits: null, q: '', confirme: null, edit: null, erreur: null }; S.orgOnglet = 'tableau'; }
     if (!S.orgOnglet) S.orgOnglet = 'tableau';
@@ -30,6 +42,7 @@ window.ODC_ORGANISATEUR = function (x) {
   async function charger(o, quoi) {
     try {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
+      if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
       if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) o.inscrits = await D.orgInscrits(o.evId, o.q);
       o.erreur = null;
     } catch (err) { o.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
@@ -63,7 +76,7 @@ window.ODC_ORGANISATEUR = function (x) {
       </div>
       <div class="stats">
         <div class="stat"><b>${esc(tot.personnes || 0)}</b><span>personnes inscrites</span></div>
-        <div class="stat"><b>${esc(tot.presents || 0)}</b><span>présentes à l'entrée</span></div>
+        <div class="stat"><b>${esc(tot.presents || 0)}</b><span>${enLigne(t) ? 'connectées au webinaire' : "présentes à l'entrée"}</span></div>
         <div class="stat"><b>${esc(tot.inscriptions || 0)}</b><span>inscriptions</span></div>
         <div class="stat"><b>${esc(tot.dernieres_24h || 0)}</b><span>dernières 24 h</span></div>
         ${places ? `<div class="stat"><b>${esc(Math.max(0, places - (tot.personnes || 0)))}</b><span>places restantes sur ${esc(places)}</span></div>` : ''}
@@ -196,7 +209,7 @@ window.ODC_ORGANISATEUR = function (x) {
     let contenu;
     if (o.erreur) contenu = `<p class="vide">${esc(o.erreur)}</p><button class="btn contour" type="button" data-action="org-actualiser">Réessayer</button>`;
     else if (!t) contenu = '<p class="vide">Chargement…</p>';
-    else contenu = { tableau: () => tableau(e, t), inscrits: () => inscrits(o), programme: () => programme(e, t, o), espace: () => espace(t) }[S.orgOnglet]();
+    else contenu = { tableau: () => (enLigne(t) ? carteVisio(o) : '') + tableau(e, t), inscrits: () => inscrits(o), programme: () => programme(e, t, o), espace: () => espace(t) }[S.orgOnglet]();
     return `${entete('Espace organisateur', retourEv(e), e.titre)}
       <div class="pad pile">
         <span class="note">Connecté comme ${esc({ owner: 'responsable', admin: 'administrateur', lecteur: 'lecteur', staff: "équipe de L'Odyssée" }[o.role] || o.role)}</span>
@@ -261,6 +274,11 @@ window.ODC_ORGANISATEUR = function (x) {
         lien_inscription: v.mode_inscription === 'externe' ? String(v.lien_inscription).trim() : null, places: v.places || null, publie: v.publie === 'on',
         ordre: v.id ? ((o.tableau.activites || []).find((a) => a.id === v.id) || {}).ordre : (o.tableau.activites || []).length + 1 });
       o.edit = null; await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-visio') {
+      const l = String(v.lien || '').trim();
+      if (l && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(l)) { echec('Le lien doit commencer par https://'); return true; }
+      await D.orgModifierVisio(o.evId, l); await charger(o, 'tout'); return true;
     }
     if (type === 'org-espace') {
       const sans = v.sans_couleur === 'on';

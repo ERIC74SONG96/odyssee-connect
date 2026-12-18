@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Les organisations créent leurs événements (webinaires en ligne)
+- Hub : une carte d'organisation ouvre sa page **#organisation/<slug>** avec ses événements (à venir, passés) et un bouton **Créer un événement**. Corrige la carte du CMCI qui affichait une liste vide.
+- **#organisation/<slug>/creer** : un responsable (owner/admin) de l'organisation, ou l'équipe Odyssée, se connecte et crée un webinaire (lien Zoom / Meet / Teams), une conférence, un atelier, un forum ou une soirée. La page est publiée tout de suite au modèle simple d'Odyssée Connect (couleurs de l'organisation), avec le lien à partager (copier, WhatsApp) et l'accès à l'espace organisateur.
+- Webinaire : inscription gratuite dans l'appli, puis bouton **Rejoindre le webinaire** (accueil de l'événement et « Mon pass »). Le lien de visio n'est **jamais public** : la base ne le remet qu'aux personnes inscrites, jusqu'à la fin de l'événement ; chaque connexion compte comme présence. L'organisateur voit et modifie le lien dans son espace.
+- **Migration à appliquer : 026_organisations_creent_evenements.sql.**
+
 ### Billets QR : expiration à la fin de l'événement
 - Rappel (inchangé) : le 1er scan enregistre l'entrée (« Entrée autorisée ») ; tout nouveau scan répond « Déjà entré à HH:MM ».
 - Nouveau : un billet expire le **lendemain du dernier jour de l'événement à 06:00** (heure de Bruxelles), pour couvrir les soirées qui finissent après minuit. Après, le scan répond **« Billet expiré »** sans enregistrer d'entrée, et « Mon pass » affiche « Billet expiré » au lieu du QR. L'équipe peut fixer une autre heure de fin (colonne `fin_billets`). Un événement sans date n'expire pas.
