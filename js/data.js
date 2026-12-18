@@ -494,6 +494,7 @@
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux responsables de cette organisation');
         if (!d.organisations.some((o) => o.id === org && o.statut === 'active')) throw erreur('Organisation introuvable ou suspendue');
         if (!p.titre || !p.date_debut) throw erreur('Champ manquant');
+        if ((p.type || 'webinaire') === 'webinaire' && !p.en_ligne) throw erreur('Un webinaire se fait en ligne : choisissez un autre type pour un événement sur place');
         if (p.en_ligne && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(p.lien_visio || '')) throw erreur('Le lien de visio doit être une adresse https:// complète');
         const base = String(p.titre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'evenement';
         const slug = base + '-' + Math.random().toString(16).slice(2, 6);

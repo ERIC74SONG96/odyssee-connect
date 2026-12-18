@@ -49,6 +49,10 @@ do $t$ declare r jsonb; m jsonb; begin
   begin perform public.org_creer_evenement('00000000-0000-0000-0000-00000026a000', jsonb_build_object('type', 'course', 'titre', 'X', 'date_debut', current_date + 3, 'lien_visio', 'https://zoom.us/j/1'));
     raise exception 'ÉCHEC : type course accepté';
   exception when raise_exception then if sqlerrm not like '%Type%' then raise; end if; end;
+  -- Un webinaire « sur place » est incohérent : refusé
+  begin perform public.org_creer_evenement('00000000-0000-0000-0000-00000026a000', jsonb_build_object('type', 'webinaire', 'en_ligne', false, 'titre', 'X', 'date_debut', current_date + 3, 'lieu', 'Salle'));
+    raise exception 'ÉCHEC : webinaire sur place accepté';
+  exception when raise_exception then if sqlerrm not like 'Un webinaire se fait en ligne%' then raise; end if; end;
   -- Organisation suspendue : refus
   begin perform public.org_creer_evenement('00000000-0000-0000-0000-00000026c000', jsonb_build_object('titre', 'X', 'date_debut', current_date + 3, 'lien_visio', 'https://zoom.us/j/1'));
     raise exception 'ÉCHEC : organisation suspendue acceptée';

@@ -74,6 +74,8 @@ begin
     raise exception 'Organisation introuvable ou suspendue';
   end if;
   if v_type not in ('webinaire', 'conference', 'atelier', 'forum', 'soiree', 'autre') then raise exception 'Type d''événement non pris en charge'; end if;
+  -- Un webinaire se fait toujours en ligne (cohérence avec l'appli et le bouton « Rejoindre »).
+  if v_type = 'webinaire' and not v_en_ligne then raise exception 'Un webinaire se fait en ligne : choisissez un autre type pour un événement sur place'; end if;
   v_titre := public._texte(p, 'titre', 140, true);
   begin v_date := (p ->> 'date_debut')::date; exception when others then raise exception 'Date invalide'; end;
   if v_date is null then raise exception 'Champ manquant : date'; end if;

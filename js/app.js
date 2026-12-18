@@ -1179,7 +1179,8 @@
   }
   // Événement en ligne (webinaire) : pas de QR, un bouton « Rejoindre » qui demande le lien à la base
   // avec le jeton du billet gardé sur ce téléphone (le lien Zoom / Meet n'est jamais public).
-  const estEnLigne = (e) => !!e && (e.en_ligne === true || e.type === 'webinaire' || /^en ligne/i.test(e.lieu || ''));
+  // « En ligne » = drapeau en_ligne (quand il est connu) ou lieu « En ligne », que la base pose pour tout événement en ligne (026).
+  const estEnLigne = (e) => !!e && (e.en_ligne === true || /^en ligne/i.test(e.lieu || ''));
   function blocVisio(e) {
     if (billetExpire(e)) return `<div class="info j">${I.info}<span>Le webinaire est terminé.</span></div>`;
     const v = S.visio && S.visio.id === e.id ? S.visio : null;

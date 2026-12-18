@@ -21,7 +21,7 @@ window.ODC_ORGANISATEUR = function (x) {
   const pl = (n, mot) => `${n} ${mot}${Number(n) > 1 ? 's' : ''}`;
   const heure = (d) => { try { return new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 
-  const enLigne = (t) => !!t && !!t.evenement && (t.evenement.type === 'webinaire' || /^en ligne/i.test(t.evenement.lieu || ''));
+  const enLigne = (t) => !!t && !!t.evenement && /^en ligne/i.test(t.evenement.lieu || '');   // lieu « En ligne » posé par la base (026)
   // Lien Zoom / Meet / Teams : visible ici par l'équipe de l'événement, jamais sur la page publique.
   function carteVisio(o) {
     const lien = o.visio && o.visio.lien_visio;

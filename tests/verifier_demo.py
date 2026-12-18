@@ -376,7 +376,13 @@ def main():
         page.click("form[data-form=cre-connexion] button[type=submit]"); page.wait_for_timeout(1200)
         f = page.locator("form[data-form=cre-evenement]")
         sans_lien_err = ""
+        sur_place_bloque = False; sur_place_ok = False
         if f.count():
+            sur_place_bloque = f.locator("input[name=format][value=presentiel]").is_disabled()
+            f.locator("[name=type]").select_option("atelier"); page.wait_for_timeout(200)
+            sur_place_ok = f.locator("input[name=format][value=presentiel]").is_checked() and f.locator("[name=lieu]").is_visible()
+            f.locator("[name=type]").select_option("webinaire"); page.wait_for_timeout(200)
+            sur_place_bloque = sur_place_bloque and f.locator("input[name=format][value=presentiel]").is_disabled() and f.locator("[name=lien_visio]").is_visible()
             f.locator("[name=titre]").fill("Webinaire : Réussir sa première année")
             f.locator("[name=date_debut]").fill("2027-02-10"); f.locator("[name=heure_debut]").fill("19:30")
             f.locator("[name=description]").fill("Conseils pratiques.")
@@ -401,6 +407,8 @@ def main():
             carte_org = page.locator("form[data-form=org-visio]").count()
         if org_evs != 1:
             echecs.append(f"organisation : page du CMCI sans son événement ({org_evs})")
+        elif not sur_place_bloque or not sur_place_ok:
+            echecs.append(f"création : un webinaire peut être mis « sur place » (bloqué={sur_place_bloque}, atelier sur place={sur_place_ok})")
         elif "lien" not in sans_lien_err.lower():
             echecs.append(f"création : webinaire sans lien accepté ({sans_lien_err!r})")
         elif not re.search(r"#event/webinaire-reussir-sa-premiere-annee-[0-9a-f]{4}$", lien) or "wa.me" not in wa:
