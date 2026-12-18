@@ -9,8 +9,9 @@
 //   code 'existe' : un compte existe déjà avec cette adresse → l'appli propose « Me connecter ».
 //
 // Règles :
-//  - jeton vérifié par la base (_invitation_utilisable : valide, non utilisé, non annulé,
-//    non expiré, et adresse identique si l'invitation est réservée) ;
+//  - jeton vérifié par la base (_tentative_invitation : valide, non utilisé, non annulé,
+//    non expiré, adresse identique si l'invitation est réservée) ; chaque appel consomme une
+//    tentative, au plus 10 par invitation (anti-sondage des adresses et anti-spam d'e-mails) ;
 //  - compte créé NON confirmé ; Supabase envoie l'e-mail de confirmation, dont le lien
 //    ramène sur l'invitation (adresse de retour fixée ici, jamais fournie par le client) ;
 //  - le rôle n'est accordé qu'après confirmation de l'adresse (accepter_invitation_equipe) ;
@@ -46,13 +47,13 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  // 1) Invitation utilisable par cette adresse ?
-  const { data: invId, error: iErr } = await admin.rpc('_invitation_utilisable', { p_jeton: jeton, p_email: email });
+  // 1) Invitation utilisable par cette adresse ? (consomme une tentative, 10 au plus, atomiquement)
+  const { data: invId, error: iErr } = await admin.rpc('_tentative_invitation', { p_jeton: jeton, p_email: email });
   if (iErr) { console.error('invitation-creer-compte: invitation', iErr.message); return json({ ok: false, error: 'Vérification impossible : réessayez' }); }
-  if (!invId) return json({ ok: false, error: "Ce lien d'invitation n'est plus valable, ou il est réservé à une autre adresse e-mail." });
+  if (!invId) return json({ ok: false, error: "Ce lien d'invitation n'est plus valable (expiré, utilisé, trop de tentatives) ou il est réservé à une autre adresse e-mail." });
 
   const pub = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });
-  const envoyerConfirmation = () => pub.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${APP_URL}?invitation=${jeton}` } });
+  const envoyerConfirmation = () => pub.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${APP_URL}?invitation=${encodeURIComponent(jeton)}` } });
 
   // 3) Compte existant ?
   //    - confirmé : la personne se connecte avec son mot de passe (jamais modifié ici) ;

@@ -63,3 +63,25 @@ do $$ begin
     execute 'grant execute on function public._liberer_creation_compte(uuid) to service_role';
   end if;
 end $$;
+
+-- Anti-sondage (relecture Gemini) : chaque appel de la fonction serveur qui passe la
+-- vérification du lien consomme une tentative, ATOMIQUEMENT ; au plus 10 par invitation.
+-- Un lien qui fuite ne permet donc ni de tester de nombreuses adresses (« compte existant ? »)
+-- ni d'envoyer des e-mails de confirmation en série.
+alter table public.invitations_equipe add column if not exists tentatives integer not null default 0;
+create or replace function public._tentative_invitation(p_jeton text, p_email text) returns uuid
+language sql volatile security definer set search_path = public as $$
+  update public.invitations_equipe i set tentatives = i.tentatives + 1
+   where coalesce(p_jeton, '') ~ '^[0-9a-f]{64}$'
+     and i.jeton_hash = public._empreinte(p_jeton)
+     and i.annulee_le is null and i.utilisee_le is null and i.expire_le > now()
+     and (i.email is null or i.email = lower(btrim(p_email)))
+     and i.tentatives < 10
+  returning i.id;
+$$;
+revoke all on function public._tentative_invitation(text, text) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant execute on function public._tentative_invitation(text, text) to service_role';
+  end if;
+end $$;

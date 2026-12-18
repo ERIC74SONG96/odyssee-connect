@@ -35,6 +35,14 @@ do $t$ begin
   if public._reserver_creation_compte(repeat('2', 64), 'autre@exemple.be') is not null then raise exception 'ÉCHEC : réservation pour une autre adresse'; end if;
   if public._reserver_creation_compte(repeat('3', 64), 'x@exemple.be') is not null then raise exception 'ÉCHEC : réservation sur invitation expirée'; end if;
   if public._reserver_creation_compte(repeat('4', 64), 'x@exemple.be') is not null then raise exception 'ÉCHEC : réservation sur invitation annulée'; end if;
+  -- Anti-sondage : 10 tentatives au plus par invitation, puis refus
+  if has_function_privilege('anon', 'public._tentative_invitation(text, text)', 'execute')
+     or has_function_privilege('authenticated', 'public._tentative_invitation(text, text)', 'execute') then raise exception 'ÉCHEC : tentative exécutable par un client'; end if;
+  for n in 1..10 loop
+    if public._tentative_invitation(repeat('1', 64), 'x' || n || '@exemple.be') is null then raise exception 'ÉCHEC : tentative % refusée', n; end if;
+  end loop;
+  if public._tentative_invitation(repeat('1', 64), 'y@exemple.be') is not null then raise exception 'ÉCHEC : 11e tentative acceptée'; end if;
+  if public._tentative_invitation(repeat('2', 64), 'autre@exemple.be') is not null then raise exception 'ÉCHEC : tentative pour une autre adresse'; end if;
 end $t$;
 rollback;
 \echo 'verifier_028 : OK'

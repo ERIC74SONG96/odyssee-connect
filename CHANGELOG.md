@@ -9,7 +9,7 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
 ### Invitation d'équipe : création du compte avec les inscriptions publiques fermées
-- Le projet Supabase garde les inscriptions publiques **fermées** (personne ne peut créer un compte librement). La personne invitée crée son compte par la fonction serveur **invitation-creer-compte**, qui n'accepte qu'un lien d'invitation valide (et l'adresse réservée, s'il y en a une), crée le compte non confirmé et envoie l'e-mail de confirmation ; le rôle est accordé après confirmation. Au plus 3 comptes par lien (limite atomique en base, testée avec 8 demandes simultanées) ; un compte existant confirmé doit se connecter (mot de passe jamais modifié) ; un compte non confirmé reçoit un nouvel e-mail.
+- Le projet Supabase garde les inscriptions publiques **fermées** (personne ne peut créer un compte librement). La personne invitée crée son compte par la fonction serveur **invitation-creer-compte**, qui n'accepte qu'un lien d'invitation valide (et l'adresse réservée, s'il y en a une), crée le compte non confirmé et envoie l'e-mail de confirmation ; le rôle est accordé après confirmation. Au plus 3 comptes par lien (limite atomique en base, testée avec 8 demandes simultanées) et 10 tentatives par lien (anti-sondage des adresses, anti-spam d'e-mails) ; un compte existant confirmé doit se connecter (mot de passe jamais modifié) ; un compte non confirmé reçoit un nouvel e-mail.
 - **Migration à appliquer : 028_invitation_creation_compte.sql. Fonction serveur à déployer : invitation-creer-compte.**
 
 ### Le super-admin ajoute un organisateur avec e-mail et mot de passe
