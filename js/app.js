@@ -201,11 +201,6 @@
 
   const dateCourse = () => `${C.evenement.dateTexte} · départ à ${C.evenement.heureTexte}${C.evenement.dateProvisoire ? ' · date provisoire' : ''}`;
 
-  function jaugeFonds(clair) {
-    const f = (S.etat && S.etat.fonds) || { collecte: 0, objectif: C.fonds.objectif, donateurs: 0 };
-    const pct = Math.min(100, Math.round((f.collecte / (f.objectif || 1)) * 1000) / 10);
-    return { f, pct, html: `<div class="jauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Fonds collectés"><i style="width:${pct}%"></i></div>` };
-  }
 
   function blocPaiement(type, ref, tel, montant) {
     const mm = C.mobileMoney;
@@ -323,7 +318,6 @@
   }
 
   V.accueil = () => {
-    const { f, pct, html } = jaugeFonds();
     const prochains = S.evs ? S.evs.filter((e) => !passe(e)) : [];
     const course = prochains.find((e) => e.inscription === 'course20km');
     const jours = Math.max(0, Math.floor((new Date(C.evenement.depart) - Date.now()) / 86400000));
@@ -357,12 +351,6 @@
       ${S.fil && S.fil.filter((x) => x.statut === 'publie').length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 16px"><h2 class="titre" style="margin:14px 0 8px">Dernières photos</h2><a href="#fil" style="font-weight:700;font-size:14px">Voir le fil</a></div>
       <div class="bande-photos">${S.fil.filter((x) => x.statut === 'publie').slice(0, 6).map((x) => `<a href="#fil"><img src="${esc(D.urlPhoto(x.photo))}" alt="${esc(x.texte || 'Photo de ' + x.auteur)}" loading="lazy"><span>${esc(x.auteur)}</span></a>`).join('')}</div>` : ''}
       <div class="pad pile">
-        ${compte()}
-        <a class="carte pile" href="#fonds" style="text-decoration:none;color:inherit;gap:8px">
-          <span style="display:flex;justify-content:space-between;gap:8px"><b>Fonds de solidarité environnementale</b><span style="color:var(--vert);font-weight:700;font-size:14px">Voir</span></span>
-          ${html}
-          <span class="note">${fcfa(f.collecte)} collectés sur ${fcfa(f.objectif)} · ${pct} %</span>
-        </a>
         ${S.etat && S.etat.resultats ? `<a class="carte lien-carte" href="#resultats" style="background:var(--jaune);border-color:var(--jaune)"><b>Résultats de la course</b><span>Voir</span></a>` : ''}
         ${S.annonces.length ? `
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px"><h2 class="titre" style="margin:0">Actualités</h2><a href="#actualites" style="font-weight:700;font-size:14px">Tout voir</a></div>
@@ -637,7 +625,6 @@
   };
 
   V.fonds = () => {
-    const { f, pct, html } = jaugeFonds();
     const publics = [
       ['Veuves', 'Femmes ayant perdu leur conjoint dans une catastrophe'],
       ['Enfants et orphelins', 'Scolarité et soins des plus jeunes'],
@@ -649,15 +636,12 @@
         ${entete('Fonds de solidarité', 'accueil')}
         <div class="pile" style="padding:6px 20px 0;gap:8px">
           <span style="color:var(--pale);font-size:14px">Nous courons pour celles et ceux que la dégradation de l'environnement a frappés.</span>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="gros">${fcfa(f.collecte)}</span><span style="color:var(--jaune);font-weight:700;font-size:14px">objectif ${fcfa(f.objectif)}</span></div>
-          ${html}
-          <span style="color:var(--pale);font-size:13px">${pct} % · ${(f.donateurs || 0).toLocaleString('fr-FR')} donateur${f.donateurs > 1 ? 's' : ''}${f.maj ? ` · mis à jour le ${dateFr(f.maj)}` : ''}</span>
         </div>
       </div>
       <h2 class="titre">Qui le Fonds soutient</h2>
       <div class="grille2" style="padding:0 16px">${publics.map(([t, d]) => `<div class="carte pile" style="gap:4px"><b>${t}</b><span class="note">${d}</span></div>`).join('')}</div>
       <div class="pad pile">
-        <div class="info">${I.bouclier}<span>Chaque don est vérifié avant d'entrer dans la jauge. L'association publiera l'usage des fonds après la course.</span></div>
+        <div class="info">${I.bouclier}<span>Chaque don est vérifié par l'équipe. L'association publiera l'usage des fonds après la course.</span></div>
         <a class="btn r" href="#don">Faire un don</a>
       </div>`;
   };
@@ -668,7 +652,7 @@
         <div class="pad"><button class="btn contour petit" data-action="nouveau-don">Faire un autre don</button></div>`;
     }
     if (S.don && S.don.etape === 'fait') {
-      return `${entete('Merci !', 'fonds')}<div class="pad pile"><div class="info">${I.ok}<span>Votre don de ${fcfa(S.don.montant)} (référence ${esc(S.don.reference)}) est enregistré. Il apparaîtra dans la jauge dès que l'équipe aura vérifié le paiement.</span></div>
+      return `${entete('Merci !', 'fonds')}<div class="pad pile"><div class="info">${I.ok}<span>Votre don de ${fcfa(S.don.montant)} (référence ${esc(S.don.reference)}) est enregistré. L'équipe vérifiera le paiement.</span></div>
         <a class="btn" href="#fonds">Voir le Fonds</a><button class="btn contour" data-action="nouveau-don">Faire un autre don</button></div>`;
     }
     const m = S.donMontant || 2000;
@@ -1063,7 +1047,7 @@
     ['evenements', 'Événements', I.cal, 'vert'], ['course', 'Inscription 10 KM', '<img src="images/coureur-vert.webp" alt="" class="m-coureur">', 'jaune'], ['parcours', 'Parcours', I.lieu, 'clair'],
     ['actions', 'Actions', I.feuille, 'clair'], ['communaute', 'Communauté', I.groupe, 'clair'], ['resultats', 'Résultats', I.coupe, 'clair'],
     ['impact', 'Impact', I.graphe, 'clair'], ['boutique', 'Boutique', I.sac, 'jaune'], ['partenaires', 'Partenaires', I.poignee, 'clair'],
-    ['fonds', 'Solidarité', I.coeur, 'rouge'], ['formations', 'Formations', I.livre, 'clair'], ['actualites', 'Actualités', I.journal, 'clair'],
+    ['formations', 'Formations', I.livre, 'clair'], ['actualites', 'Actualités', I.journal, 'clair'],
     ['carte', 'Carte', I.carteIco, 'vert'], ['fil', 'Fil photos', I.appareil, 'jaune']
   ];
   const aujourdhui = () => new Date().toISOString().slice(0, 10);
@@ -1161,7 +1145,7 @@
   // l'en-tête et les couleurs deviennent ceux de l'événement. Même structure pour chaque
   // événement : Accueil, Programme, Communauté, Mon pass, plus « Odyssée » pour revenir au Hub.
   // ---------------------------------------------------------------
-  const EV_ONGLETS = ['accueil', 'programme', 'communaute', 'pass', 'cadre', 'pointage'];
+  const EV_ONGLETS = ['accueil', 'programme', 'communaute', 'pass', 'cadre', 'pointage', 'organisateur'];
   // Affiches supplémentaires (ex. dress code), par événement
   const AFFICHES_SUP = { 'cmci-nouvel-an-2027': 'images/cmci-nouvel-an-2027-dresscode.jpg' };
   const lienOnglet = (ev, o) => '#event/' + encodeURIComponent(ev.slug) + (!o || o === 'accueil' ? '' : '/' + o);
@@ -1180,7 +1164,7 @@
     const items = [['odyssee', 'Odyssée'], ['accueil', 'Accueil'], ['programme', 'Programme'], ['communaute', 'Communauté'], ['pass', 'Mon pass']];
     return items.map(([k, t]) => k === 'odyssee'
       ? `<a href="#accueil" data-tab="ev-sortie" class="tab-sortie" title="Revenir à Odyssée Connect"><span class="tab-ico">${ICO_NAV[k]}</span>${t}<span class="sr">, quitter l'événement</span></a>`
-      : `<a href="${lienOnglet(ev, k)}" data-tab="ev-${k}"${k === ({ cadre: 'communaute', pointage: 'communaute' }[S.evOnglet] || S.evOnglet || 'accueil') ? ' aria-current="page"' : ''}><span class="tab-ico">${ICO_NAV[k]}</span>${t}</a>`).join('');
+      : `<a href="${lienOnglet(ev, k)}" data-tab="ev-${k}"${k === ({ cadre: 'communaute', pointage: 'communaute', organisateur: 'communaute' }[S.evOnglet] || S.evOnglet || 'accueil') ? ' aria-current="page"' : ''}><span class="tab-ico">${ICO_NAV[k]}</span>${t}</a>`).join('');
   }
   // Pass QR d'une inscription (dessiné après rendu par apresRendu → [data-qr]).
   function passQR(ref, titre, sous, jeton, personnes) {
@@ -1209,7 +1193,8 @@
         ${odyssee && C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
         ${odyssee && C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
       </div>
-      ${e.slug && e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Équipe d'accueil : scanner les pass à l'entrée</a>` : ''}`;
+      ${e.slug && e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Équipe d'accueil : scanner les pass à l'entrée</a>` : ''}
+      ${e.slug ? `<a class="lien-equipe" href="${lienOnglet(e, 'organisateur')}">Espace organisateur</a>` : ''}`;
   }
 
   // Interface dédiée d'un hackathon : héros thématisé + onglets + candidature.
@@ -1335,6 +1320,7 @@
     if (!e) return `${entete('Événement', retour)}<p class="vide">${S.evs ? 'Événement introuvable.' : 'Chargement…'}</p>`;
     if (ongletEv() === 'cadre') return vueCadre(e);
     if (ongletEv() === 'pointage') return vuePointage(e);
+    if (ongletEv() === 'organisateur' && ORG) return ORG.vue(e);
     if (e.type === 'hackathon') return interfaceHackathon(e);
     const [lib] = TYPES[e.type] || TYPES.autre;
     const fini = passe(e); const plein = e.places && e.inscrits >= e.places;
@@ -1383,6 +1369,7 @@
             ${e.organisation_nom && e.organisation_slug !== 'odyssee' ? `<span class="note" style="margin:0">${esc(e.organisation_nom)}</span>` : ''}
             <h2 style="margin:0;font-size:24px;line-height:1.2">${esc(e.titre)}</h2>
             ${e.resume ? `<p style="margin:0;color:var(--doux)">${esc(e.resume)}</p>` : ''}
+            ${e.inscription === 'course20km' && !fini ? compte() : ''}
             ${infos}
             ${e.description ? `<p style="margin:0;white-space:pre-line">${esc(e.description)}</p>` : ''}
             ${bilanBloc}
@@ -1434,7 +1421,7 @@
       [fmtKg(m.dechets_kg), 'de déchets collectés', I.feuille], [nb(m.arbres), 'arbres plantés', I.arbre],
       [nb(m.sensibilises), 'citoyens sensibilisés', I.groupe], [fmtKg(m.recycles_kg || 0), 'de déchets recyclés', I.recycle]
     ];
-    const petits = [[m.actions, 'actions réalisées'], [m.participants, 'participants présents'], [m.benevoles, 'bénévoles mobilisés'], [m.ambassadeurs, 'ambassadeurs'], [fcfa(m.fonds), 'au Fonds de solidarité']];
+    const petits = [[m.actions, 'actions réalisées'], [m.participants, 'participants présents'], [m.benevoles, 'bénévoles mobilisés'], [m.ambassadeurs, 'ambassadeurs']];
     return `${entete('Notre impact', 'actions')}
       <div class="pad pile">
         ${lignes.map(([v, t, ico]) => `<div class="imp-ligne"><span class="imp-ico">${ico}</span><span class="pile" style="gap:0"><b>${esc(v)}</b><span>${t}</span></span></div>`).join('')}
@@ -2452,7 +2439,10 @@
   // ---------------------------------------------------------------
   // Espaces des organisations (js/espaces.js) : « application dans l'application »
   const ESP = window.ODC_ESPACES ? window.ODC_ESPACES({ S, D, esc, entete, I, segments, lienOnglet, passQR, rendre: (h) => rendre(h) }) : null;
-  V.espace = () => (ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
+  V.espace = () => (S.evOnglet === 'organisateur' && ORG && S.evContext ? ORG.vue(S.evContext)
+    : ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
+  // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
+  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h) }) : null;
 
   const ROUTES = Object.keys(V);
   function route() {
@@ -2602,6 +2592,7 @@
     const b = ev.target.closest('[data-action]'); if (!b) return;
     const a = b.dataset.action;
     if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
+    if (ORG && a.indexOf('org-') === 0 && ORG.clic(a, b)) return;
     if (a === 'hub-cat') { S.hubCat = b.dataset.v; S.hubTout = false; rendre(false); const c = document.querySelector(`[data-action=hub-cat][data-v="${S.hubCat}"]`); if (c) c.focus({ preventScroll: true }); return; }
     if (a === 'hub-tout') { S.hubTout = true; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
     if (a === 'hub-reset') { S.hubCat = 'tous'; S.hubQ = ''; S.hubTout = false; rendre(false); const i = document.querySelector('[data-hub=q]'); if (i) i.focus(); return; }
@@ -2858,7 +2849,9 @@
     if (manquant) { manquant.focus(); return echec(manquant.type === 'checkbox' ? 'Merci de cocher les cases obligatoires.' : 'Merci de remplir tous les champs obligatoires.'); }
     if (btn) btn.disabled = true; f.classList.add('charge');
     try {
-      if (type === 'ins1') {
+      if (ORG && type.indexOf('org-') === 0) {
+        await ORG.soumettre(type, f, v, echec);
+      } else if (type === 'ins1') {
         if (!window.ODC_DATA.telValide(v.telephone) || !window.ODC_DATA.telValide(v.urgence_tel)) return echec('Vérifiez les numéros de téléphone (8 à 15 chiffres).');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");
         S.insData = v; S.insEtape = 2; cleEnvoi(); rendre(true); return;
@@ -2978,7 +2971,10 @@
         else p.quiz = null;
         await D.enregistrerContenu(p); S.adm.ctEdit = null; S.contenus = null; toast('Enregistré'); await admCharger();
       } else if (type === 'connexion-pointage') {
-        await D.connexion(v.email, v.mdp); S.pointeur = true; S.ptResume = null; rendre(true);
+        // Membre de l'organisation (scanner, admin…) ou équipe Odyssée : rôle vérifié pour CET événement.
+        const role = D.connexionEquipe && S.evContext ? await D.connexionEquipe(v.email, v.mdp, S.evContext.id) : await D.connexion(v.email, v.mdp);
+        if (role === 'lecteur') return echec("Ce compte peut consulter les inscrits, mais pas scanner les pass. Demandez un compte « accueil » à l'organisateur.");
+        S.pointeur = true; S.ptResume = null; S.org = null; rendre(true);
       } else if (type === 'pointage-manuel') {
         await surPointage(v.code, v.tel4); f.reset();
       } else if (type === 'connexion') {
