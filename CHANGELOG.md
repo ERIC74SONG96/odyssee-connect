@@ -8,6 +8,13 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Espace organisateur : l'organisation gère son événement
+- **`#event/<slug>/organisateur`** (lien « Espace organisateur » dans l'onglet Communauté) : tableau de bord (personnes inscrites, présentes, dernières 24 h, places restantes, détail par activité), **liste des inscrits** avec recherche (nom, téléphone, e-mail, référence), **export Excel/CSV**, **annulation** d'une inscription, **programme** (ajouter, modifier, publier, retirer, supprimer une activité), **textes et couleurs** de l'espace.
+- Rôles : `owner`/`admin` (tout), `lecteur` (consultation), `scanner` (accueil seulement, jamais la liste). Le titre, la date et la publication restent décidés par L'Odyssée. Chaque consultation de la liste est journalisée.
+- **Corrigé** : un membre « scanner » d'une organisation (pas de l'équipe Odyssée) était déconnecté aussitôt à l'écran « Accueil des invités ». La connexion vérifie maintenant son rôle pour l'événement (`mon_role_evenement`).
+- Export protégé contre l'injection de formules dans Excel.
+- Migration `023_espace_organisateur.sql` (fonctions `org_tableau`, `org_inscrits`, `org_annuler_inscription`, `org_modifier_espace`, `mes_evenements_organisateur`, `mon_role_evenement`). **À appliquer après 022.** Tests : `tests/verifier_023.sql`. Procédure d'accès : [`docs/equipe/espace-organisateur.md`](docs/equipe/espace-organisateur.md).
+
 ### Billets QR, accueil des invités, partage WhatsApp et visuel « Je serai là ! »
 - **Premier organisateur sans site web** : CMCI-Centre Universitaire Bruxelles, « Soirée du Nouvel An 2027 » (31 décembre 2026, Landen), à ses couleurs, avec ses affiches (migration 022).
 - **Billet QR** à l'inscription gratuite : jeton aléatoire dans le QR, seule son empreinte en base ; valable pour le nombre de personnes inscrites (migration 021, [ADR 004](docs/decisions/004-billets-qr-pointage.md)).

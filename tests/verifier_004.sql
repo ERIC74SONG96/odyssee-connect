@@ -239,7 +239,10 @@ begin
   for f in select p.proname, p.proargtypes from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.prosecdef
               and has_function_privilege('authenticated', p.oid, 'execute')
-              and not has_function_privilege('anon', p.oid, 'execute') loop
+              and not has_function_privilege('anon', p.oid, 'execute')
+              -- Fonctions « sur soi-même » (023) : elles ne renvoient que les droits de la
+              -- personne connectée (null / liste vide pour un compte sans rôle), sans refuser.
+              and p.proname not in ('mes_evenements_organisateur', 'mon_role_evenement') loop
     select string_agg('null::' || format_type(t, null), ',') into argl from unnest(f.proargtypes::oid[]) t;
     begin
       perform set_config('request.jwt.uid', '00000000-0000-0000-0000-0000000000bb', true);
