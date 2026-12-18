@@ -15,6 +15,7 @@
   // Moteur Supabase
   // ------------------------------------------------------------------
   function moteurSupabase() {
+    window.ODC_HASH_INITIAL = location.hash;   // lien d'invitation / de mot de passe (lu par js/motdepasse.js)
     const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
       auth: { persistSession: true, autoRefreshToken: true }
     });
@@ -54,6 +55,36 @@
         if (!(await rpc('est_staff'))) { await sb.auth.signOut(); throw erreur("Ce compte n'est pas autorisé dans l'espace organisateurs."); }
       },
       deconnexion: () => sb.auth.signOut(),
+      // Mot de passe : invitation (premier mot de passe) et « mot de passe oublié »
+      // Session issue d'un lien d'e-mail (invitation / mot de passe oublié). getSession() attend la
+      // fin de l'initialisation de supabase-js (qui lit le #access_token) ; sinon on attend
+      // l'événement SIGNED_IN / PASSWORD_RECOVERY (4 s max). Lien au format PKCE (?code=) : échange explicite.
+      sessionCompte: async () => {
+        const code = new URLSearchParams(location.search).get('code');
+        if (code) {
+          const { error } = await sb.auth.exchangeCodeForSession(code);
+          history.replaceState(null, '', location.pathname + location.hash);
+          if (error) return null;
+        }
+        let { data } = await sb.auth.getSession();
+        if (!data.session && /access_token=/.test(window.ODC_HASH_INITIAL || '')) {
+          await new Promise((ok) => {
+            const t = setTimeout(ok, 4000);
+            const { data: abo } = sb.auth.onAuthStateChange((ev, s) => { if (s && /SIGNED_IN|PASSWORD_RECOVERY|INITIAL_SESSION/.test(ev)) { clearTimeout(t); abo.subscription.unsubscribe(); ok(); } });
+          });
+          ({ data } = await sb.auth.getSession());
+        }
+        return data.session ? { email: data.session.user.email } : null;
+      },
+      definirMotDePasse: async (mdp) => {
+        const { error } = await sb.auth.updateUser({ password: mdp });
+        if (error) throw erreur(/weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : /same/i.test(error.message) ? 'Choisissez un mot de passe différent de l\'ancien.' : 'Le lien a expiré. Demandez un nouveau lien.');
+      },
+      envoyerLienMotDePasse: async (email) => {
+        const { error } = await sb.auth.resetPasswordForEmail(String(email || '').trim(), { redirectTo: location.origin + location.pathname });
+        if (error && !/rate|seconds/i.test(error.message)) throw erreur("L'envoi a échoué. Réessayez dans quelques minutes.");
+        if (error) throw erreur('Patientez une minute avant de demander un nouveau lien.');
+      },
       session: async () => { const { data } = await sb.auth.getSession(); if (!data.session) return false; try { return await rpc('est_staff'); } catch (e) { return false; } },
       inscriptions: () => toutLire('inscriptions'),
       dons: () => toutLire('dons'),
@@ -112,6 +143,7 @@
       supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
       creerCandidature: (f) => rpc('creer_candidature', { p: f }),
       evenementsAdmin: () => toutLire('evenements'),
+      organisationsAdmin: () => toutLire('organisations'),
       participations: () => toutLire('participations'),
       candidatures: () => toutLire('candidatures'),
       groupesAdmin: () => toutLire('groupes'),
@@ -187,11 +219,22 @@
       inscription: 'participation', lien: null, places: null, publie: true, slug: 'cmci-nouvel-an-2027', couleur: null, couleur_accent: null, hero: null,
       organisation_id: 'org-cmci', modules: {}, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/cmci-nouvel-an-2027.jpg' };
   }
+  // Soirée entre amis – Spéciale Noël (organisateur particulier, affiche fournie)
+  function exempleNoel() {
+    return { id: 'ev-noel-amis-2026', created_at: new Date().toISOString(), rubrique: 'evenement', type: 'soiree', titre: 'Soirée entre amis – Spéciale Noël',
+      resume: 'Une soirée conviviale entre amis pour célébrer Noël ensemble ! Entrée gratuite sur inscription.',
+      description: "Au programme : jeux, films, partages, musique et échanges.\n\nEntrée gratuite. Inscrivez-vous : votre pass QR sera scanné à l'arrivée.\n\nTu es le/la bienvenu(e) !\n\nContact : +32 465 33 94 48",
+      date_debut: '2026-12-24', date_fin: '2026-12-24', date_texte: 'Jeudi 24 décembre 2026 · à partir de 21 h', lieu: 'Boulevard de la Cambre 32', ville: 'Bruxelles',
+      inscription: 'participation', lien: null, places: null, publie: true, slug: 'soiree-noel-amis-2026', couleur: null, couleur_accent: null, hero: null,
+      organisation_id: 'org-sylvester', modules: {}, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/soiree-noel-amis-2026.jpg' };
+  }
+  const ORG_SYLVESTER = { id: 'org-sylvester', slug: 'sylvester', nom: 'Sylvester', type: 'autre', logo_url: null, site_web: null, couleur: '#A3121D', couleur_accent: '#F2B33D', statut: 'active' };
   function exemplesOrganisations() {
     return [
       { id: 'org-cmci', slug: 'cmci-centre-universitaire', nom: 'CMCI-Centre Universitaire Bruxelles', type: 'association', logo_url: null, site_web: null, couleur: '#0B2A6B', couleur_accent: '#C9A227', statut: 'active' },
       { id: 'org-odyssee', slug: 'odyssee', nom: "L'Odyssée de l'environnement", type: 'association', logo_url: null, site_web: null, couleur: null, couleur_accent: null, statut: 'active' },
-      { id: 'org-demo', slug: 'organisation-demo', nom: 'Organisation de démonstration', type: 'club', logo_url: null, site_web: null, couleur: '#4b2a8c', couleur_accent: '#f7c51e', statut: 'active' }
+      { id: 'org-demo', slug: 'organisation-demo', nom: 'Organisation de démonstration', type: 'club', logo_url: null, site_web: null, couleur: '#4b2a8c', couleur_accent: '#f7c51e', statut: 'active' },
+      ORG_SYLVESTER
     ];
   }
   function exempleEspace() {
@@ -247,7 +290,7 @@
     let memoire = null;
     function vide() {
       return { inscriptions: [], dons: [], commandes: [], benevoles: [], annonces: [], resultats: {}, staff: false,
-               evenements: exemplesEvenements().concat([exempleEspace(), exempleCmci()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
+               evenements: exemplesEvenements().concat([exempleEspace(), exempleCmci(), exempleNoel()]), organisations: exemplesOrganisations(), activites: exemplesActivites(),
                participations: [], candidatures: [], groupes: [], contenus: exemplesContenus(),
                points: exemplesPoints(), publications: exemplesPublications(), commentaires: [], reactions: [], signalements: [], suivi: { actif: true },
                reglages: { ouvertes: true, quota: 3000, message: null, delai_paiement_heures: 48 }, refuses: [],
@@ -265,6 +308,8 @@
       // Démonstration ouverte avant l'arrivée du CMCI : on l'ajoute
       if (!memoire.organisations.some((o) => o.id === 'org-cmci')) memoire.organisations.unshift(exemplesOrganisations()[0]);
       if (!memoire.evenements.some((e) => e.id === 'ev-cmci-2027')) memoire.evenements.push(exempleCmci());
+      if (!memoire.organisations.some((o) => o.id === 'org-sylvester')) memoire.organisations.push(ORG_SYLVESTER);
+      if (!memoire.evenements.some((e) => e.id === 'ev-noel-amis-2026')) memoire.evenements.push(exempleNoel());
       return memoire;
     }
     function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* mémoire seule */ } }
@@ -412,6 +457,9 @@
         lire().staff = true; ecrire(); return attendre(true);
       },
       deconnexion: async () => { lire().staff = false; ecrire(); },
+      sessionCompte: async () => attendre(lire().staff ? { email: 'demo@odyssee-env.org' } : null),
+      definirMotDePasse: async (mdp) => { if (String(mdp).length < 8) throw erreur('Mot de passe trop faible : au moins 8 caractères.'); lire().staff = true; ecrire(); return attendre(null); },
+      envoyerLienMotDePasse: async () => attendre(null),
       session: async () => attendre(!!lire().staff),
       inscriptions: async () => { exigerStaff(); return attendre(lire().inscriptions.slice().reverse()); },
       dons: async () => { exigerStaff(); return attendre(lire().dons.slice().reverse()); },
@@ -704,6 +752,7 @@
         d.candidatures.push(c); ecrire(); return attendre(c.reference);
       },
       evenementsAdmin: async () => { exigerStaff(); return attendre(lire().evenements.slice().reverse()); },
+      organisationsAdmin: async () => { exigerStaff(); return attendre(lire().organisations.slice()); },
       participations: async () => { exigerStaff(); return attendre(lire().participations.slice().reverse()); },
       candidatures: async () => { exigerStaff(); return attendre(lire().candidatures.slice().reverse()); },
       groupesAdmin: async () => { exigerStaff(); return attendre(lire().groupes.slice()); },
