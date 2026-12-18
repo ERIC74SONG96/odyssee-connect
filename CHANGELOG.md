@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Une seule connexion pour la console et les espaces organisateurs
+- Corrigé : après s'être connecté dans la console (super-admin), « Gérer » un événement redemandait de se connecter si son espace organisateur avait été ouvert avant (droits « non connecté » mémorisés). Toute connexion ou déconnexion efface désormais ces droits mémorisés ; le super-admin arrive directement dans l'espace, avec l'onglet « Équipe ».
+
 ### Espace organisateur : onglet « Équipe »
 - Le responsable et les administrateurs d'une organisation (et l'équipe Odyssée) voient, dans l'espace organisateur de chaque événement, qui fait partie de l'équipe (e-mail et rôle) et les invitations en attente. Lecture seule : ajouter ou retirer quelqu'un reste réservé au super-admin, avec double authentification. Consultation journalisée.
 - Migration : `029_equipe_dans_espace_organisateur.sql` (fonction `org_equipe`).
