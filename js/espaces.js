@@ -1,5 +1,5 @@
 /*
- * Odyssée Connect · espaces des organisations (« application dans l'application »)
+ * Odyssée Event-Connect · espaces des organisations (« application dans l'application »)
  *
  * Un espace = un événement d'une organisation (L'Odyssée, un club, une école…)
  * qui regroupe plusieurs activités : webinaire, hackathon, course, atelier…
@@ -96,7 +96,7 @@ window.ODC_ESPACES = function (x) {
     const org = esp.organisation;
     const apropos = `<div class="carte pile" style="gap:8px">${esp.resume ? `<b>${esc(esp.resume)}</b>` : ''}${esp.description ? `<p style="margin:0;white-space:pre-line">${esc(esp.description)}</p>` : ''}
           <p class="note" style="margin:0">Organisé par ${esc(org.nom)}${org.site_web ? ` · <a href="${esc(org.site_web)}" rel="noopener" target="_blank">site web</a>` : ''}</p></div>`;
-    const pied = '<p class="note" style="text-align:center;margin:6px 0 0">Espace propulsé par Odyssée Connect</p>';
+    const pied = '<p class="note" style="text-align:center;margin:6px 0 0">Espace propulsé par Odyssée Event-Connect</p>';
     if (onglet === 'programme') {
       return `${entete('Programme', accueilRetour, esp.titre)}
         <div class="pad pile">${acts.length ? acts.map((a) => carteActivite(a, esp)).join('') : '<p class="vide">Le programme sera publié bientôt.</p>'}${pied}</div>`;

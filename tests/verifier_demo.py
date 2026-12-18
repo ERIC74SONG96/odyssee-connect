@@ -423,6 +423,90 @@ def main():
             echecs.append(f"organisation : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  organisation : page et événements, création d'un webinaire, lien à partager, inscription, « Rejoindre », lien protégé")
+
+        # Console : le super-admin ajoute un organisateur (e-mail + mot de passe + rôle) sans invitation par e-mail
+        erreurs.clear()
+        page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        carte.locator("button[data-action=adm-equipe]").click(); page.wait_for_timeout(800)
+        fe = carte.locator("form[data-form=adm-equipe]")
+        fe.locator("[name=email]").fill("nouveau@cmci.be"); fe.locator("[name=role]").select_option("admin")
+        fe.locator("button[type=submit]").click(); page.wait_for_timeout(800)
+        err_sans_mdp = fe.locator(".erreur").inner_text()
+        fe.locator("[name=password]").fill("motdepasse-cmci-2027"); fe.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        liste1 = carte.locator(".equipe-ev").inner_text()
+        fe = carte.locator("form[data-form=adm-equipe]")
+        fe.locator("[name=email]").fill("NOUVEAU@cmci.be"); fe.locator("[name=role]").select_option("scanner")
+        fe.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        liste2 = carte.locator(".equipe-ev").inner_text()
+        carte.locator("button[data-action=adm-equipe-retirer-demande]").first.click(); page.wait_for_timeout(400)
+        page.locator("button[data-action=adm-equipe-retirer]").click(); page.wait_for_timeout(1200)
+        liste3 = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator(".equipe-ev").inner_text()
+        mdp_visible = "motdepasse-cmci-2027" in page.content()
+        if "mot de passe" not in err_sans_mdp.lower():
+            echecs.append(f"équipe : nouveau compte sans mot de passe accepté ({err_sans_mdp!r})")
+        elif "nouveau@cmci.be" not in liste1 or "Administrateur" not in liste1:
+            echecs.append(f"équipe : ajout non visible ({liste1!r})")
+        elif "Accueil des invités" not in liste2 or liste2.count("nouveau@cmci.be") != 1:
+            echecs.append(f"équipe : changement de rôle d'un compte existant ({liste2!r})")
+        elif "nouveau@cmci.be" in liste3:
+            echecs.append("équipe : retrait sans effet")
+        elif mdp_visible:
+            echecs.append("équipe : le mot de passe saisi reste affiché dans la page")
+        elif erreurs:
+            echecs.append(f"équipe : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  équipe : le super-admin crée un accès (e-mail + mot de passe + rôle), change le rôle, retire, sans invitation")
+
+        # Invitation par lien : la personne crée elle-même son compte, puis le lien ne resert plus
+        erreurs.clear()
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        fi = carte.locator("form[data-form=adm-invitation]")
+        fi.locator("[name=role]").select_option("scanner"); fi.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        url_inv = carte.locator(".equipe-ev input.champ-lien").input_value() if carte.locator(".equipe-ev input.champ-lien").count() else ""
+        en_attente = carte.locator("button[data-action=adm-invitation-annuler]").count()
+        p2 = page.context.new_page(); p2.on("pageerror", lambda e: erreurs.append(str(e))); p2.route("**/js/config.js*", config_demo)
+        bienvenue = ""; reutilise = ""; adresse_propre = False
+        if "?invitation=" in url_inv:
+            # La personne invitée n'est pas connectée : on ferme la session de démonstration du super-admin.
+            p2.goto(f"{URL}#accueil"); p2.wait_for_timeout(800)
+            p2.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = false; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+            p2.goto(url_inv); p2.wait_for_timeout(1500)
+            adresse_propre = "invitation=" not in p2.url
+            intro = p2.inner_text("main") if p2.locator("main").count() else p2.inner_text("body")
+            fr = p2.locator("form[data-form=rej-creer]")
+            if fr.count():
+                fr.locator("[name=email]").fill("accueil@cmci.be"); fr.locator("[name=mdp]").fill("Bienvenue-2027"); fr.locator("[name=mdp2]").fill("Bienvenue-2027")
+                fr.locator("button[type=submit]").click(); p2.wait_for_timeout(1500)
+                bienvenue = p2.inner_text("body")
+            p3 = page.context.new_page(); p3.route("**/js/config.js*", config_demo); p3.goto(url_inv); p3.wait_for_timeout(1500)
+            reutilise = p3.inner_text("body"); p3.close()
+        p2.close()
+        # Annulation d'une 2e invitation : le code 2FA saisi est transmis (step-up) puis l'invitation disparaît
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        fi = carte.locator("form[data-form=adm-invitation]"); fi.locator("[name=role]").select_option("lecteur"); fi.locator("button[type=submit]").click(); page.wait_for_timeout(1000)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        avant_annul = carte.locator("button[data-action=adm-invitation-annuler]").count()
+        carte.locator("form[data-form=adm-invitation] [name=code_mfa]").fill("123456")
+        carte.locator("button[data-action=adm-invitation-annuler]").first.click(); page.wait_for_timeout(1000)
+        apres_annul = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator("button[data-action=adm-invitation-annuler]").count()
+        if avant_annul != apres_annul + 1:
+            echecs.append(f"invitation : annulation sans effet ({avant_annul} → {apres_annul})")
+        if "?invitation=" not in url_inv or en_attente != 1:
+            echecs.append(f"invitation : lien non créé ou absent des invitations en attente ({url_inv!r}, {en_attente})")
+        elif not adresse_propre:
+            echecs.append("invitation : le jeton reste dans l'adresse")
+        elif "Bienvenue dans l'équipe" not in bienvenue or "accueil des invités" not in bienvenue:
+            echecs.append(f"invitation : création du compte et accès non confirmés ({bienvenue[:200]!r})")
+        elif "déjà été utilisé" not in reutilise:
+            echecs.append(f"invitation : le lien resert ({reutilise[:200]!r})")
+        elif erreurs:
+            echecs.append(f"invitation : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  invitation : lien créé (WhatsApp / e-mail), la personne crée son compte, accès activé, lien à usage unique")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

@@ -1,5 +1,5 @@
 /*
- * Odyssée Connect · page d'une organisation et création d'événements
+ * Odyssée Event-Connect · page d'une organisation et création d'événements
  *
  *   #organisation/<slug>        : les événements publiés de l'organisation ;
  *   #organisation/<slug>/creer  : un responsable (owner/admin) de l'organisation,
@@ -136,7 +136,7 @@ window.ODC_CREATION = function (x) {
         <a class="btn j" href="#event/${encodeURIComponent(f.slug)}">Voir la page de l'événement</a>
         <a class="btn contour" href="#event/${encodeURIComponent(f.slug)}/organisateur">Espace organisateur : inscrits, textes, couleurs</a>
         <div class="carte pile" style="gap:6px"><b>Aller plus loin</b>
-          <span class="note">Cette page suit le modèle simple d'Odyssée Connect. Pour un design sur mesure (visuels, programme détaillé, intervenants, enregistrement du webinaire…), demandez à L'Odyssée : nous l'améliorons avec vous.</span></div>
+          <span class="note">Cette page suit le modèle simple d'Odyssée Event-Connect. Pour un design sur mesure (visuels, programme détaillé, intervenants, enregistrement du webinaire…), demandez à L'Odyssée : nous l'améliorons avec vous.</span></div>
         <a class="lien-equipe" href="#organisation/${encodeURIComponent(c.slug)}/creer" data-action="cre-nouveau">Créer un autre événement</a>
       </div>`;
   }

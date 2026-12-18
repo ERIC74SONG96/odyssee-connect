@@ -1,5 +1,5 @@
 /*
- * Odyssée Connect · mot de passe de l'équipe et des organisateurs
+ * Odyssée Event-Connect · mot de passe de l'équipe et des organisateurs
  *
  * - Invitation (Supabase « Send invitation ») : la personne clique le lien de
  *   l'e-mail, revient sur l'appli connectée (#access_token=…&type=invite) et
@@ -16,7 +16,9 @@ window.ODC_MOTDEPASSE = function (x) {
   const h = String(window.ODC_HASH_INITIAL || location.hash).replace('#', '');
   const p = new URLSearchParams(h.indexOf('=') > -1 ? h : '');
   const q = new URLSearchParams(location.search);   // flux PKCE : ?code=… (ou ?error=…)
-  const lien = (p.get('access_token') || p.get('error_code') || /^(invite|recovery)$/.test(p.get('type') || '') || q.get('code') || q.get('error_code'))
+  // Retour d'une confirmation d'inscription par invitation d'équipe : géré par js/rejoindre.js.
+  const parInvitation = !!window.ODC_INVITATION && p.get('type') !== 'recovery';
+  const lien = !parInvitation && (p.get('access_token') || p.get('error_code') || /^(invite|recovery)$/.test(p.get('type') || '') || q.get('code') || q.get('error_code'))
     ? { type: p.get('type') || q.get('type') || '', erreur: p.get('error_code') || p.get('error') || q.get('error_code') || q.get('error') || null } : null;
 
   // Vrai tant que l'écran du mot de passe doit rester affiché (adresse encore

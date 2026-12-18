@@ -1,11 +1,22 @@
 /*
- * Odyssée Connect · accès aux données
+ * Odyssée Event-Connect · accès aux données
  * Deux moteurs avec les mêmes fonctions :
  *  - Supabase (production) quand config.supabaseUrl est rempli ;
  *  - Démonstration (navigateur) sinon.
  */
 (function () {
   const C = window.ODC_CONFIG; // absent si js/config.js n'a pas pu être chargé
+  // Lien d'invitation d'équipe « ?invitation=<jeton> » : gardé pour la durée de l'onglet (il survit au
+  // retour de l'e-mail de confirmation), puis retiré de l'adresse.
+  try {
+    const q = new URLSearchParams(location.search); const inv = q.get('invitation');
+    if (inv && /^[0-9a-f]{64}$/.test(inv)) sessionStorage.setItem('odc_invitation', inv);
+    if (q.has('invitation')) {   // le jeton ne reste pas dans l'adresse (historique, captures d'écran) ; ?code= (PKCE) et #… sont gardés
+      q.delete('invitation'); const r = q.toString();
+      history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash);
+    }
+    window.ODC_INVITATION = sessionStorage.getItem('odc_invitation') || null;
+  } catch (e) { window.ODC_INVITATION = null; }
   const chiffres = (t) => String(t || '').replace(/\D/g, '');
   // Fin de validité des billets QR, identique à _fin_billets (migration 025) : instant (ms) du lendemain du dernier jour à 06:00 à Bruxelles, heure d'été comprise (Intl), ou null.
   function finBillets(e) {
@@ -43,6 +54,16 @@
       if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Connexion impossible. Vérifiez votre réseau et réessayez.';
       return m.replace(/^.*?ERROR:\s*/, '');
     }
+    // Double authentification « fraîche » (step-up) avant d'ajouter ou de retirer un membre d'équipe.
+    async function confirmerMfa(code) {
+      const c = String(code || '').replace(/\s/g, ''); if (!c) return;
+      if (!/^\d{6}$/.test(c)) throw erreur('Le code de double authentification a 6 chiffres.');
+      const { data: f } = await sb.auth.mfa.listFactors();
+      const totp = ((f && f.totp) || []).find((x) => x.status === 'verified');
+      if (!totp) throw erreur("Activez d'abord la double authentification (application d'authentification) dans Odyris.");
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: c });
+      if (error) throw erreur('Code de double authentification incorrect ou expiré.');
+    }
     async function toutLire(table) {
       const lignes = []; const pas = 1000;
       for (let debut = 0; ; debut += pas) {
@@ -77,6 +98,31 @@
         if (error) throw erreur('Adresse ou mot de passe incorrect.');
       },
       mesOrganisations: async () => (await rpc('mes_organisations')) || [],
+      // Équipe d'un événement (super-admin). Le compte (e-mail + mot de passe) est créé par la
+      // fonction serveur organisation-creer-acces : la clé de service ne quitte jamais le serveur.
+      equipeEvenement: (evenement) => rpc('equipe_evenement', { p_evenement: evenement }),
+      retirerEquipe: (evenement, user) => rpc('retirer_equipe_evenement', { p_evenement: evenement, p_user: user }),
+      confirmerMfa: (code) => confirmerMfa(code),
+      // Invitations d'équipe par lien (migration 027)
+      creerInvitation: async (evenement, role, email, code) => { await confirmerMfa(code); return rpc('creer_invitation_equipe', { p_evenement: evenement, p_role: role, p_email: email || null, p_jours: 7 }); },
+      annulerInvitation: async (id, code) => { await confirmerMfa(code); return rpc('annuler_invitation_equipe', { p_id: id }); },
+      apercuInvitation: (jeton) => rpc('apercu_invitation_equipe', { p_jeton: jeton }),
+      accepterInvitation: (jeton) => rpc('accepter_invitation_equipe', { p_jeton: jeton }),
+      // Les inscriptions publiques sont fermées : le compte est créé par la fonction serveur
+      // invitation-creer-compte, qui exige un lien d'invitation valide puis envoie l'e-mail de confirmation.
+      creerCompteInvite: async (email, mdp, jeton) => {
+        const { data, error } = await sb.functions.invoke('invitation-creer-compte', { body: { jeton, email, password: mdp } });
+        if (error) throw erreur('Service indisponible : réessayez dans un instant.');
+        if (!data || data.ok !== true) { const e = erreur((data && data.error) || 'Création du compte impossible'); e.code = data && data.code; throw e; }
+        return { session: false, renvoye: !!data.renvoye };
+      },
+      creerAccesEquipe: async (p, code) => {
+        if (code) await confirmerMfa(code);
+        const { data, error } = await sb.functions.invoke('organisation-creer-acces', { body: p });
+        if (error) throw erreur('Service indisponible : réessayez dans un instant.');
+        if (!data || data.ok !== true) throw erreur((data && data.error) || 'Ajout impossible');
+        return data;
+      },
       orgCreerEvenement: (org, p) => rpc('org_creer_evenement', { p_org: org, p }),
       orgVisio: (evenement) => rpc('org_visio', { p_evenement: evenement }),
       orgModifierVisio: (evenement, lien) => rpc('org_modifier_visio', { p_evenement: evenement, p_lien: lien || null }),
@@ -486,7 +532,61 @@
       compteConnecte: async () => attendre(lire().staff ? 'demo@odyssee-env.org' : null),
       connexionCompte: async (email, mdp) => {
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
-        lire().staff = true; ecrire(); return attendre(null);
+        lire().staff = true; lire().compteInvite = String(email || '').trim().toLowerCase(); ecrire(); return attendre(null);
+      },
+      equipeEvenement: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
+        const e = d.evenements.find((x) => x.id === evenement) || {}; const o = d.organisations.find((x) => x.id === e.organisation_id);
+        d.equipe = d.equipe || {};
+        const invitations = (d.invitations || []).filter((i) => i.organisation_id === e.organisation_id && !i.annulee && !i.utilisee).map((i) => ({ id: i.id, role: i.role, email: i.email, expire_le: i.expire_le }));
+        return attendre({ organisation: o ? { id: o.id, slug: o.slug, nom: o.nom } : null, membres: (d.equipe[e.organisation_id] || []).slice(), invitations });
+      },
+      retirerEquipe: async (evenement, user) => {
+        const d = lire(); const e = d.evenements.find((x) => x.id === evenement) || {};
+        d.equipe = d.equipe || {}; d.equipe[e.organisation_id] = (d.equipe[e.organisation_id] || []).filter((m) => m.user_id !== user); ecrire(); return attendre(null);
+      },
+      confirmerMfa: async () => attendre(null),   // démonstration : pas de second facteur réel
+      creerInvitation: async (evenement, role, email) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e || !e.organisation_id) throw erreur('Événement sans organisation active');
+        const jeton = Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+        d.invitations = d.invitations || [];
+        const i = { id: uid(), jeton, organisation_id: e.organisation_id, evenement_id: e.id, role, email: email ? String(email).trim().toLowerCase() : null, expire_le: new Date(Date.now() + 7 * 864e5).toISOString() };
+        d.invitations.push(i); ecrire(); return attendre({ id: i.id, jeton, expire_le: i.expire_le });
+      },
+      annulerInvitation: async (id) => { const d = lire(); const i = (d.invitations || []).find((x) => x.id === id); if (i) i.annulee = true; ecrire(); return attendre(null); },
+      apercuInvitation: async (jeton) => {
+        const d = lire(); const i = (d.invitations || []).find((x) => x.jeton === jeton);
+        if (!i) return attendre({ valide: false, raison: 'invalide' });
+        if (i.annulee) return attendre({ valide: false, raison: 'annulee' });
+        if (i.utilisee) return attendre({ valide: false, raison: 'utilisee' });
+        const o = d.organisations.find((x) => x.id === i.organisation_id) || {}; const e = d.evenements.find((x) => x.id === i.evenement_id) || {};
+        return attendre({ valide: true, role: i.role, email_reserve: !!i.email, organisation: o.nom, evenement: { titre: e.titre, slug: e.slug } });
+      },
+      accepterInvitation: async (jeton) => {
+        const d = lire(); const i = (d.invitations || []).find((x) => x.jeton === jeton && !x.annulee);
+        if (!i || i.utilisee) throw erreur('Invitation invalide ou déjà utilisée');
+        if (!d.compteInvite) throw erreur('Connectez-vous pour accepter l\'invitation');
+        if (i.email && i.email !== d.compteInvite) throw erreur('Cette invitation est réservée à une autre adresse e-mail');
+        d.equipe = d.equipe || {}; const l = d.equipe[i.organisation_id] = d.equipe[i.organisation_id] || [];
+        const m = l.find((x) => x.email === d.compteInvite); if (m) { if (m.role !== 'owner') m.role = i.role; } else l.push({ user_id: uid(), email: d.compteInvite, role: i.role });
+        i.utilisee = true; ecrire();
+        const o = d.organisations.find((x) => x.id === i.organisation_id) || {}; const e = d.evenements.find((x) => x.id === i.evenement_id) || {};
+        return attendre({ role: m ? m.role : i.role, organisation: o.nom, slug: e.slug });
+      },
+      // Démonstration : pas d'e-mail réel ; le compte est considéré comme confirmé tout de suite.
+      creerCompteInvite: async (email) => { const d = lire(); d.compteInvite = email; ecrire(); return attendre({ session: true }); },
+      creerAccesEquipe: async (p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
+        const e = d.evenements.find((x) => x.id === p.evenement_id);
+        if (!e || !e.organisation_id) throw erreur("Cet événement appartient à L'Odyssée : son équipe se gère dans Odyris.");
+        if (!['owner', 'admin', 'scanner', 'lecteur'].includes(p.role)) throw erreur('Rôle invalide');
+        const email = String(p.email || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw erreur('Adresse e-mail invalide');
+        d.equipe = d.equipe || {}; const l = d.equipe[e.organisation_id] = d.equipe[e.organisation_id] || [];
+        d.comptes = d.comptes || []; let cree = false;
+        if (!d.comptes.includes(email)) { if (!p.password) throw erreur('Nouveau compte : choisissez un mot de passe (8 caractères minimum)'); d.comptes.push(email); cree = true; }
+        const m = l.find((x) => x.email === email); if (m) m.role = p.role; else l.push({ user_id: uid(), email, role: p.role });
+        ecrire(); return attendre({ ok: true, cree, compte_existant: !cree, role: p.role });
       },
       // Démonstration : le compte connecté gère toutes les organisations actives.
       mesOrganisations: async () => attendre(lire().staff ? lire().organisations.filter((o) => o.statut === 'active').map((o) => ({ id: o.id, slug: o.slug, nom: o.nom, role: 'owner' })) : []),
