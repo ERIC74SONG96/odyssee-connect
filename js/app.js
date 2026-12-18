@@ -2060,6 +2060,7 @@
         <form data-form="adm-invitation" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
           <div class="grille2"><label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
             <label class="champ">Code 2FA<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label></div>
+          <span class="note" style="margin:0">Le code 2FA sert aussi à annuler une invitation en attente.</span>
           <label class="champ">Réserver à l'adresse <small>facultatif : seule cette adresse pourra utiliser le lien</small><input name="email" type="email" maxlength="254" autocomplete="off"></label>
           <p class="erreur" role="alert"></p>
           <button class="btn contour petit" type="submit">Créer un lien d'invitation</button>
@@ -2957,7 +2958,9 @@
     else if (a === 'adm-onglet') { if (scan) arreterScan(); S.adm.onglet = b.dataset.k; rendre(false); }
     else if (a === 'adm-equipe') { const id = b.dataset.id; S.adm.equipeConf = null; S.adm.equipeEv = S.adm.equipeEv === id ? null : id; if (S.adm.equipeEv) chargerEquipe(id); else majAdm(); }
     else if (a === 'adm-invitation-annuler') {
-      try { await D.annulerInvitation(b.dataset.inv); toast('Invitation annulée : le lien ne fonctionne plus'); } catch (err) { toast(err.message); }
+      const code = (b.closest('.equipe-ev').querySelector('form[data-form=adm-invitation] [name=code_mfa]') || {}).value;
+      try { await D.annulerInvitation(b.dataset.inv, code); toast('Invitation annulée : le lien ne fonctionne plus'); }
+      catch (err) { toast(/double authentification|Reconfirmez/i.test(err.message) ? 'Saisissez votre code 2FA (champ « Code 2FA » ci-dessus) puis annulez.' : err.message); }
       if (S.adm.invitLien) S.adm.invitLien = null; chargerEquipe(b.dataset.id);
     }
     else if (a === 'adm-equipe-retirer-demande') { S.adm.equipeConf = b.dataset.user; majAdm(); }

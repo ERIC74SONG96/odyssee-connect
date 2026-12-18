@@ -85,13 +85,22 @@ do $t$ begin
   begin perform public.creer_invitation_equipe('00000000-0000-0000-0000-000000270e01', 'admin'); raise exception 'ÉCHEC : un owner crée une invitation';
   exception when raise_exception then if sqlerrm not like 'Accès réservé%' then raise; end if; end;
 end $t$;
--- Super-admin sans MFA : refusé ; avec MFA : crée
+-- Super-admin sans MFA : création et annulation refusées ; avec MFA : crée
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000027d1';
 set local request.jwt.aal = 'aal1';
 do $t$ begin
   begin perform public.creer_invitation_equipe('00000000-0000-0000-0000-000000270e01', 'admin'); raise exception 'ÉCHEC : invitation sans MFA';
   exception when raise_exception then if sqlerrm not like '%double authentification%' then raise; end if; end;
+  begin perform public.annuler_invitation_equipe(gen_random_uuid()); raise exception 'ÉCHEC : annulation sans MFA';
+  exception when raise_exception then if sqlerrm not like '%double authentification%' then raise; end if; end;
 end $t$;
+set local request.jwt.aal = 'aal2';
+set local request.jwt.mfa_ts = '1700000000';
+do $t$ begin
+  begin perform public.annuler_invitation_equipe(gen_random_uuid()); raise exception 'ÉCHEC : annulation avec MFA ancienne';
+  exception when raise_exception then if sqlerrm not like '%Reconfirmez%' then raise; end if; end;
+end $t$;
+set local request.jwt.mfa_ts = '';
 set local request.jwt.aal = 'aal2';
 do $t$ declare r jsonb; begin
   r := public.creer_invitation_equipe('00000000-0000-0000-0000-000000270e01', 'admin');
@@ -101,7 +110,7 @@ do $t$ declare r jsonb; begin
   insert into t27 values ('reserve', r ->> 'jeton');
   r := public.creer_invitation_equipe('00000000-0000-0000-0000-000000270e01', 'lecteur');
   insert into t27 values ('annulee', r ->> 'jeton'), ('annulee_id', r ->> 'id');
-  perform public.annuler_invitation_equipe((r ->> 'id')::uuid);
+  perform public.annuler_invitation_equipe((r ->> 'id')::uuid);   -- MFA récente : acceptée
   begin perform public.creer_invitation_equipe('00000000-0000-0000-0000-000000270e01', 'staff'); raise exception 'ÉCHEC : rôle inventé';
   exception when raise_exception then if sqlerrm not like 'Rôle invalide%' then raise; end if; end;
   if jsonb_array_length(public.equipe_evenement('00000000-0000-0000-0000-000000270e01') -> 'invitations') <> 2 then raise exception 'ÉCHEC : invitations en attente'; end if;
@@ -170,6 +179,13 @@ do $t$ begin
   if public.accepter_invitation_equipe((select v from t27 where k = 'pour_owner')) ->> 'role' <> 'owner' then raise exception 'ÉCHEC : owner rétrogradé'; end if;
 end $t$;
 reset role;
+-- Dernier responsable : ni rétrogradé ni retiré par aucun chemin ; suppression de l'organisation possible
+do $t$ begin
+  begin update public.membres_organisation set role = 'admin' where user_id = '00000000-0000-0000-0000-0000000027a2'; raise exception 'ÉCHEC : dernier owner rétrogradé';
+  exception when raise_exception then if sqlerrm not like '%dernier responsable%' then raise; end if; end;
+  begin delete from public.membres_organisation where user_id = '00000000-0000-0000-0000-0000000027a2'; raise exception 'ÉCHEC : dernier owner supprimé';
+  exception when raise_exception then if sqlerrm not like '%dernier responsable%' then raise; end if; end;
+end $t$;
 -- Expiration
 update public.invitations_equipe set expire_le = now() - interval '1 second' where id = (select v from t27 where k = 'libre_id')::uuid;
 do $t$ begin
