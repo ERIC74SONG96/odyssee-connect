@@ -315,6 +315,19 @@ def main():
             echecs.append(f"billets : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  billets QR : inscription, pass, visuel, entrée autorisée, 2e passage refusé, faux pass refusé, référence seule refusée")
+
+        # Console de l'équipe : un pass de 2 personnes scanné une fois = 2 entrés, 1 pass scanné (même règle que pointage_resume)
+        page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        txt = carte.inner_text() if carte.count() else ""
+        if "Tous les événements" not in page.inner_text("#adm-onglets") or not carte.count():
+            echecs.append("console : l'onglet « Tous les événements » ou la carte de la soirée manque")
+        elif not re.search(r"2\s*entrés \(1 pass scanné\)", txt) or not re.search(r"2\s*inscrits \(1 pass\)", txt):
+            echecs.append(f"console : compteurs inattendus pour un pass de 2 personnes : {txt!r}")
+        elif carte.locator("a[href='#event/cmci-nouvel-an-2027/organisateur']").count() != 1:
+            echecs.append("console : bouton « Gérer » absent")
+        else:
+            print("ok  console : tous les événements, pass de groupe compté une fois (2 personnes), bouton Gérer")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
