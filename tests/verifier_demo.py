@@ -628,17 +628,15 @@ def main():
         qr_h = p6.get_attribute(".qr-pass", "data-qr") if p6.locator(".qr-pass").count() else ""
         garder_h = p6.locator("text=Garder mon billet").count()
         visuel_h = p6.locator("a[href$='/cadre']").count()
-        visuel_h = p6.locator("a[href$='/cadre']").count()
+        cartes_h = p6.locator("b", has_text="Dites-le à vos proches").count()
         if visuel_h:
             p6.locator("a[href$='/cadre']").first.click(); p6.wait_for_timeout(1000)
         cadre_h = p6.locator("input[data-cadre-photo]").count()
         p6.close()
-        if not visuel_h or not cadre_h:
-            echecs.append(f"hackathon : « Mon visuel » absent du pass après inscription ({visuel_h}) ou écran du visuel inaccessible ({cadre_h})")
-        if not (qr_h or "").startswith("ODC|B|") or not garder_h:
+        if not visuel_h or not cadre_h or cartes_h != 1:
+            echecs.append(f"hackathon : « Mon visuel » absent ({visuel_h}), écran du visuel inaccessible ({cadre_h}) ou carte « Dites-le à vos proches » ≠ 1 ({cartes_h})")
+        elif not (qr_h or "").startswith("ODC|B|") or not garder_h:
             echecs.append(f"hackathon : le pass n'affiche pas le vrai QR ({(qr_h or '')[:20]!r}) ou pas « Garder mon billet » ({garder_h})")
-        elif not visuel_h:
-            echecs.append("hackathon : pas de bouton « Mon visuel » après l'inscription")
         elif erreurs:
             echecs.append(f"hackathon : erreur JavaScript : {erreurs[0]}")
         else:

@@ -1208,11 +1208,6 @@
           <a class="btn contour petit" href="mailto:?subject=${encodeURIComponent('Mon billet · ' + ((e && e.titre) || ''))}&body=${encodeURIComponent(msg)}">M'envoyer par e-mail</a></div>
         <button class="lien" type="button" data-action="copier-lien" data-lien="${esc(l)}">Copier le lien</button></div>`;
   }
-  // Après l'inscription : le visuel « Je participe / Je suis invité(e) » à partager.
-  function carteVisuel(e) {
-    return `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Créez votre visuel avec votre photo et partagez-le sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
-      <div class="grille2"><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button></div></div>`;
-  }
   function passVisio(x, e) {
     return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
   }
@@ -1354,7 +1349,7 @@
           </div>`,
         pass: () => `${entete('Mon pass', retourEv(e), e.titre)}
           <div class="pad pile">
-            ${deja ? passQR(deja.reference, off ? 'pré-inscription' : 'candidature', off ? 'Pré-inscription enregistrée dans l\'application. Seule la candidature officielle compte pour la sélection.' : 'Candidature enregistrée. Gardez cette référence : l\'équipe peut vous la demander.', deja.jeton, deja.personnes, billetExpire(e)) + (deja.jeton && !billetExpire(e) ? garderBillet(deja, e) : '') + (e.slug && !passe(e) ? carteVisuel(e) : '') : ''}
+            ${deja ? passQR(deja.reference, off ? 'pré-inscription' : 'candidature', off ? 'Pré-inscription enregistrée dans l\'application. Seule la candidature officielle compte pour la sélection.' : 'Candidature enregistrée. Gardez cette référence : l\'équipe peut vous la demander.', deja.jeton, deja.personnes, billetExpire(e)) + (deja.jeton && !billetExpire(e) ? garderBillet(deja, e) : '') : ''}
             ${deja && e.slug && !billetExpire(e) ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Créez votre visuel « ${esc(phraseCadre(e))} » avec votre photo et partagez-le sur votre statut WhatsApp.</span>
               <div class="grille2"><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button></div></div>` : ''}
             ${deja ? officiel : insTab}
