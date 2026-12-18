@@ -431,6 +431,7 @@
           <span style="display:flex;gap:10px;align-items:center;color:var(--rouge)">${I.coeur}<span style="color:var(--encre)">Au profit du Fonds de solidarité environnementale</span></span>
           ${total ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.groupe}<span style="color:var(--encre)">${total.toLocaleString('fr-FR')} inscrit${total > 1 ? 's' : ''}</span></span>` : ''}
         </div>
+        ${new Date(C.evenement.depart) > new Date() ? compte() : ''}
         <h2 class="titre-centre" style="margin-top:6px">Choisissez votre distance</h2>
         ${lignesDistances(d.id, 'distance')}
         <div class="carte pile" style="gap:4px"><b>Tarif ${esc(d.km)}</b><span class="note">${d.tarifs.etudiant === d.tarifs.travailleur ? `${fcfa(d.tarifs.etudiant)} pour tous` : `Étudiants ${fcfa(d.tarifs.etudiant)} · Travailleurs ${fcfa(d.tarifs.travailleur)}`}. Tarifs provisoires jusqu'à la validation de la course.</span></div>
