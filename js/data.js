@@ -101,6 +101,7 @@
       // Équipe d'un événement (super-admin). Le compte (e-mail + mot de passe) est créé par la
       // fonction serveur organisation-creer-acces : la clé de service ne quitte jamais le serveur.
       equipeEvenement: (evenement) => rpc('equipe_evenement', { p_evenement: evenement }),
+      orgEquipe: (evenement) => rpc('org_equipe', { p_evenement: evenement }),
       retirerEquipe: (evenement, user) => rpc('retirer_equipe_evenement', { p_evenement: evenement, p_user: user }),
       confirmerMfa: (code) => confirmerMfa(code),
       // Invitations d'équipe par lien (migration 027)
@@ -533,6 +534,14 @@
       connexionCompte: async (email, mdp) => {
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
         lire().staff = true; lire().compteInvite = String(email || '').trim().toLowerCase(); ecrire(); return attendre(null);
+      },
+      orgEquipe: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = d.evenements.find((x) => x.id === evenement) || {}; const o = d.organisations.find((x) => x.id === e.organisation_id) || {};
+        const ordre = ['owner', 'admin', 'scanner', 'lecteur'];
+        const membres = ((d.equipe || {})[e.organisation_id] || []).map((m) => ({ email: m.email, role: m.role, moi: false })).sort((a, b) => ordre.indexOf(a.role) - ordre.indexOf(b.role));
+        const invitations = (d.invitations || []).filter((i) => i.organisation_id === e.organisation_id && !i.annulee && !i.utilisee).map((i) => ({ role: i.role, expire_le: i.expire_le, reservee: !!i.email }));
+        return attendre({ organisation: o.nom || null, membres, invitations });
       },
       equipeEvenement: async (evenement) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
