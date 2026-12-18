@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Bouton « Se déconnecter » dans le profil
+- Si un compte de l'équipe (super-admin, organisateur, accueil des invités) est connecté sur l'appareil, le profil affiche « Espace de l'équipe · Connecté avec … » et un bouton **Se déconnecter** (ferme la session, la connexion est redemandée).
+- Pour le compte membre (gardé sur le téléphone) : bouton **Se déconnecter de ce téléphone**, avec confirmation, qui efface le profil et les données de l'appareil (les inscriptions aux 10 KM se retrouvent avec la référence et le téléphone).
+- Aucune migration.
+
 ### Console de l'équipe multi-événements
 - L'« Espace organisateurs » de L'Odyssée s'ouvre sur **« Tous les événements »** : une carte par événement (10 KM, hackathons, soirées des organisations…) avec organisateur, date, état (publié, brouillon, terminé), inscrits et présents.
 - Sur chaque carte : **Gérer** (espace organisateur de l'événement, tous droits pour l'équipe), **Accueil des invités**, **Copier le lien organisateur**, **Envoyer sur WhatsApp** (message prérempli, envoyé par vous), **Voir la page publique**.
