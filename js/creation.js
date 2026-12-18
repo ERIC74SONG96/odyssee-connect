@@ -36,7 +36,7 @@ window.ODC_CREATION = function (x) {
     const evs = (S.evs || []).filter((e) => e.rubrique !== 'action' && (slug === 'odyssee' ? !e.organisation_slug || e.organisation_slug === 'odyssee' : e.organisation_slug === slug));
     const nom = slug === 'odyssee' ? "L'Odyssée de l'environnement" : (evs[0] && evs[0].organisation_nom)
       || ((S.cre && S.cre.orgs || []).find((o) => o.slug === slug) || {}).nom || 'Organisation';
-    return { slug, nom, evs };
+    return { slug, nom, evs, connue: slug === 'odyssee' || nom !== 'Organisation' };
   }
 
   // ---------- Page de l'organisation ----------
@@ -47,6 +47,15 @@ window.ODC_CREATION = function (x) {
     const passes = o.evs.filter((e) => (e.date_fin || e.date_debut || '9999') < ajd);
     const carte = (e) => `<a class="carte lien-carte" ${e.slug ? `href="#event/${encodeURIComponent(e.slug)}"` : `href="#evenement" data-action="ouvrir-ev" data-id="${esc(e.id)}"`}>
         <span class="pile" style="gap:2px"><b>${esc(e.titre)}</b><span class="note">${esc(quand(e))}${e.lieu ? ' · ' + esc(e.lieu) : e.ville ? ' · ' + esc(e.ville) : ''}</span></span><span style="color:var(--vert)">${I.fleche}</span></a>`;
+    // Adresse inconnue : aucun événement publié et nom introuvable → on le dit, sans proposer la création en grand.
+    if (S.evs && !o.connue) {
+      return `${entete('Organisation', 'accueil')}
+        <div class="pad pile">
+          <p class="vide" style="margin:0">Organisation introuvable, ou sans événement publié pour le moment. Vérifiez le lien reçu.</p>
+          <a class="btn contour" href="#evenements">Voir les événements</a>
+          <a class="lien-equipe" href="#organisation/${encodeURIComponent(slug)}/creer">Vous en êtes responsable ? Créer son premier événement</a>
+        </div>`;
+    }
     return `${entete(o.nom, 'accueil')}
       <div class="pad pile">
         ${!S.evs ? '<p class="vide">Chargement…</p>' : `

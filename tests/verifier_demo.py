@@ -473,6 +473,25 @@ def main():
         else:
             print("ok  équipe : le super-admin crée un accès (e-mail + mot de passe + rôle), change le rôle, retire, sans invitation")
 
+        # Liens erronés : messages clairs au lieu de l'accueil ou d'une page vide
+        erreurs.clear()
+        page.goto(f"{URL}#event/evenement-qui-n-existe-pas"); page.reload(); page.wait_for_timeout(1800)
+        t_ev = page.locator("main").inner_text()
+        page.goto(f"{URL}#organisation/organisation-inconnue"); page.reload(); page.wait_for_timeout(1800)
+        t_org = page.locator("main").inner_text()
+        page.goto(f"{URL}#organisation/cmci-centre-universitaire"); page.wait_for_timeout(1200)
+        t_ok = page.locator("main").inner_text()
+        if "Événement introuvable" not in t_ev:
+            echecs.append(f"lien erroné : événement inconnu sans message ({t_ev[:120]!r})")
+        elif "Organisation introuvable" not in t_org or "Vous organisez avec" in t_org:
+            echecs.append(f"lien erroné : organisation inconnue mal signalée ({t_org[:160]!r})")
+        elif "introuvable" in t_ok or "Soirée du Nouvel An 2027" not in t_ok:
+            echecs.append(f"lien erroné : une vraie organisation est déclarée introuvable ({t_ok[:160]!r})")
+        elif erreurs:
+            echecs.append(f"lien erroné : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  liens erronés : « Événement introuvable » et « Organisation introuvable », les vraies pages restent intactes")
+
         # Une seule session : espace organisateur ouvert déconnecté, puis connexion console, puis « Gérer »
         erreurs.clear()
         page.goto(f"{URL}#admin"); page.wait_for_timeout(800)
