@@ -306,7 +306,7 @@
   const ORG_SYLVESTER = { id: 'org-sylvester', slug: 'sylvester', nom: 'Sylvester', type: 'autre', logo_url: null, site_web: null, couleur: '#A3121D', couleur_accent: '#F2B33D', statut: 'active' };
   function exemplesOrganisations() {
     return [
-      { id: 'org-cmci', slug: 'cmci-centre-universitaire', nom: 'CMCI Centre Universitaire', type: 'association', logo_url: null, site_web: null, couleur: '#0B2A6B', couleur_accent: '#C9A227', statut: 'active' },
+      { id: 'org-cmci', slug: 'cmci-centre-universitaire', nom: 'CMCI Centre Universitaire Belgique', type: 'association', logo_url: null, site_web: null, couleur: '#0B2A6B', couleur_accent: '#C9A227', statut: 'active' },
       { id: 'org-odyssee', slug: 'odyssee', nom: "L'Odyssée de l'environnement", type: 'association', logo_url: null, site_web: null, couleur: null, couleur_accent: null, statut: 'active' },
       { id: 'org-demo', slug: 'organisation-demo', nom: 'Organisation de démonstration', type: 'club', logo_url: null, site_web: null, couleur: '#4b2a8c', couleur_accent: '#f7c51e', statut: 'active' },
       ORG_SYLVESTER
