@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Audit : liens erronés et sécurité des fonctions utilitaires
+- Un lien d'événement inconnu affiche « Événement introuvable » (au lieu de renvoyer à l'accueil sans explication) ; un lien d'organisation inconnu affiche « Organisation introuvable » au lieu d'une page vide avec « Créer un événement ».
+- Migration : `030_search_path_fonctions_utilitaires.sql` — chemin de recherche fixe pour `_appareil_valide`, `_chiffres`, `_tel_valide`, `_texte` (signalé par le Security Advisor de Supabase). Aucun changement de comportement.
+
 ### Une seule connexion pour la console et les espaces organisateurs
 - Corrigé : après s'être connecté dans la console (super-admin), « Gérer » un événement redemandait de se connecter si son espace organisateur avait été ouvert avant (droits « non connecté » mémorisés). Toute connexion ou déconnexion efface désormais ces droits mémorisés ; le super-admin arrive directement dans l'espace, avec l'onglet « Équipe ».
 
