@@ -473,6 +473,32 @@ def main():
         else:
             print("ok  équipe : le super-admin crée un accès (e-mail + mot de passe + rôle), change le rôle, retire, sans invitation")
 
+        # Onglet « Équipe » de l'espace organisateur : la personne ajoutée y apparaît
+        erreurs.clear()
+        page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        carte.locator("button[data-action=adm-equipe]").click(); page.wait_for_timeout(800)
+        fe = carte.locator("form[data-form=adm-equipe]")
+        fe.locator("[name=email]").fill("responsable@cmci.be"); fe.locator("[name=role]").select_option("owner")
+        fe.locator("[name=password]").fill("motdepasse-cmci-2027"); fe.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); page.reload(); page.wait_for_timeout(1800)
+        onglet = page.locator("button[data-cle=orgOnglet][data-v=equipe]")
+        if onglet.count() != 1:
+            echecs.append("espace organisateur : onglet « Équipe » absent")
+        else:
+            onglet.click(); page.wait_for_timeout(1200)
+            txt = page.locator("main").inner_text()
+            if "responsable@cmci.be" not in txt or "Responsable" not in txt:
+                echecs.append(f"espace organisateur : responsable ajouté invisible dans « Équipe » ({txt[:300]!r})")
+            elif page.locator("[data-action^=adm-equipe-retirer]").count():
+                echecs.append("espace organisateur : l'onglet Équipe permet de retirer (réservé au super-admin)")
+            elif erreurs:
+                echecs.append(f"espace organisateur : erreur JavaScript : {erreurs[0]}")
+            else:
+                print("ok  espace organisateur : l'onglet « Équipe » montre le responsable ajouté, en lecture seule")
+        page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
+        page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator("button[data-action=adm-equipe]").click(); page.wait_for_timeout(800)
+
         # Invitation par lien : la personne crée elle-même son compte, puis le lien ne resert plus
         erreurs.clear()
         carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")

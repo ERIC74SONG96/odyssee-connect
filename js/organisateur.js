@@ -34,7 +34,7 @@ window.ODC_ORGANISATEUR = function (x) {
       </form>`;
   }
   function etat(e) {
-    if (!S.org || S.org.evId !== e.id) { S.org = { evId: e.id, role: undefined, tableau: null, inscrits: null, q: '', confirme: null, edit: null, erreur: null }; S.orgOnglet = 'tableau'; }
+    if (!S.org || S.org.evId !== e.id) { S.org = { evId: e.id, role: undefined, tableau: null, inscrits: null, equipe: undefined, q: '', confirme: null, edit: null, erreur: null }; S.orgOnglet = 'tableau'; }
     if (!S.orgOnglet) S.orgOnglet = 'tableau';
     return S.org;
   }
@@ -47,6 +47,28 @@ window.ODC_ORGANISATEUR = function (x) {
       o.erreur = null;
     } catch (err) { o.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
     if (S.evOnglet === 'organisateur') rendre(false);
+  }
+
+  // ---------- Équipe (lecture seule ; ajouts et retraits : super-admin, console) ----------
+  const ROLES = { owner: 'Responsable', admin: 'Administrateur', scanner: 'Accueil des invités (scan)', lecteur: 'Lecteur (consultation)' };
+  function chargerEquipe(o) {
+    o.equipe = null;
+    // o est l'état de CET événement : si on change d'événement entre-temps, S.org est un autre objet
+    // et la réponse tardive n'est ni affichée ni mélangée à l'événement suivant.
+    D.orgEquipe(o.evId).then((r) => { o.equipe = r; }, (err) => { o.equipe = { erreur: err.utilisateur ? err.message : 'Chargement impossible.' }; })
+      .then(() => { if (S.org === o && S.evOnglet === 'organisateur' && S.orgOnglet === 'equipe') rendre(false); });
+  }
+  function equipe(o) {
+    if (o.equipe === undefined) chargerEquipe(o);
+    const q = o.equipe;
+    if (!q) return '<p class="vide">Chargement…</p>';
+    if (q.erreur) return `<p class="vide">${esc(q.erreur)}</p>`;
+    const membres = (q.membres || []).map((m) => `<div class="org-ligne"><span><b>${esc(m.email)}</b>${m.moi ? ' <em class="note">(vous)</em>' : ''}</span><span class="note">${esc(ROLES[m.role] || m.role)}</span></div>`).join('')
+      || '<p class="note" style="margin:0">Personne pour le moment.</p>';
+    const invit = (q.invitations || []).map((i) => `<div class="org-ligne"><span>${esc(ROLES[i.role] || i.role)}${i.reservee ? ' <em class="note">· réservée à une adresse</em>' : ''}</span><span class="note">expire le ${esc(new Date(i.expire_le).toLocaleDateString('fr-BE'))}</span></div>`).join('');
+    return `<div class="carte pile" style="gap:8px"><b>Équipe de ${esc(q.organisation || 'l\'organisation')}</b>${membres}</div>
+      ${invit ? `<div class="carte pile" style="gap:8px"><b>Invitations en attente</b>${invit}</div>` : ''}
+      <p class="note" style="margin:0">Ces personnes gèrent tous les événements de l'organisation selon leur rôle. Pour ajouter ou retirer quelqu'un, contactez L'Odyssée.</p>`;
   }
 
   function connexion(e) {
@@ -204,12 +226,12 @@ window.ODC_ORGANISATEUR = function (x) {
     }
     const t = o.tableau;
     const onglets = [['tableau', 'Tableau'], ['inscrits', 'Inscrits'], ['programme', 'Programme']];
-    if (peutEcrire()) onglets.push(['espace', 'Espace']);
+    if (peutEcrire()) onglets.push(['espace', 'Espace'], ['equipe', 'Équipe']);
     if (!onglets.some(([k]) => k === S.orgOnglet)) S.orgOnglet = 'tableau';
     let contenu;
     if (o.erreur) contenu = `<p class="vide">${esc(o.erreur)}</p><button class="btn contour" type="button" data-action="org-actualiser">Réessayer</button>`;
     else if (!t) contenu = '<p class="vide">Chargement…</p>';
-    else contenu = { tableau: () => (enLigne(t) ? carteVisio(o) : '') + tableau(e, t), inscrits: () => inscrits(o), programme: () => programme(e, t, o), espace: () => espace(t) }[S.orgOnglet]();
+    else contenu = { tableau: () => (enLigne(t) ? carteVisio(o) : '') + tableau(e, t), inscrits: () => inscrits(o), programme: () => programme(e, t, o), espace: () => espace(t), equipe: () => equipe(o) }[S.orgOnglet]();
     return `${entete('Espace organisateur', retourEv(e), e.titre)}
       <div class="pad pile">
         <span class="note">Connecté comme ${esc({ owner: 'responsable', admin: 'administrateur', lecteur: 'lecteur', staff: "équipe de L'Odyssée" }[o.role] || o.role)}</span>

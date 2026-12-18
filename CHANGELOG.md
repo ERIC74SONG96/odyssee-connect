@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Espace organisateur : onglet « Équipe »
+- Le responsable et les administrateurs d'une organisation (et l'équipe Odyssée) voient, dans l'espace organisateur de chaque événement, qui fait partie de l'équipe (e-mail et rôle) et les invitations en attente. Lecture seule : ajouter ou retirer quelqu'un reste réservé au super-admin, avec double authentification. Consultation journalisée.
+- Migration : `029_equipe_dans_espace_organisateur.sql` (fonction `org_equipe`).
+
 ### Accueil : la catégorie « Webinaires » montre les webinaires
 - Le bouton « Webinaires » de l'accueil n'affichait que les espaces d'organisations (ancien modèle). Il montre désormais les webinaires et tous les événements en ligne à venir (ex. « Bien préparer ma session d'examen »). « Conférences » montre les conférences et forums.
 
