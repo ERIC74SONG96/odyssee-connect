@@ -61,7 +61,7 @@ window.ODC_CREATION = function (x) {
 
   // ---------- Création ----------
   function etat(slug) {
-    if (!S.cre || S.cre.slug !== slug) S.cre = { slug, compte: undefined, orgs: undefined, erreur: null, fait: null, format: 'en_ligne' };
+    if (!S.cre || S.cre.slug !== slug) S.cre = { slug, compte: undefined, orgs: undefined, erreur: null, fait: null, format: 'en_ligne', type: 'webinaire' };
     return S.cre;
   }
 
@@ -94,13 +94,14 @@ window.ODC_CREATION = function (x) {
     return `${entete('Créer un événement', '#organisation/' + c.slug, org.nom)}
       <div class="pad pile">
         <form data-form="cre-evenement" data-org="${esc(org.id)}" class="carte pile" novalidate>
-          <label class="champ">Type<select name="type" data-action-change="cre-type">${TYPES.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+          <label class="champ">Type<select name="type" data-action-change="cre-type">${TYPES.map(([k, t]) => `<option value="${k}" ${c.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <span class="note cre-note-webinaire" ${c.type === 'webinaire' ? '' : 'hidden'}>Un webinaire se fait en ligne. Pour un événement sur place, choisissez « Conférence », « Atelier »…</span>
           <label class="champ">Titre<input name="titre" required maxlength="140" placeholder="Ex. : Webinaire — Réussir sa première année"></label>
           <div class="grille2"><label class="champ">Date<input name="date_debut" type="date" required min="${auj()}"></label>
             <label class="champ">Heure (Bruxelles)<input name="heure_debut" type="time" value="19:00"></label></div>
           <fieldset class="choix-format" style="border:0;padding:0;margin:0;display:flex;gap:16px">
             <label class="case"><input type="radio" name="format" value="en_ligne" data-action-change="cre-format" ${enLigne ? 'checked' : ''}> <span>En ligne</span></label>
-            <label class="case"><input type="radio" name="format" value="presentiel" data-action-change="cre-format" ${enLigne ? '' : 'checked'}> <span>Sur place</span></label>
+            <label class="case"><input type="radio" name="format" value="presentiel" data-action-change="cre-format" ${enLigne ? '' : 'checked'} ${c.type === 'webinaire' ? 'disabled' : ''}> <span>Sur place</span></label>
           </fieldset>
           <div class="pile cre-en-ligne" ${enLigne ? '' : 'hidden'} style="gap:6px">
             <label class="champ">Lien Zoom, Google Meet ou Teams<input name="lien_visio" type="url" inputmode="url" maxlength="500" placeholder="https://meet.google.com/…"></label>
@@ -165,7 +166,7 @@ window.ODC_CREATION = function (x) {
         (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Lien copié'), () => toast(url));
         return true;
       }
-      case 'cre-nouveau': if (S.cre) { S.cre.fait = null; S.cre.format = 'en_ligne'; } rendre(true); return true;
+      case 'cre-nouveau': if (S.cre) { S.cre.fait = null; S.cre.format = 'en_ligne'; S.cre.type = 'webinaire'; } rendre(true); return true;
       default: return false;
     }
   }
@@ -175,7 +176,11 @@ window.ODC_CREATION = function (x) {
       f.querySelector('.cre-en-ligne').hidden = !enLigne; f.querySelector('.cre-presentiel').hidden = enLigne; return true;
     }
     if (t.dataset.actionChange === 'cre-type') {
-      const f = t.form; const r = f.querySelector(`input[name=format][value=${t.value === 'webinaire' ? 'en_ligne' : 'presentiel'}]`);
+      // Webinaire ⇒ toujours en ligne (« Sur place » désactivé) ; les autres types : au choix.
+      const f = t.form; const web = t.value === 'webinaire'; if (S.cre) S.cre.type = t.value;
+      const surPlace = f.querySelector('input[name=format][value=presentiel]'); surPlace.disabled = web;
+      f.querySelector('.cre-note-webinaire').hidden = !web;
+      const r = f.querySelector(`input[name=format][value=${web ? 'en_ligne' : 'presentiel'}]`);
       if (r && !r.checked) { r.checked = true; change(r); }
       return true;
     }
@@ -190,7 +195,7 @@ window.ODC_CREATION = function (x) {
     }
     if (type === 'cre-evenement') {
       const c = S.cre; if (!c) return true;
-      const enLigne = v.format !== 'presentiel';
+      const enLigne = v.type === 'webinaire' || v.format !== 'presentiel';
       if (!String(v.titre || '').trim()) return echec('Indiquez le titre.'), true;
       if (!v.date_debut) return echec('Indiquez la date.'), true;
       if (enLigne && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(String(v.lien_visio || '').trim())) return echec('Collez le lien Zoom, Google Meet ou Teams (il commence par https://).'), true;
