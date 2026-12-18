@@ -10,7 +10,6 @@
   // Phrase selon le type d'événement
   const PHRASES = {
     soiree: 'JE SUIS INVITÉ(E) !', course: 'JE COURS !', hackathon: 'JE PARTICIPE !', atelier: 'JE PARTICIPE !',
-    forum: "J'Y SERAI !", conference: "J'Y SERAI !", webinaire: 'JE ME CONNECTE !',
     collecte: "J'AGIS !", reboisement: "J'AGIS !", recyclage: "J'AGIS !", sensibilisation: "J'AGIS !"
   };
   const phrase = (type) => PHRASES[type] || 'JE SUIS INVITÉ(E) !';
