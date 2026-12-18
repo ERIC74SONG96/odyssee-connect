@@ -1350,6 +1350,8 @@
         pass: () => `${entete('Mon pass', retourEv(e), e.titre)}
           <div class="pad pile">
             ${deja ? passQR(deja.reference, off ? 'pré-inscription' : 'candidature', off ? 'Pré-inscription enregistrée dans l\'application. Seule la candidature officielle compte pour la sélection.' : 'Candidature enregistrée. Gardez cette référence : l\'équipe peut vous la demander.', deja.jeton, deja.personnes, billetExpire(e)) + (deja.jeton && !billetExpire(e) ? garderBillet(deja, e) : '') : ''}
+            ${deja && e.slug && !billetExpire(e) ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Créez votre visuel « ${esc(phraseCadre(e))} » avec votre photo et partagez-le sur votre statut WhatsApp.</span>
+              <div class="grille2"><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button></div></div>` : ''}
             ${deja ? officiel : insTab}
           </div>`
       };
@@ -1383,8 +1385,10 @@
       if (S.partFaite === e.id) action = e.rubrique === 'action'
         ? `<div class="info">${I.ok}<span>C'est noté ! Référence <span class="ref">${esc(deja ? deja.reference : '')}</span>. L'équipe vous contactera avant l'action.</span></div>`
         : enLigne ? `${blocVisio(e)}<div class="info">${I.ok}<span>Inscription confirmée ! Le jour J, touchez « Rejoindre le webinaire » pour vous connecter. Le bouton reste aussi dans « Mon pass ».</span></div>
+           ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel pour mon statut</a>` : ''}
            <button class="btn contour" type="button" data-action="part-autre">Inscrire une autre personne</button>`
         : `<div class="info">${I.ok}<span>Inscription confirmée ! Votre pass QR est ci-dessus : présentez-le à l'entrée.</span></div>
+           ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel pour mon statut</a>` : ''}
            <button class="btn contour" type="button" data-action="part-autre">Inscrire une autre personne</button>`;
       else if (plein) action = `<div class="info j">${I.info}<span>Complet. Suivez les actualités pour la prochaine date.</span></div>`;
       else action = `${deja && enLigne ? blocVisio(e) : ''}${deja ? `<div class="info">${I.ok}<span>Vous êtes inscrit (${esc(deja.reference)}). Vous pouvez inscrire une autre personne.</span></div>` : ''}
