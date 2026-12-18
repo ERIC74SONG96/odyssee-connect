@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Accueil : la catégorie « Webinaires » montre les webinaires
+- Le bouton « Webinaires » de l'accueil n'affichait que les espaces d'organisations (ancien modèle). Il montre désormais les webinaires et tous les événements en ligne à venir (ex. « Bien préparer ma session d'examen »). « Conférences » montre les conférences et forums.
+
 ### Visuel : « JE SUIS INVITÉ ! » ou « JE SUIS INVITÉE ! »
 - Plus d'écriture « INVITÉ(E) » : sur l'écran « Mon visuel », deux boutons **Je suis invité / Je suis invitée** ; le bandeau s'accorde (« JE SUIS INVITÉ ! » ou « JE SUIS INVITÉE ! ») et le choix est mémorisé sur le téléphone. Course, hackathon, atelier et actions environnementales gardent leur phrase (« JE COURS ! », « JE PARTICIPE ! », « J'AGIS ! »), sans choix.
 - Textes d'invitation d'équipe reformulés sans « (e) » (« Vous avez reçu une invitation… »).
