@@ -1990,7 +1990,9 @@
         chiffres = `<div class="stat"><b>${act.length}</b><span>inscrits</span></div><div class="stat"><b>${act.filter((i) => i.statut === 'paye').length}</b><span>payés</span></div>`;
       } else {
         const ps = (A.par || []).filter((p) => p.evenement_id === e.id && p.statut !== 'annule');
-        chiffres = `<div class="stat"><b>${somme(ps)}</b><span>inscrits</span></div><div class="stat"><b>${somme(ps.filter((p) => p.arrivee_le || p.statut === 'present'))}</b><span>présents</span></div>`;
+        // Même règle que pointage_resume (021) : un pass de groupe scanné fait entrer tout le groupe.
+        const scannes = ps.filter((p) => p.arrivee_le);
+        chiffres = `<div class="stat"><b>${somme(ps)}</b><span>inscrits (${ps.length} pass)</span></div><div class="stat"><b>${somme(scannes)}</b><span>entrés (${scannes.length} pass scanné${scannes.length > 1 ? 's' : ''})</span></div>`;
       }
       const msg = `Bonjour, voici ton espace organisateur pour « ${e.titre} » dans Odyssée Connect : ${e.slug ? lienOrganisateur(e) : ''}\nConnecte-toi avec l'adresse e-mail que tu nous as donnée (mot de passe oublié ? le lien est sous le formulaire de connexion).`;
       return `<article class="carte pile adm-ev" style="gap:8px">
