@@ -1,8 +1,9 @@
 // Vérifie que l'appli calcule la fin des billets exactement comme la base (025 : lendemain du
 // dernier jour à 06:00, Europe/Brussels), y compris aux passages à l'heure d'été et d'hiver.
 'use strict';
-const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
-const code = src.slice(src.indexOf('  function finBillets(e)'), src.indexOf('  function passQR('));
+// La même fonction sert à l'appli (masquer le QR) et au mode démonstration (js/data.js).
+const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'data.js'), 'utf8');
+const code = src.slice(src.indexOf('  function finBillets(e)'), src.indexOf('  const finBilletsDemo'));
 const finBillets = new Function(code + '; return finBillets;')();
 const cas = [ // valeurs calculées par PostgreSQL : ((d + 1)::timestamp + '6 hours') at time zone 'Europe/Brussels'
   ['2026-12-24', '2026-12-25T05:00:00.000Z'], ['2027-08-21', '2027-08-22T04:00:00.000Z'],
