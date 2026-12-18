@@ -94,7 +94,11 @@
       connexionEquipe: async (email, mdp, evenement) => {
         const { error } = await sb.auth.signInWithPassword({ email, password: mdp });
         if (error) throw erreur('Adresse ou mot de passe incorrect.');
-        const role = await rpc('mon_role_evenement', { p_evenement: evenement });
+        let role;
+        try { role = await rpc('mon_role_evenement', { p_evenement: evenement }); } catch (e) {
+          // Repli tant que la migration 023 n'est pas appliquée : seule l'équipe Odyssée passe (comme avant).
+          role = (await rpc('est_staff').catch(() => false)) ? 'staff' : null;
+        }
         if (!role) { await sb.auth.signOut(); throw erreur("Ce compte n'a pas accès à cet événement."); }
         return role;
       },
