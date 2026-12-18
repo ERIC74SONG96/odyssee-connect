@@ -211,6 +211,8 @@
       orgTableau: (evenement) => rpc('org_tableau', { p_evenement: evenement }),
       orgInscrits: (evenement, recherche) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: 0 }),
       orgAnnuler: (evenement, ref) => rpc('org_annuler_inscription', { p_evenement: evenement, p_reference: ref }),
+      orgRenvoyerBillet: (evenement, ref) => rpc('org_renvoyer_billet', { p_evenement: evenement, p_reference: ref }),
+      billetPublic: (ref, jeton) => rpc('billet_public', { p_reference: ref, p_jeton: jeton }),
       orgModifierEspace: (evenement, p) => rpc('org_modifier_espace', { p_evenement: evenement, p }),
       enregistrerActivite: (p) => rpc('enregistrer_activite', { p }),
       supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
@@ -881,6 +883,21 @@
         const titre = (id) => { const a = d.activites.find((x) => x.id === id); return a ? a.titre : null; };
         return attendre({ total: l.length, lignes: l.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
           email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null })) });
+      },
+      orgRenvoyerBillet: async (evenement, ref) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const p = d.participations.find((x) => x.evenement_id === evenement && x.reference === String(ref).trim().toUpperCase());
+        if (!p) throw erreur('Inscription introuvable');
+        if (p.statut === 'annule') throw erreur('Cette inscription est annulée : pas de billet à renvoyer');
+        const b = new Uint8Array(32); crypto.getRandomValues(b); p.jeton_demo = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); ecrire();
+        return attendre({ reference: p.reference, jeton: p.jeton_demo, prenom: p.prenom, telephone: p.telephone, email: p.email || null });
+      },
+      billetPublic: async (ref, jeton) => {
+        const d = lire(); const p = d.participations.find((x) => x.reference === String(ref || '').trim().toUpperCase() && x.jeton_demo && x.jeton_demo === jeton);
+        if (!p) return attendre({ valide: false });
+        const e = d.evenements.find((x) => x.id === p.evenement_id) || {};
+        return attendre({ valide: true, reference: p.reference, prenom: p.prenom, personnes: p.personnes, annule: p.statut === 'annule', present: !!p.arrivee_le,
+          evenement: { id: e.id, slug: e.slug || null, titre: e.titre } });
       },
       orgAnnuler: async (evenement, ref) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');

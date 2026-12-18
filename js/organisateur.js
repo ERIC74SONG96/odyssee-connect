@@ -142,9 +142,32 @@ window.ODC_ORGANISATEUR = function (x) {
           ${peutEcrire() && p.statut !== 'annule' ? (o.confirme === p.reference
             ? `<span style="display:flex;gap:8px"><button class="btn r petit" type="button" data-action="org-annuler" data-ref="${esc(p.reference)}">Confirmer l'annulation</button><button class="btn contour petit" type="button" data-action="org-annuler-non">Garder</button></span>`
             : `<button class="lien-btn" type="button" data-action="org-annuler-demande" data-ref="${esc(p.reference)}">Annuler cette inscription</button>`) : ''}
+          ${peutEcrire() && p.statut !== 'annule' ? renvoi(o, p) : ''}
         </article>`;
       }).join('') : '<p class="vide">Aucune inscription pour le moment.</p>'}
       <p class="note">Ces données ne servent qu'à l'organisation de l'événement. Chaque consultation est enregistrée.</p>`;
+  }
+
+  // ---------- Renvoyer le billet (personne qui a perdu son QR) ----------
+  // Un NOUVEAU QR est créé côté serveur : l'ancien ne passe plus à l'entrée (utile si le téléphone est perdu).
+  function renvoi(o, p) {
+    const r = o.renvoye && o.renvoye.reference === p.reference ? o.renvoye : null;
+    if (r) {
+      const lien = location.origin + location.pathname.replace(/index\.html$/, '') + '#billet/' + encodeURIComponent(r.reference) + '/' + r.jeton;
+      const msg = `Bonjour ${r.prenom || ''}, voici votre billet : ouvrez ce lien sur votre téléphone pour afficher votre QR code d'entrée. ${lien}`;
+      const tel = String(r.telephone || '').replace(/[^\d+]/g, '');
+      const wa = /^\+|^00/.test(tel) ? tel.replace(/^\+|^00/, '') : '';   // numéro international seulement ; sinon WhatsApp demande le contact
+      return `<div class="carte pile" style="gap:8px;background:var(--vert-c)"><b>Nouveau billet prêt pour ${esc(r.prenom || r.reference)}</b>
+          <span class="note">L'ancien QR ne marche plus. Envoyez ce lien à la personne (il lui est personnel).</span>
+          <div class="grille2"><a class="btn wa petit" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
+            ${r.email ? `<a class="btn contour petit" href="mailto:${esc(r.email)}?subject=${encodeURIComponent('Votre billet')}&body=${encodeURIComponent(msg)}">Envoyer par e-mail</a>` : `<button class="btn contour petit" type="button" data-action="copier-lien" data-lien="${esc(lien)}">Copier le lien</button>`}</div>
+          ${r.email ? `<button class="lien" type="button" data-action="copier-lien" data-lien="${esc(lien)}">Copier le lien</button>` : ''}</div>`;
+    }
+    if (o.renvoiDemande === p.reference) {
+      return `<span class="note">Un nouveau QR sera créé et l'ancien ne marchera plus.</span>
+        <span style="display:flex;gap:8px"><button class="btn petit" type="button" data-action="org-renvoyer" data-ref="${esc(p.reference)}">Créer le nouveau billet</button><button class="btn contour petit" type="button" data-action="org-renvoyer-non">Garder</button></span>`;
+    }
+    return `<button class="lien-btn" type="button" data-action="org-renvoyer-demande" data-ref="${esc(p.reference)}">Renvoyer le billet (QR perdu)</button>`;
   }
 
   // ---------- Programme ----------
@@ -267,6 +290,13 @@ window.ODC_ORGANISATEUR = function (x) {
       case 'org-annuler-demande': case 'org-supprimer-demande': o.confirme = b.dataset.ref || b.dataset.id; rendre(false); return true;
       case 'org-annuler-non': o.confirme = null; rendre(false); return true;
       case 'org-annuler': act(() => D.orgAnnuler(o.evId, b.dataset.ref)); return true;
+      case 'org-renvoyer-demande': o.renvoiDemande = b.dataset.ref; o.renvoye = null; rendre(false); return true;
+      case 'org-renvoyer-non': o.renvoiDemande = null; rendre(false); return true;
+      case 'org-renvoyer':
+        Promise.resolve(D.orgRenvoyerBillet(o.evId, b.dataset.ref))
+          .then((r) => { o.renvoye = r; o.renvoiDemande = null; o.erreur = null; rendre(false); })
+          .catch((err) => { o.renvoiDemande = null; o.erreur = err.utilisateur ? err.message : 'Action impossible pour le moment.'; rendre(false); });
+        return true;
       case 'org-supprimer': act(() => D.supprimerActivite(b.dataset.id)); return true;
       case 'org-edit': o.edit = b.dataset.id; o.confirme = null; rendre(false); window.scrollTo(0, 0); return true;
       case 'org-edit-fermer': o.edit = null; rendre(false); return true;
