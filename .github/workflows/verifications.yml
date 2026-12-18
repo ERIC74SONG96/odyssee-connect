@@ -52,3 +52,4 @@ jobs:
           python -m http.server 8765 &
           sleep 2
           python tests/verifier_demo.py
+          python tests/verifier_motdepasse.py
