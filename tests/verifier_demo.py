@@ -616,6 +616,53 @@ def main():
             echecs.append(f"invitation : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  invitation : lien créé (WhatsApp / e-mail), la personne crée son compte, accès activé, lien à usage unique")
+        # Billet retrouvable : lien personnel ouvert sans le billet sur l'appareil, puis renvoi par l'organisateur (ancien lien invalide)
+        erreurs.clear()
+        p5 = page.context.new_page(); p5.on("pageerror", lambda e: erreurs.append(str(e))); p5.route("**/js/config.js*", config_demo)
+        p5.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); p5.wait_for_timeout(800)
+        p5.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = false; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); localStorage.removeItem('odc_parts'); })()""")
+        p5.reload(); p5.wait_for_timeout(1500)
+        f = p5.locator("form[data-form=participation]")
+        f.locator("[name=prenom]").fill("Moussa"); f.locator("[name=nom]").fill("Perdu"); f.locator("[name=telephone]").fill("+32470999055")
+        f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); p5.wait_for_timeout(1500)
+        qr1 = p5.get_attribute(".qr-pass", "data-qr") or ""
+        lien1 = p5.get_attribute("[data-action=copier-lien]", "data-lien") or ""
+        garder = p5.locator("text=Garder mon billet").count()
+        # « Nouveau téléphone » : plus aucun billet sur l'appareil, on ouvre le lien
+        p5.evaluate("localStorage.removeItem('odc_parts')"); p5.goto(f"{URL}#accueil"); p5.reload(); p5.wait_for_timeout(1000)
+        p5.goto(lien1); p5.wait_for_timeout(2000)
+        qr2 = p5.get_attribute(".qr-pass", "data-qr") or ""
+        url_propre = "#billet/" not in p5.url and "/pass" in p5.url
+        # L'organisateur renvoie le billet : nouveau lien, l'ancien ne vaut plus
+        p5.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        p5.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p5.reload(); p5.wait_for_timeout(1500)
+        p5.click("button[data-cle=orgOnglet][data-v=inscrits]"); p5.wait_for_timeout(1200)
+        ligne = p5.locator("article.org-inscrit", has_text="Moussa")
+        ligne.locator("button[data-action=org-renvoyer-demande]").click(); p5.wait_for_timeout(400)
+        p5.locator("article.org-inscrit", has_text="Moussa").locator("button[data-action=org-renvoyer]").click(); p5.wait_for_timeout(1200)
+        ligne = p5.locator("article.org-inscrit", has_text="Moussa")
+        wa = ligne.locator("a.btn.wa").get_attribute("href") if ligne.locator("a.btn.wa").count() else ""
+        lien2 = ligne.locator("[data-action=copier-lien]").first.get_attribute("data-lien") if ligne.locator("[data-action=copier-lien]").count() else ""
+        p5.evaluate("localStorage.removeItem('odc_parts')"); p5.goto(f"{URL}#accueil"); p5.reload(); p5.wait_for_timeout(1000)
+        p5.goto(lien1); p5.wait_for_timeout(1800)
+        ancien = p5.locator("main").inner_text()
+        p5.goto(f"{URL}#accueil"); p5.wait_for_timeout(500); p5.goto(lien2); p5.wait_for_timeout(1800)
+        qr3 = p5.get_attribute(".qr-pass", "data-qr") or ""
+        p5.close()
+        if not qr1.startswith("ODC|B|") or "#billet/" not in lien1 or not garder:
+            echecs.append(f"billet retrouvable : lien personnel absent après inscription ({qr1[:20]!r}, {lien1[:60]!r}, {garder})")
+        elif qr2 != qr1 or not url_propre:
+            echecs.append(f"billet retrouvable : le lien ne remet pas le même QR sur l'appareil ({qr2[:20]!r}) ou l'adresse garde le jeton ({url_propre})")
+        elif "#billet/" not in lien2 or lien2 == lien1 or "wa.me/32470999055" not in (wa or ""):
+            echecs.append(f"billet retrouvable : renvoi par l'organisateur incorrect ({lien2[:60]!r}, {wa[:60] if wa else wa!r})")
+        elif "pas valable" not in ancien:
+            echecs.append(f"billet retrouvable : l'ancien lien marche encore ({ancien[:160]!r})")
+        elif not qr3.startswith("ODC|B|") or qr3 == qr1:
+            echecs.append(f"billet retrouvable : le nouveau lien n'affiche pas le nouveau QR ({qr3[:20]!r})")
+        elif erreurs:
+            echecs.append(f"billet retrouvable : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  billet retrouvable : lien personnel → même QR sur un autre appareil ; renvoi par l'organisateur (WhatsApp) → nouveau QR, ancien lien refusé")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

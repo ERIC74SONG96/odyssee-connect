@@ -1197,6 +1197,17 @@
         ${v && v.message ? `<div class="info j">${I.info}<span>${esc(v.message)}</span></div>` : ''}
       </div>`;
   }
+  // Lien personnel du billet : à s'envoyer (WhatsApp, e-mail) pour le retrouver sur n'importe quel appareil.
+  const lienBillet = (x) => urlAppli() + '#billet/' + encodeURIComponent(x.reference) + '/' + x.jeton;
+  function garderBillet(x, e) {
+    const l = lienBillet(x);
+    const msg = `Mon billet pour « ${(e && e.titre) || x.titre || ''} » (${x.reference}) : ${l}`;
+    return `<div class="carte pile" style="gap:8px"><b>Garder mon billet</b>
+        <span class="note">Ce lien ouvre votre billet sur n'importe quel téléphone (nouveau téléphone, autre navigateur, appli installée). Envoyez-le-vous maintenant. Ne le partagez pas : il donne accès à votre entrée.</span>
+        <div class="grille2"><a class="btn wa petit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">M'envoyer sur WhatsApp</a>
+          <a class="btn contour petit" href="mailto:?subject=${encodeURIComponent('Mon billet · ' + ((e && e.titre) || ''))}&body=${encodeURIComponent(msg)}">M'envoyer par e-mail</a></div>
+        <button class="lien" type="button" data-action="copier-lien" data-lien="${esc(l)}">Copier le lien</button></div>`;
+  }
   function passVisio(x, e) {
     return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
   }
@@ -1432,7 +1443,7 @@
                   <span class="note">Le QR code officiel (celui que l'équipe scanne au retrait du dossard) s'affiche dans « Mon dossard » une fois le paiement confirmé.</span></div>
                   <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
-              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e)))).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
+              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e))) + (x.jeton && !billetExpire(e) ? garderBillet(x, e) : '')).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
                 ${deja && !fini && e.slug ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Partagez l'affiche et votre visuel sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
                   <div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div></div>` : ''}`}
           </div>`
@@ -2610,6 +2621,34 @@
   const CRE = window.ODC_CREATION ? window.ODC_CREATION({ S, D, esc, entete, quand, I, toast: (m) => toast(m), chargerEtat: () => chargerEtat(), rendre: (h) => rendre(h) }) : null;
   V.organisation = () => (CRE ? CRE.vue() : `${entete('Organisation', 'accueil')}<p class="vide">Indisponible.</p>`);
   const REJ = window.ODC_REJOINDRE ? window.ODC_REJOINDRE({ S, D, esc, entete, I, rendre: (h) => rendre(h), route: () => route() }) : null;
+  // Billet ouvert depuis son lien personnel : vérifié par le serveur, puis gardé sur cet appareil.
+  V.billet = () => {
+    const b = S.billetLien || {};
+    if (b.etat === undefined) {
+      b.etat = null;
+      Promise.resolve(D.billetPublic ? D.billetPublic(b.ref, b.jeton) : { valide: false })
+        .then((r) => {
+          b.etat = r || { valide: false };
+          if (r && r.valide && !r.annule) {
+            S.parts = [{ reference: r.reference, jeton: b.jeton, personnes: r.personnes, prenom: r.prenom, evenement_id: r.evenement.id, titre: r.evenement.titre }]
+              .concat(S.parts.filter((x) => x.reference !== r.reference)).slice(0, 50);
+            stockage.ecrire('odc_parts', S.parts);
+            // Adresse propre (le jeton ne reste pas dans l'historique) : on ouvre le pass de l'événement.
+            if (r.evenement.slug) { history.replaceState(null, '', location.pathname + '#event/' + encodeURIComponent(r.evenement.slug) + '/pass'); rendre(true); return; }
+          }
+          if (route() === 'billet') rendre(false);
+        })
+        .catch(() => { b.etat = { erreur: true }; if (route() === 'billet') rendre(false); });
+    }
+    const r = b.etat;
+    const corps = !r ? '<p class="vide">Vérification du billet…</p>'
+      : r.erreur ? `<div class="info j">${I.info}<span>Connexion impossible. Vérifiez votre réseau, puis rouvrez le lien.</span></div>`
+      : !r.valide ? `<div class="info j">${I.info}<span>Ce lien de billet n'est pas valable, ou il a été remplacé par un nouveau. Si l'organisateur vous a renvoyé votre billet, utilisez le lien le plus récent.</span></div>`
+      : r.annule ? `<div class="info j">${I.info}<span>L'inscription ${esc(r.reference)} a été annulée : ce billet n'est plus valable.</span></div>`
+      : passQR(r.reference, r.prenom || r.evenement.titre, null, b.jeton, r.personnes, false);
+    return `${entete('Mon billet', 'accueil')}<div class="pad pile">${corps}<a class="btn contour" href="#evenements">Voir les événements</a></div>`;
+  };
+
   V.rejoindre = () => (REJ ? REJ.vue() : `${entete("Rejoindre l'équipe", 'accueil')}<p class="vide">Indisponible.</p>`);
   const MDP = window.ODC_MOTDEPASSE ? window.ODC_MOTDEPASSE({ S, D, esc, entete, rendre: (h) => rendre(h) }) : null;
   V.motdepasse = () => (MDP ? MDP.vue() : `${entete('Mot de passe', 'accueil')}<p class="vide">Indisponible.</p>`);
@@ -2623,6 +2662,12 @@
     if (h === 'rejoindre' || (window.ODC_INVITATION && (!h || /access_token=|error_code=|type=/.test(h)))) { S.evContext = null; S.evOnglet = null; return 'rejoindre'; }
     if (MDP && MDP.actif(h)) { S.evContext = null; S.evOnglet = null; return 'motdepasse'; }   // retour d'un lien d'invitation
     if (!h && !stockage.lire('odc_vu')) return 'bienvenue';
+    // Lien personnel d'un billet : #billet/<référence>/<jeton> (à garder par la personne, ouvrable sur n'importe quel appareil).
+    if (h.indexOf('billet/') === 0) {
+      const m = h.slice(7).split('/'); let ref = m[0] || ''; try { ref = decodeURIComponent(ref); } catch (e) { /* lien abîmé */ }
+      if (!S.billetLien || S.billetLien.ref !== ref || S.billetLien.jeton !== (m[1] || '')) S.billetLien = { ref, jeton: m[1] || '' };
+      S.evContext = null; S.evOnglet = null; S.evGarde = null; return 'billet';
+    }
     // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
     if (h.indexOf('event/') === 0) {
       const morceaux = h.slice(6).split('/');
@@ -2983,6 +3028,10 @@
       try { await D.confirmerMfa(code); await D.retirerEquipe(b.dataset.id, b.dataset.user); toast('Personne retirée de l\'équipe'); }
       catch (err) { toast(/double authentification|Reconfirmez/i.test(err.message) ? 'Saisissez votre code de double authentification (6 chiffres) puis confirmez.' : err.message); }
       S.adm.equipeConf = null; chargerEquipe(b.dataset.id);
+    }
+    else if (a === 'copier-lien') {
+      const l = b.dataset.lien;
+      (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien copié')).catch(() => toast('Copie impossible. Lien : ' + l));
     }
     else if (a === 'adm-lien-copier') {
       const l = b.dataset.lien;

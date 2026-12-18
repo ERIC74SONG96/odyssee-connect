@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Billet retrouvable sur n'importe quel appareil
+- Après l'inscription, « Garder mon billet » : un lien personnel (#billet/<référence>/<jeton>) à s'envoyer par WhatsApp ou e-mail. Ouvert sur n'importe quel téléphone (nouveau téléphone, autre navigateur, Safari → appli installée), il remet le même QR sur l'appareil ; le jeton ne reste pas dans l'adresse.
+- Espace organisateur → Inscrits : « Renvoyer le billet (QR perdu) » (responsable / administrateur) crée un nouveau QR — l'ancien ne passe plus à l'entrée — et prépare l'envoi par WhatsApp (au numéro de la personne) ou par e-mail. Journalisé.
+- Migration : `031_billet_retrouvable.sql` (`billet_public`, `org_renvoyer_billet`).
+
 ### Invitation ouverte avec un autre compte connecté
 - Quand une invitation réservée à une adresse est ouverte alors qu'un autre compte est connecté, l'écran ne propose plus « Accepter » (refusé par le serveur) : il l'explique et met en avant « Utiliser un autre compte », qui ramène au formulaire de création de compte. Constaté lors du test réel du 18/12.
 
