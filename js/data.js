@@ -71,6 +71,16 @@
       deconnexion: () => sb.auth.signOut(),
       // Adresse du compte d'équipe connecté sur cet appareil (session Supabase), sinon null.
       compteConnecte: async () => { const { data } = await sb.auth.getSession(); return data && data.session ? (data.session.user.email || 'compte de l’équipe') : null; },
+      // Connexion d'un responsable d'organisation (sans exiger le statut d'équipe Odyssée ; la base vérifie les droits ensuite).
+      connexionCompte: async (email, mdp) => {
+        const { error } = await sb.auth.signInWithPassword({ email, password: mdp });
+        if (error) throw erreur('Adresse ou mot de passe incorrect.');
+      },
+      mesOrganisations: async () => (await rpc('mes_organisations')) || [],
+      orgCreerEvenement: (org, p) => rpc('org_creer_evenement', { p_org: org, p }),
+      orgVisio: (evenement) => rpc('org_visio', { p_evenement: evenement }),
+      orgModifierVisio: (evenement, lien) => rpc('org_modifier_visio', { p_evenement: evenement, p_lien: lien || null }),
+      lienVisio: (evenement, jeton) => rpc('lien_visio_participant', { p_evenement: evenement, p_jeton: jeton }),
       // Mot de passe : invitation (premier mot de passe) et « mot de passe oublié »
       // Session issue d'un lien d'e-mail (invitation / mot de passe oublié). getSession() attend la
       // fin de l'initialisation de supabase-js (qui lit le #access_token) ; sinon on attend
@@ -474,6 +484,41 @@
       },
       deconnexion: async () => { lire().staff = false; ecrire(); },
       compteConnecte: async () => attendre(lire().staff ? 'demo@odyssee-env.org' : null),
+      connexionCompte: async (email, mdp) => {
+        if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
+        lire().staff = true; ecrire(); return attendre(null);
+      },
+      // Démonstration : le compte connecté gère toutes les organisations actives.
+      mesOrganisations: async () => attendre(lire().staff ? lire().organisations.filter((o) => o.statut === 'active').map((o) => ({ id: o.id, slug: o.slug, nom: o.nom, role: 'owner' })) : []),
+      orgCreerEvenement: async (org, p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux responsables de cette organisation');
+        if (!d.organisations.some((o) => o.id === org && o.statut === 'active')) throw erreur('Organisation introuvable ou suspendue');
+        if (!p.titre || !p.date_debut) throw erreur('Champ manquant');
+        if ((p.type || 'webinaire') === 'webinaire' && !p.en_ligne) throw erreur('Un webinaire se fait en ligne : choisissez un autre type pour un événement sur place');
+        if (p.en_ligne && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(p.lien_visio || '')) throw erreur('Le lien de visio doit être une adresse https:// complète');
+        const base = String(p.titre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'evenement';
+        const slug = base + '-' + Math.random().toString(16).slice(2, 6);
+        const e = { id: uid(), created_at: new Date().toISOString(), rubrique: 'evenement', type: p.type || 'webinaire', titre: p.titre, resume: p.resume || null, description: p.description || null,
+          date_debut: p.date_debut, date_fin: null, date_texte: p.date_texte || null, heure_debut: p.heure_debut || null, lieu: p.en_ligne ? 'En ligne' : p.lieu, ville: p.en_ligne ? null : (p.ville || null),
+          inscription: 'participation', lien: null, places: p.places ? Number(p.places) : null, publie: true, slug, organisation_id: org,
+          en_ligne: !!p.en_ligne, lien_visio: p.en_ligne ? p.lien_visio : null, dechets_kg: 0, arbres: 0, sensibilises: 0, recycles_kg: 0, bilan: null, modules: {} };
+        d.evenements.push(e); ecrire(); return attendre({ id: e.id, slug });
+      },
+      orgVisio: async (evenement) => { const e = lire().evenements.find((x) => x.id === evenement) || {}; return attendre({ en_ligne: !!e.en_ligne, lien_visio: e.lien_visio || null, heure_debut: e.heure_debut || null }); },
+      orgModifierVisio: async (evenement, lien) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        if (lien && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(lien)) throw erreur('Le lien de visio doit être une adresse https:// complète');
+        const e = d.evenements.find((x) => x.id === evenement); if (e) { e.lien_visio = lien || null; e.en_ligne = !!lien || e.en_ligne; } ecrire(); return attendre(null);
+      },
+      lienVisio: async (evenement, jeton) => {
+        const d = lire(); const e = d.evenements.find((x) => x.id === evenement);
+        if (!e || !e.en_ligne || !e.lien_visio) return attendre({ lien: null, raison: 'pas_de_lien' });
+        const p = d.participations.find((x) => x.evenement_id === evenement && x.jeton_demo === jeton && x.statut !== 'annule');
+        if (!p) return attendre({ lien: null, raison: 'invalide' });
+        if (finBilletsDemo(e)) return attendre({ lien: null, raison: 'termine' });
+        if (!p.arrivee_le) { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; ecrire(); }
+        return attendre({ lien: e.lien_visio, raison: null });
+      },
       sessionCompte: async () => attendre(lire().staff ? { email: 'demo@odyssee-env.org' } : null),
       definirMotDePasse: async (mdp) => { if (String(mdp).length < 8) throw erreur('Mot de passe trop faible : au moins 8 caractères.'); lire().staff = true; ecrire(); return attendre(null); },
       envoyerLienMotDePasse: async () => attendre(null),
