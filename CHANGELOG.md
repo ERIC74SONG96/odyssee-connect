@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Hackathons : le pass affiche enfin le vrai QR
+- Corrigé (constaté au test réel du 18/12, « Pass invalide ») : sur les hackathons, le pass de pré-inscription dessinait un QR sans le jeton du billet (« ODC|<référence>| »), que le scan refusait toujours. Il affiche désormais le vrai QR (jeton) et « Garder mon billet ».
+- Plus aucun faux QR : une inscription sans jeton (activités d'un espace, candidature) affiche seulement sa référence, à donner à l'accueil avec les 4 derniers chiffres du téléphone.
+
 ### Billet retrouvable sur n'importe quel appareil
 - Après l'inscription, « Garder mon billet » : un lien personnel (#billet/<référence>/<jeton>) à s'envoyer par WhatsApp ou e-mail. Ouvert sur n'importe quel téléphone (nouveau téléphone, autre navigateur, Safari → appli installée), il remet le même QR sur l'appareil ; le jeton ne reste pas dans l'adresse.
 - Espace organisateur → Inscrits : « Renvoyer le billet (QR perdu) » (responsable / administrateur) crée un nouveau QR — l'ancien ne passe plus à l'entrée — et prépare l'envoi par WhatsApp (au numéro de la personne) ou par e-mail. Journalisé.

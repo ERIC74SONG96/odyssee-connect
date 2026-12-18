@@ -1221,7 +1221,7 @@
     if (jeton && !sous) sous = 'Présentez ce QR code à l\'entrée : l\'équipe d\'accueil le scanne.' + (personnes > 1 ? ` Valable pour ${personnes} personnes.` : '');
     return `<div class="carte pile pass-ev">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
-        <div class="qr-pass" data-qr="${esc(jeton ? 'ODC|B|' + jeton : 'ODC|' + ref + '|')}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>
+        ${jeton ? `<div class="qr-pass" data-qr="${esc('ODC|B|' + jeton)}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>` : ''}
         <span class="ref">${esc(ref)}</span>
         <span class="note">${sous || 'Référence de votre inscription, enregistrée sur cet appareil. Gardez-la : l\'équipe peut vous la demander à l\'accueil.'}</span>
       </div>`;
@@ -1349,7 +1349,7 @@
           </div>`,
         pass: () => `${entete('Mon pass', retourEv(e), e.titre)}
           <div class="pad pile">
-            ${deja ? passQR(deja.reference, off ? 'pré-inscription' : 'candidature', off ? 'Pré-inscription enregistrée dans l\'application. Seule la candidature officielle compte pour la sélection.' : 'Candidature enregistrée. Gardez cette référence : l\'équipe peut vous la demander.') : ''}
+            ${deja ? passQR(deja.reference, off ? 'pré-inscription' : 'candidature', off ? 'Pré-inscription enregistrée dans l\'application. Seule la candidature officielle compte pour la sélection.' : 'Candidature enregistrée. Gardez cette référence : l\'équipe peut vous la demander.', deja.jeton, deja.personnes, billetExpire(e)) + (deja.jeton && !billetExpire(e) ? garderBillet(deja, e) : '') : ''}
             ${deja ? officiel : insTab}
           </div>`
       };

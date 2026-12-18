@@ -275,9 +275,10 @@ def main():
             f.locator("[name=telephone]").fill(f"+23767111000{i}"); f.locator("[name=consentement]").check()
             f.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
         page.goto(f"{URL}#event/demo-journees-innovation/pass"); page.reload(); page.wait_for_timeout(1800)
-        n_pass = page.locator(".pass-ev").count(); n_qr = page.locator(".qr-pass canvas, .qr-pass img").count()
-        if n_pass < 2 or n_qr < 2:
-            echecs.append(f"mode événement : pass de l'espace après rechargement = {n_pass} pass, {n_qr} QR")
+        n_pass = page.locator(".pass-ev").count(); n_ref = page.locator(".pass-ev .ref").count(); n_qr = page.locator(".qr-pass").count()
+        # Activités d'un espace : pas de jeton de billet → référence seule, jamais un faux QR que le scan refuserait
+        if n_pass < 2 or n_ref < 2 or n_qr:
+            echecs.append(f"mode événement : pass de l'espace après rechargement = {n_pass} pass, {n_ref} références, {n_qr} QR (attendu : aucun faux QR)")
         elif erreurs:
             echecs.append(f"mode événement : erreur JavaScript : {erreurs[0]}")
         else:
@@ -616,6 +617,24 @@ def main():
             echecs.append(f"invitation : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  invitation : lien créé (WhatsApp / e-mail), la personne crée son compte, accès activé, lien à usage unique")
+        # Hackathon (pré-inscription) : le pass affiche le VRAI QR (avec jeton) et « Garder mon billet »
+        erreurs.clear()
+        p6 = page.context.new_page(); p6.on("pageerror", lambda e: erreurs.append(str(e))); p6.route("**/js/config.js*", config_demo)
+        p6.goto(f"{URL}#event/brussels-hackathon-2027/pass"); p6.wait_for_timeout(800)
+        p6.evaluate("localStorage.removeItem('odc_parts')"); p6.reload(); p6.wait_for_timeout(1500)
+        f = p6.locator("form[data-form=participation]")
+        f.locator("[name=prenom]").fill("Hack"); f.locator("[name=nom]").fill("Test"); f.locator("[name=telephone]").fill("+32470999077")
+        f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); p6.wait_for_timeout(1500)
+        qr_h = p6.get_attribute(".qr-pass", "data-qr") if p6.locator(".qr-pass").count() else ""
+        garder_h = p6.locator("text=Garder mon billet").count()
+        p6.close()
+        if not (qr_h or "").startswith("ODC|B|") or not garder_h:
+            echecs.append(f"hackathon : le pass n'affiche pas le vrai QR ({(qr_h or '')[:20]!r}) ou pas « Garder mon billet » ({garder_h})")
+        elif erreurs:
+            echecs.append(f"hackathon : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  hackathon : le pass de pré-inscription affiche le QR scannable (jeton) et « Garder mon billet »")
+
         # Billet retrouvable : lien personnel ouvert sans le billet sur l'appareil, puis renvoi par l'organisateur (ancien lien invalide)
         erreurs.clear()
         p5 = page.context.new_page(); p5.on("pageerror", lambda e: erreurs.append(str(e))); p5.route("**/js/config.js*", config_demo)
