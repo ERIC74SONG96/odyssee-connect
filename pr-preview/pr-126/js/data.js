@@ -6,6 +6,13 @@
  */
 (function () {
   const C = window.ODC_CONFIG; // absent si js/config.js n'a pas pu être chargé
+  // Lien d'invitation d'équipe « ?invitation=<jeton> » : gardé pour la durée de l'onglet (il survit au
+  // retour de l'e-mail de confirmation), puis retiré de l'adresse.
+  try {
+    const inv = new URLSearchParams(location.search).get('invitation');
+    if (inv && /^[0-9a-f]{64}$/.test(inv)) sessionStorage.setItem('odc_invitation', inv);
+    window.ODC_INVITATION = sessionStorage.getItem('odc_invitation') || null;
+  } catch (e) { window.ODC_INVITATION = null; }
   const chiffres = (t) => String(t || '').replace(/\D/g, '');
   // Fin de validité des billets QR, identique à _fin_billets (migration 025) : instant (ms) du lendemain du dernier jour à 06:00 à Bruxelles, heure d'été comprise (Intl), ou null.
   function finBillets(e) {
@@ -42,6 +49,16 @@
       if (!m) return 'Une erreur est survenue. Réessayez.';
       if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Connexion impossible. Vérifiez votre réseau et réessayez.';
       return m.replace(/^.*?ERROR:\s*/, '');
+    }
+    // Double authentification « fraîche » (step-up) avant d'ajouter ou de retirer un membre d'équipe.
+    async function confirmerMfa(code) {
+      const c = String(code || '').replace(/\s/g, ''); if (!c) return;
+      if (!/^\d{6}$/.test(c)) throw erreur('Le code de double authentification a 6 chiffres.');
+      const { data: f } = await sb.auth.mfa.listFactors();
+      const totp = ((f && f.totp) || []).find((x) => x.status === 'verified');
+      if (!totp) throw erreur("Activez d'abord la double authentification (application d'authentification) dans Odyris.");
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: c });
+      if (error) throw erreur('Code de double authentification incorrect ou expiré.');
     }
     async function toutLire(table) {
       const lignes = []; const pas = 1000;
@@ -81,7 +98,21 @@
       // fonction serveur organisation-creer-acces : la clé de service ne quitte jamais le serveur.
       equipeEvenement: (evenement) => rpc('equipe_evenement', { p_evenement: evenement }),
       retirerEquipe: (evenement, user) => rpc('retirer_equipe_evenement', { p_evenement: evenement, p_user: user }),
-      creerAccesEquipe: async (p) => {
+      confirmerMfa: (code) => confirmerMfa(code),
+      // Invitations d'équipe par lien (migration 027)
+      creerInvitation: async (evenement, role, email, code) => { await confirmerMfa(code); return rpc('creer_invitation_equipe', { p_evenement: evenement, p_role: role, p_email: email || null, p_jours: 7 }); },
+      annulerInvitation: (id) => rpc('annuler_invitation_equipe', { p_id: id }),
+      apercuInvitation: (jeton) => rpc('apercu_invitation_equipe', { p_jeton: jeton }),
+      accepterInvitation: (jeton) => rpc('accepter_invitation_equipe', { p_jeton: jeton }),
+      creerCompteInvite: async (email, mdp, jeton) => {
+        const { data, error } = await sb.auth.signUp({ email, password: mdp,
+          options: { emailRedirectTo: location.origin + location.pathname + '?invitation=' + encodeURIComponent(jeton) } });
+        if (error) throw erreur(/registered|exists/i.test(error.message) ? 'Un compte existe déjà avec cette adresse : choisissez « J\'ai déjà un compte ».'
+          : /weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : 'Création du compte impossible. Réessayez.');
+        return { session: !!(data && data.session) };
+      },
+      creerAccesEquipe: async (p, code) => {
+        if (code) await confirmerMfa(code);
         const { data, error } = await sb.functions.invoke('organisation-creer-acces', { body: p });
         if (error) throw erreur('Service indisponible : réessayez dans un instant.');
         if (!data || data.ok !== true) throw erreur((data && data.error) || 'Ajout impossible');
@@ -496,18 +527,50 @@
       compteConnecte: async () => attendre(lire().staff ? 'demo@odyssee-env.org' : null),
       connexionCompte: async (email, mdp) => {
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
-        lire().staff = true; ecrire(); return attendre(null);
+        lire().staff = true; lire().compteInvite = String(email || '').trim().toLowerCase(); ecrire(); return attendre(null);
       },
       equipeEvenement: async (evenement) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
         const e = d.evenements.find((x) => x.id === evenement) || {}; const o = d.organisations.find((x) => x.id === e.organisation_id);
         d.equipe = d.equipe || {};
-        return attendre({ organisation: o ? { id: o.id, slug: o.slug, nom: o.nom } : null, membres: (d.equipe[e.organisation_id] || []).slice() });
+        const invitations = (d.invitations || []).filter((i) => i.organisation_id === e.organisation_id && !i.annulee && !i.utilisee).map((i) => ({ id: i.id, role: i.role, email: i.email, expire_le: i.expire_le }));
+        return attendre({ organisation: o ? { id: o.id, slug: o.slug, nom: o.nom } : null, membres: (d.equipe[e.organisation_id] || []).slice(), invitations });
       },
       retirerEquipe: async (evenement, user) => {
         const d = lire(); const e = d.evenements.find((x) => x.id === evenement) || {};
         d.equipe = d.equipe || {}; d.equipe[e.organisation_id] = (d.equipe[e.organisation_id] || []).filter((m) => m.user_id !== user); ecrire(); return attendre(null);
       },
+      confirmerMfa: async () => attendre(null),   // démonstration : pas de second facteur réel
+      creerInvitation: async (evenement, role, email) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e || !e.organisation_id) throw erreur('Événement sans organisation active');
+        const jeton = Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+        d.invitations = d.invitations || [];
+        const i = { id: uid(), jeton, organisation_id: e.organisation_id, evenement_id: e.id, role, email: email ? String(email).trim().toLowerCase() : null, expire_le: new Date(Date.now() + 7 * 864e5).toISOString() };
+        d.invitations.push(i); ecrire(); return attendre({ id: i.id, jeton, expire_le: i.expire_le });
+      },
+      annulerInvitation: async (id) => { const d = lire(); const i = (d.invitations || []).find((x) => x.id === id); if (i) i.annulee = true; ecrire(); return attendre(null); },
+      apercuInvitation: async (jeton) => {
+        const d = lire(); const i = (d.invitations || []).find((x) => x.jeton === jeton);
+        if (!i) return attendre({ valide: false, raison: 'invalide' });
+        if (i.annulee) return attendre({ valide: false, raison: 'annulee' });
+        if (i.utilisee) return attendre({ valide: false, raison: 'utilisee' });
+        const o = d.organisations.find((x) => x.id === i.organisation_id) || {}; const e = d.evenements.find((x) => x.id === i.evenement_id) || {};
+        return attendre({ valide: true, role: i.role, email_reserve: !!i.email, organisation: o.nom, evenement: { titre: e.titre, slug: e.slug } });
+      },
+      accepterInvitation: async (jeton) => {
+        const d = lire(); const i = (d.invitations || []).find((x) => x.jeton === jeton && !x.annulee);
+        if (!i || i.utilisee) throw erreur('Invitation invalide ou déjà utilisée');
+        if (!d.compteInvite) throw erreur('Connectez-vous pour accepter l\'invitation');
+        if (i.email && i.email !== d.compteInvite) throw erreur('Cette invitation est réservée à une autre adresse e-mail');
+        d.equipe = d.equipe || {}; const l = d.equipe[i.organisation_id] = d.equipe[i.organisation_id] || [];
+        const m = l.find((x) => x.email === d.compteInvite); if (m) { if (m.role !== 'owner') m.role = i.role; } else l.push({ user_id: uid(), email: d.compteInvite, role: i.role });
+        i.utilisee = true; ecrire();
+        const o = d.organisations.find((x) => x.id === i.organisation_id) || {}; const e = d.evenements.find((x) => x.id === i.evenement_id) || {};
+        return attendre({ role: m ? m.role : i.role, organisation: o.nom, slug: e.slug });
+      },
+      // Démonstration : pas d'e-mail réel ; le compte est considéré comme confirmé tout de suite.
+      creerCompteInvite: async (email) => { const d = lire(); d.compteInvite = email; ecrire(); return attendre({ session: true }); },
       creerAccesEquipe: async (p) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux administrateurs');
         const e = d.evenements.find((x) => x.id === p.evenement_id);
