@@ -241,6 +241,10 @@ end $t$;
 set local role authenticated;
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000020d1';
 do $t$ declare v uuid; begin
+  -- L'équipe lit toutes les organisations (console « Tous les événements »)
+  if (select count(*) from public.organisations where slug in ('org-a-test', 'org-b-test')) <> 2 then
+    raise exception 'ÉCHEC : le super-admin ne lit pas toutes les organisations';
+  end if;
   v := public.enregistrer_organisation(jsonb_build_object('slug', 'org-c-test', 'nom', 'Organisation C', 'type', 'club'));
   perform public.definir_membre_organisation(v, '00000000-0000-0000-0000-0000000020c1', 'admin');
   perform public.definir_membre_organisation(v, '00000000-0000-0000-0000-0000000020c1', null);

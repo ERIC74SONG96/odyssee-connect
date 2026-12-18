@@ -143,6 +143,7 @@
       supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
       creerCandidature: (f) => rpc('creer_candidature', { p: f }),
       evenementsAdmin: () => toutLire('evenements'),
+      organisationsAdmin: () => toutLire('organisations'),
       participations: () => toutLire('participations'),
       candidatures: () => toutLire('candidatures'),
       groupesAdmin: () => toutLire('groupes'),
@@ -751,6 +752,7 @@
         d.candidatures.push(c); ecrire(); return attendre(c.reference);
       },
       evenementsAdmin: async () => { exigerStaff(); return attendre(lire().evenements.slice().reverse()); },
+      organisationsAdmin: async () => { exigerStaff(); return attendre(lire().organisations.slice()); },
       participations: async () => { exigerStaff(); return attendre(lire().participations.slice().reverse()); },
       candidatures: async () => { exigerStaff(); return attendre(lire().candidatures.slice().reverse()); },
       groupesAdmin: async () => { exigerStaff(); return attendre(lire().groupes.slice()); },
