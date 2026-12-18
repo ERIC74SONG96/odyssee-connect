@@ -38,6 +38,30 @@ end $$;
 revoke all on function public.equipe_autoriser_acces() from public, anon, authenticated;
 grant execute on function public.equipe_autoriser_acces() to authenticated;
 
+-- Une organisation garde toujours au moins un responsable (owner), quel que soit le chemin
+-- (retrait par le super-admin, changement de rôle par la fonction serveur, Odyris…).
+-- La ligne de l'organisation est verrouillée avant le comptage : deux retraits simultanés
+-- des deux derniers responsables sont sérialisés et le second est refusé.
+-- Suppression de l'organisation elle-même (cascade) : autorisée.
+create or replace function public._garder_un_responsable() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.role <> 'owner' or (tg_op = 'UPDATE' and new.role = 'owner' and new.organisation_id = old.organisation_id) then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  perform 1 from public.organisations where id = old.organisation_id for update;
+  if not found then return case when tg_op = 'DELETE' then old else new end; end if;   -- organisation supprimée
+  if not exists (select 1 from public.membres_organisation
+                  where organisation_id = old.organisation_id and role = 'owner' and user_id <> old.user_id) then
+    raise exception 'Impossible de retirer le dernier responsable : nommez-en un autre d''abord';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+revoke all on function public._garder_un_responsable() from public, anon, authenticated;
+drop trigger if exists garder_un_responsable on public.membres_organisation;
+create trigger garder_un_responsable before update or delete on public.membres_organisation
+  for each row execute function public._garder_un_responsable();
+
 -- Équipe d'un événement (= de son organisation), pour le super-admin.
 create or replace function public.equipe_evenement(p_evenement uuid)
 returns jsonb language plpgsql stable security definer set search_path = public, auth as $$
@@ -63,11 +87,7 @@ begin
   perform public._odyris_exiger_mfa_fraiche(15);          -- modifier une équipe : MFA récente
   select organisation_id into v_org from public.evenements where id = p_evenement;
   if v_org is null then raise exception 'Événement sans organisation'; end if;
-  -- Ne jamais laisser une organisation sans responsable (owner).
-  if exists (select 1 from public.membres_organisation where organisation_id = v_org and user_id = p_user and role = 'owner')
-     and (select count(*) from public.membres_organisation where organisation_id = v_org and role = 'owner') <= 1 then
-    raise exception 'Impossible de retirer le dernier responsable : nommez-en un autre d''abord';
-  end if;
+  -- Le dernier responsable (owner) est protégé par le déclencheur _garder_un_responsable (ci-dessous).
   delete from public.membres_organisation where organisation_id = v_org and user_id = p_user;
   perform public._odyris_log('equipe_retirer', p_evenement::text, jsonb_build_object('organisation', v_org, 'user', p_user));
 end $$;
@@ -127,6 +147,7 @@ create or replace function public.annuler_invitation_equipe(p_id uuid)
 returns void language plpgsql volatile security definer set search_path = public as $$
 begin
   if not public.est_super_admin() then raise exception 'Accès réservé aux administrateurs'; end if;
+  perform public._odyris_exiger_mfa_fraiche(15);
   update public.invitations_equipe set annulee_le = now() where id = p_id and utilisee_le is null and annulee_le is null;
   if not found then raise exception 'Invitation introuvable, déjà utilisée ou annulée'; end if;
   perform public._odyris_log('equipe_annuler_invitation', p_id::text, '{}'::jsonb);

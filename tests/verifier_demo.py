@@ -469,12 +469,13 @@ def main():
         url_inv = carte.locator(".equipe-ev input.champ-lien").input_value() if carte.locator(".equipe-ev input.champ-lien").count() else ""
         en_attente = carte.locator("button[data-action=adm-invitation-annuler]").count()
         p2 = page.context.new_page(); p2.on("pageerror", lambda e: erreurs.append(str(e))); p2.route("**/js/config.js*", config_demo)
-        bienvenue = ""; reutilise = ""
+        bienvenue = ""; reutilise = ""; adresse_propre = False
         if "?invitation=" in url_inv:
             # La personne invitée n'est pas connectée : on ferme la session de démonstration du super-admin.
             p2.goto(f"{URL}#accueil"); p2.wait_for_timeout(800)
             p2.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = false; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
             p2.goto(url_inv); p2.wait_for_timeout(1500)
+            adresse_propre = "invitation=" not in p2.url
             intro = p2.inner_text("main") if p2.locator("main").count() else p2.inner_text("body")
             fr = p2.locator("form[data-form=rej-creer]")
             if fr.count():
@@ -484,8 +485,20 @@ def main():
             p3 = page.context.new_page(); p3.route("**/js/config.js*", config_demo); p3.goto(url_inv); p3.wait_for_timeout(1500)
             reutilise = p3.inner_text("body"); p3.close()
         p2.close()
+        # Annulation d'une 2e invitation : le code 2FA saisi est transmis (step-up) puis l'invitation disparaît
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        fi = carte.locator("form[data-form=adm-invitation]"); fi.locator("[name=role]").select_option("lecteur"); fi.locator("button[type=submit]").click(); page.wait_for_timeout(1000)
+        carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        avant_annul = carte.locator("button[data-action=adm-invitation-annuler]").count()
+        carte.locator("form[data-form=adm-invitation] [name=code_mfa]").fill("123456")
+        carte.locator("button[data-action=adm-invitation-annuler]").first.click(); page.wait_for_timeout(1000)
+        apres_annul = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator("button[data-action=adm-invitation-annuler]").count()
+        if avant_annul != apres_annul + 1:
+            echecs.append(f"invitation : annulation sans effet ({avant_annul} → {apres_annul})")
         if "?invitation=" not in url_inv or en_attente != 1:
             echecs.append(f"invitation : lien non créé ou absent des invitations en attente ({url_inv!r}, {en_attente})")
+        elif not adresse_propre:
+            echecs.append("invitation : le jeton reste dans l'adresse")
         elif "Bienvenue dans l'équipe" not in bienvenue or "accueil des invités" not in bienvenue:
             echecs.append(f"invitation : création du compte et accès non confirmés ({bienvenue[:200]!r})")
         elif "déjà été utilisé" not in reutilise:

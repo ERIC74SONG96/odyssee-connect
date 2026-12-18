@@ -9,8 +9,12 @@
   // Lien d'invitation d'équipe « ?invitation=<jeton> » : gardé pour la durée de l'onglet (il survit au
   // retour de l'e-mail de confirmation), puis retiré de l'adresse.
   try {
-    const inv = new URLSearchParams(location.search).get('invitation');
+    const q = new URLSearchParams(location.search); const inv = q.get('invitation');
     if (inv && /^[0-9a-f]{64}$/.test(inv)) sessionStorage.setItem('odc_invitation', inv);
+    if (q.has('invitation')) {   // le jeton ne reste pas dans l'adresse (historique, captures d'écran) ; ?code= (PKCE) et #… sont gardés
+      q.delete('invitation'); const r = q.toString();
+      history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash);
+    }
     window.ODC_INVITATION = sessionStorage.getItem('odc_invitation') || null;
   } catch (e) { window.ODC_INVITATION = null; }
   const chiffres = (t) => String(t || '').replace(/\D/g, '');
@@ -101,7 +105,7 @@
       confirmerMfa: (code) => confirmerMfa(code),
       // Invitations d'équipe par lien (migration 027)
       creerInvitation: async (evenement, role, email, code) => { await confirmerMfa(code); return rpc('creer_invitation_equipe', { p_evenement: evenement, p_role: role, p_email: email || null, p_jours: 7 }); },
-      annulerInvitation: (id) => rpc('annuler_invitation_equipe', { p_id: id }),
+      annulerInvitation: async (id, code) => { await confirmerMfa(code); return rpc('annuler_invitation_equipe', { p_id: id }); },
       apercuInvitation: (jeton) => rpc('apercu_invitation_equipe', { p_jeton: jeton }),
       accepterInvitation: (jeton) => rpc('accepter_invitation_equipe', { p_jeton: jeton }),
       creerCompteInvite: async (email, mdp, jeton) => {
