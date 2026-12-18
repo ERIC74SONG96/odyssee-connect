@@ -14,7 +14,8 @@
 //  - compte créé NON confirmé ; Supabase envoie l'e-mail de confirmation, dont le lien
 //    ramène sur l'invitation (adresse de retour fixée ici, jamais fournie par le client) ;
 //  - le rôle n'est accordé qu'après confirmation de l'adresse (accepter_invitation_equipe) ;
-//  - au plus 3 comptes créés par invitation (un lien qui fuite ne sert pas à créer des comptes en série) ;
+//  - au plus 3 comptes créés par invitation, limite ATOMIQUE en base (_reserver_creation_compte :
+//    un UPDATE conditionnel réserve une place ; la place est rendue si la création échoue) ;
 //  - le mot de passe n'est ni journalisé ni renvoyé ; l'action est journalisée.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -50,11 +51,6 @@ Deno.serve(async (req) => {
   if (iErr) { console.error('invitation-creer-compte: invitation', iErr.message); return json({ ok: false, error: 'Vérification impossible : réessayez' }); }
   if (!invId) return json({ ok: false, error: "Ce lien d'invitation n'est plus valable, ou il est réservé à une autre adresse e-mail." });
 
-  // 2) Au plus 3 comptes créés par invitation
-  const { count } = await admin.from('odyris_journal').select('id', { count: 'exact', head: true })
-    .eq('action', 'invitation_creer_compte').eq('cible', String(invId));
-  if ((count ?? 0) >= 3) return json({ ok: false, error: "Trop de comptes créés avec ce lien : demandez un nouveau lien à L'Odyssée." });
-
   const pub = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });
   const envoyerConfirmation = () => pub.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${APP_URL}?invitation=${jeton}` } });
 
@@ -70,9 +66,16 @@ Deno.serve(async (req) => {
     return json({ ok: true, renvoye: true });
   }
 
-  // 4) Création NON confirmée, puis e-mail de confirmation qui ramène sur l'invitation
+  // 4) Réservation atomique d'une place (3 au plus par invitation), puis création NON confirmée
+  const { data: place, error: pErr } = await admin.rpc('_reserver_creation_compte', { p_jeton: jeton, p_email: email });
+  if (pErr) { console.error('invitation-creer-compte: réservation', pErr.message); return json({ ok: false, error: 'Vérification impossible : réessayez' }); }
+  if (!place) return json({ ok: false, error: "Trop de comptes créés avec ce lien (ou lien plus valable) : demandez un nouveau lien à L'Odyssée." });
   const { data: c, error: cErr } = await admin.auth.admin.createUser({ email, password, email_confirm: false });
-  if (cErr || !c?.user?.id) { console.error('invitation-creer-compte: createUser', cErr?.message); return json({ ok: false, error: 'Création du compte impossible : réessayez' }); }
+  if (cErr || !c?.user?.id) {
+    console.error('invitation-creer-compte: createUser', cErr?.message);
+    await admin.rpc('_liberer_creation_compte', { p_id: place });   // aucun compte créé : la place est rendue
+    return json({ ok: false, error: 'Création du compte impossible : réessayez' });
+  }
   const { error: rErr } = await envoyerConfirmation();
   if (rErr) console.error('invitation-creer-compte: e-mail de confirmation', rErr.message);
 

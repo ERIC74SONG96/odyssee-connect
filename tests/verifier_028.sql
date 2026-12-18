@@ -20,5 +20,21 @@ do $t$ begin
   if public._invitation_utilisable(repeat('4', 64), 'x@exemple.be') is not null then raise exception 'ÉCHEC : invitation annulée'; end if;
   if public._invitation_utilisable('pas-un-jeton', 'x@exemple.be') is not null then raise exception 'ÉCHEC : jeton mal formé'; end if;
 end $t$;
+do $t$ begin
+  if has_function_privilege('anon', 'public._reserver_creation_compte(text, text)', 'execute')
+     or has_function_privilege('authenticated', 'public._liberer_creation_compte(uuid)', 'execute') then raise exception 'ÉCHEC : réservation exécutable par un client'; end if;
+  -- 3 places, puis refus ; une place rendue peut resservir ; jamais plus de 3
+  if public._reserver_creation_compte(repeat('1', 64), 'a@exemple.be') is null then raise exception 'ÉCHEC : place 1'; end if;
+  if public._reserver_creation_compte(repeat('1', 64), 'b@exemple.be') is null then raise exception 'ÉCHEC : place 2'; end if;
+  if public._reserver_creation_compte(repeat('1', 64), 'c@exemple.be') is null then raise exception 'ÉCHEC : place 3'; end if;
+  if public._reserver_creation_compte(repeat('1', 64), 'd@exemple.be') is not null then raise exception 'ÉCHEC : 4e place accordée'; end if;
+  perform public._liberer_creation_compte('00000000-0000-0000-0000-0000000280c1');
+  if public._reserver_creation_compte(repeat('1', 64), 'd@exemple.be') is null then raise exception 'ÉCHEC : place rendue non réutilisable'; end if;
+  if (select comptes_crees from public.invitations_equipe where id = '00000000-0000-0000-0000-0000000280c1') <> 3 then raise exception 'ÉCHEC : compteur'; end if;
+  -- Invitation réservée / expirée / annulée : aucune place
+  if public._reserver_creation_compte(repeat('2', 64), 'autre@exemple.be') is not null then raise exception 'ÉCHEC : réservation pour une autre adresse'; end if;
+  if public._reserver_creation_compte(repeat('3', 64), 'x@exemple.be') is not null then raise exception 'ÉCHEC : réservation sur invitation expirée'; end if;
+  if public._reserver_creation_compte(repeat('4', 64), 'x@exemple.be') is not null then raise exception 'ÉCHEC : réservation sur invitation annulée'; end if;
+end $t$;
 rollback;
 \echo 'verifier_028 : OK'
