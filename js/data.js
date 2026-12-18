@@ -55,6 +55,8 @@
         if (!(await rpc('est_staff'))) { await sb.auth.signOut(); throw erreur("Ce compte n'est pas autorisé dans l'espace organisateurs."); }
       },
       deconnexion: () => sb.auth.signOut(),
+      // Adresse du compte d'équipe connecté sur cet appareil (session Supabase), sinon null.
+      compteConnecte: async () => { const { data } = await sb.auth.getSession(); return data && data.session ? (data.session.user.email || 'compte de l’équipe') : null; },
       // Mot de passe : invitation (premier mot de passe) et « mot de passe oublié »
       // Session issue d'un lien d'e-mail (invitation / mot de passe oublié). getSession() attend la
       // fin de l'initialisation de supabase-js (qui lit le #access_token) ; sinon on attend
@@ -457,6 +459,7 @@
         lire().staff = true; ecrire(); return attendre(true);
       },
       deconnexion: async () => { lire().staff = false; ecrire(); },
+      compteConnecte: async () => attendre(lire().staff ? 'demo@odyssee-env.org' : null),
       sessionCompte: async () => attendre(lire().staff ? { email: 'demo@odyssee-env.org' } : null),
       definirMotDePasse: async (mdp) => { if (String(mdp).length < 8) throw erreur('Mot de passe trop faible : au moins 8 caractères.'); lire().staff = true; ecrire(); return attendre(null); },
       envoyerLienMotDePasse: async () => attendre(null),
