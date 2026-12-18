@@ -262,7 +262,7 @@ window.ODC_ORGANISATEUR = function (x) {
     const act = async (fn) => { try { await fn(); o.confirme = null; await charger(o, 'tout'); } catch (err) { o.erreur = err.utilisateur ? err.message : 'Action impossible pour le moment.'; rendre(false); } };
     switch (a) {
       case 'org-actualiser': o.erreur = null; o.tableau = null; o.inscrits = null; rendre(false); charger(o, 'tout'); return true;
-      case 'org-deconnexion': Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; rendre(false); }); return true;
+      case 'org-deconnexion': Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; S.staff = false; rendre(false); }); return true;
       case 'org-export': exporter(o); return true;
       case 'org-annuler-demande': case 'org-supprimer-demande': o.confirme = b.dataset.ref || b.dataset.id; rendre(false); return true;
       case 'org-annuler-non': o.confirme = null; rendre(false); return true;
