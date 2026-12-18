@@ -8,6 +8,7 @@ create schema if not exists auth;
 -- email en varchar(255) comme dans le vrai Supabase (et non text) : permet
 -- d'attraper les décalages de type dans les fonctions RETURNS TABLE.
 create table if not exists auth.users(id uuid primary key, email varchar(255));
+alter table auth.users add column if not exists email_confirmed_at timestamptz;
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.uid', true),'')::uuid $$;
 -- Imitation de auth.jwt() : en vrai Supabase, les claims du jeton (dont « aal »,
 -- le niveau d'authentification) sont exposés ici. Pour les tests, on les

@@ -6,10 +6,13 @@
 //
 // Entrée (POST, JSON) : { evenement_id, email, role: 'owner'|'admin'|'scanner'|'lecteur', password? }
 // En-tête : Authorization: Bearer <jeton du super-admin connecté>
-// Sortie (toujours HTTP 200) : { ok: true, cree, compte_existant, role, organisation } ou { ok: false, error }
+// Sortie (toujours HTTP 200) : { ok: true, cree, compte_existant, role, organisation } ou { ok: false, error, code? }
+// code 'mfa' : l'appli doit demander le code de double authentification.
 //
 // Règles :
-//  - réservé au super-admin (public.est_admin() vrai pour l'appelant) ;
+//  - réservé au super-admin AVEC double authentification récente (< 15 min), vérifié par la
+//    base avec le jeton de l'appelant (public.equipe_autoriser_acces, migration 027) ;
+//  - au plus 30 comptes créés par heure et par administrateur ;
 //  - les droits portent sur l'ORGANISATION de l'événement (membres_organisation) ;
 //    un événement de L'Odyssée sans organisation est refusé (équipe gérée dans Odyris) ;
 //  - compte inexistant : créé déjà confirmé avec le mot de passe saisi (8 caractères min.) ;
@@ -39,12 +42,17 @@ Deno.serve(async (req) => {
   const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-  // 1) L'appelant est-il super-admin ? (vérifié par la base, avec SON jeton)
+  // 1) L'appelant est-il super-admin avec une double authentification récente ?
+  //    Vérifié par la base, avec SON jeton, AVANT toute création de compte ou de rôle.
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false } });
   const { data: who, error: whoErr } = await asCaller.auth.getUser(jwt);
   if (whoErr || !who?.user) return json({ ok: false, error: 'Session expirée : reconnectez-vous' });
-  const { data: estAdmin, error: aErr } = await asCaller.rpc('est_admin');
-  if (aErr || estAdmin !== true) return json({ ok: false, error: 'Accès réservé aux administrateurs' });
+  const { data: autorise, error: aErr } = await asCaller.rpc('equipe_autoriser_acces');
+  if (aErr || autorise !== true) {
+    const m = aErr?.message || '';
+    if (/double authentification|Reconfirmez/i.test(m)) return json({ ok: false, code: 'mfa', error: 'Confirmez avec le code à 6 chiffres de votre application d\'authentification' });
+    return json({ ok: false, error: 'Accès réservé aux administrateurs' });
+  }
 
   // 2) Entrées
   let body: any;
@@ -59,6 +67,11 @@ Deno.serve(async (req) => {
   if (password && (password.length < 8 || password.length > 72)) return json({ ok: false, error: 'Mot de passe : 8 à 72 caractères' });
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  // Limite de débit : 30 comptes créés par heure et par administrateur.
+  const { count: recents } = await admin.from('odyris_journal').select('id', { count: 'exact', head: true })
+    .eq('acteur', who.user.id).eq('action', 'equipe_creer_compte').gte('at', new Date(Date.now() - 3600e3).toISOString());
+  if ((recents ?? 0) >= 30) return json({ ok: false, error: 'Trop de comptes créés en une heure : réessayez plus tard' });
 
   // 3) Organisation de l'événement
   const { data: ev, error: evErr } = await admin.from('evenements').select('id, titre, organisation_id').eq('id', evenementId).maybeSingle();
@@ -82,7 +95,12 @@ Deno.serve(async (req) => {
   // 5) Rôle dans l'organisation de l'événement
   const { error: mErr } = await admin.from('membres_organisation')
     .upsert({ organisation_id: org.id, user_id: userId, role }, { onConflict: 'organisation_id,user_id' });
-  if (mErr) { console.error('organisation-creer-acces: membre', mErr.message); return json({ ok: false, error: cree ? 'Compte créé, mais le rôle n\'a pas pu être ajouté : réessayez' : 'Ajout du rôle impossible' }); }
+  if (mErr) {
+    console.error('organisation-creer-acces: membre', mErr.message);
+    // Pas de compte orphelin : le compte créé dans cette même requête est supprimé.
+    if (cree && userId) { const { error: dErr } = await admin.auth.admin.deleteUser(userId); if (dErr) console.error('organisation-creer-acces: nettoyage', dErr.message); }
+    return json({ ok: false, error: 'Ajout du rôle impossible : réessayez' });
+  }
 
   // 6) Journal (sans mot de passe)
   const { error: jErr } = await admin.from('odyris_journal').insert({
