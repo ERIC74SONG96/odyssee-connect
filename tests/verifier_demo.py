@@ -133,6 +133,7 @@ def main():
                 echecs.append("interrupteur : le formulaire reste accessible quand c'est fermé")
             else:
                 page.goto(URL + "#admin"); page.wait_for_timeout(1500)
+                page.click('button[data-action="adm-onglet"][data-k="tableau"]'); page.wait_for_timeout(600)   # outils du 10 KM
                 page.check('form[data-form="reglages"] input[name="ouvertes"][value="oui"]')
                 page.fill('form[data-form="reglages"] input[name="quota"]', "3000")
                 page.click('form[data-form="reglages"] button[type="submit"]'); page.wait_for_timeout(1200)
@@ -175,6 +176,7 @@ def main():
             echecs.append(f"délai : paiement d'une inscription expirée accepté alors que c'est complet ({r['refus']!r})")
         else:
             page.goto(URL + "#admin"); page.reload(); page.wait_for_timeout(1800)
+            page.click('button[data-action="adm-onglet"][data-k="tableau"]'); page.wait_for_timeout(600)   # outils du 10 KM
             tableau = page.inner_text("body")
             page.click('button[data-action="adm-onglet"][data-k="inscriptions"]'); page.wait_for_timeout(800)
             if "hors délai" not in tableau or "délai dépassé" not in page.inner_text("body"):
