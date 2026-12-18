@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: 20
       - run: for f in js/*.js sw.js; do node --check "$f"; done
+      - run: node tests/verifier_fin_billets.js
 
   base-de-donnees:
     name: Migrations de la base

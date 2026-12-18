@@ -624,3 +624,4 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 .org-badge.annule{background:#fde2e2;color:#9b1c1c}
 .org-inscrit a{color:inherit}
 .lien-btn{background:none;border:0;padding:4px 0;color:var(--rouge);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;align-self:flex-start}
+.pass-expire .statut{background:#fde2e1;color:#a3121d;border-radius:999px;padding:4px 12px;font-weight:700}

@@ -7,6 +7,20 @@
 (function () {
   const C = window.ODC_CONFIG; // absent si js/config.js n'a pas pu être chargé
   const chiffres = (t) => String(t || '').replace(/\D/g, '');
+  // Fin de validité des billets QR, identique à _fin_billets (migration 025) : instant (ms) du lendemain du dernier jour à 06:00 à Bruxelles, heure d'été comprise (Intl), ou null.
+  function finBillets(e) {
+    if (e.fin_billets) { const t = new Date(e.fin_billets).getTime(); return isNaN(t) ? null : t; }
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(e.date_fin || e.date_debut || '')); if (!m) return null;
+    const visee = Date.UTC(+m[1], +m[2] - 1, +m[3] + 1, 6, 0, 0); // 06:00 « locale » du lendemain, écrite en UTC
+    const decalage = (t) => { // écart Bruxelles − UTC à l'instant t
+      const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        .formatToParts(new Date(t)).forEach((x) => { p[x.type] = x.value; });
+      return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - t;
+    };
+    let t = visee - decalage(visee); t = visee - decalage(t);
+    return t;
+  }
+  const finBilletsDemo = (e) => { const t = e ? finBillets(e) : null; return t !== null && Date.now() >= t; };
   const telValide = (t) => { const n = chiffres(t).length; return n >= 8 && n <= 15; };
 
   function erreur(message) { const e = new Error(message); e.utilisateur = true; return e; }
@@ -675,6 +689,7 @@
         else if (manuel && p && (t4.length !== 4 || chiffres(p.telephone).slice(-4) !== t4)) { d.essais[p.id] = (d.essais[p.id] || 0) + 1; res = 'verification'; }
         else if (!p) res = autre ? 'autre_evenement' : 'invalide';
         else if (p.statut === 'annule') res = 'annule';
+        else if (finBilletsDemo(d.evenements.find((x) => x.id === evenement))) res = 'expire';
         else if (p.arrivee_le) res = 'deja';
         else { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; res = 'accepte'; }
         ecrire(); const ok = p && (res === 'accepte' || res === 'deja');
@@ -892,6 +907,7 @@
   }
 
   window.ODC_DATA = {
+    finBillets,
     creer() {
       if (C && C.supabaseUrl && C.supabaseAnonKey && window.supabase) return moteurSupabase();
       // La démonstration doit être demandée explicitement (config.js : demo: true) et
