@@ -15,6 +15,7 @@
   // Moteur Supabase
   // ------------------------------------------------------------------
   function moteurSupabase() {
+    window.ODC_HASH_INITIAL = location.hash;   // lien d'invitation / de mot de passe (lu par js/motdepasse.js)
     const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
       auth: { persistSession: true, autoRefreshToken: true }
     });
@@ -54,6 +55,36 @@
         if (!(await rpc('est_staff'))) { await sb.auth.signOut(); throw erreur("Ce compte n'est pas autorisé dans l'espace organisateurs."); }
       },
       deconnexion: () => sb.auth.signOut(),
+      // Mot de passe : invitation (premier mot de passe) et « mot de passe oublié »
+      // Session issue d'un lien d'e-mail (invitation / mot de passe oublié). getSession() attend la
+      // fin de l'initialisation de supabase-js (qui lit le #access_token) ; sinon on attend
+      // l'événement SIGNED_IN / PASSWORD_RECOVERY (4 s max). Lien au format PKCE (?code=) : échange explicite.
+      sessionCompte: async () => {
+        const code = new URLSearchParams(location.search).get('code');
+        if (code) {
+          const { error } = await sb.auth.exchangeCodeForSession(code);
+          history.replaceState(null, '', location.pathname + location.hash);
+          if (error) return null;
+        }
+        let { data } = await sb.auth.getSession();
+        if (!data.session && /access_token=/.test(window.ODC_HASH_INITIAL || '')) {
+          await new Promise((ok) => {
+            const t = setTimeout(ok, 4000);
+            const { data: abo } = sb.auth.onAuthStateChange((ev, s) => { if (s && /SIGNED_IN|PASSWORD_RECOVERY|INITIAL_SESSION/.test(ev)) { clearTimeout(t); abo.subscription.unsubscribe(); ok(); } });
+          });
+          ({ data } = await sb.auth.getSession());
+        }
+        return data.session ? { email: data.session.user.email } : null;
+      },
+      definirMotDePasse: async (mdp) => {
+        const { error } = await sb.auth.updateUser({ password: mdp });
+        if (error) throw erreur(/weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : /same/i.test(error.message) ? 'Choisissez un mot de passe différent de l\'ancien.' : 'Le lien a expiré. Demandez un nouveau lien.');
+      },
+      envoyerLienMotDePasse: async (email) => {
+        const { error } = await sb.auth.resetPasswordForEmail(String(email || '').trim(), { redirectTo: location.origin + location.pathname });
+        if (error && !/rate|seconds/i.test(error.message)) throw erreur("L'envoi a échoué. Réessayez dans quelques minutes.");
+        if (error) throw erreur('Patientez une minute avant de demander un nouveau lien.');
+      },
       session: async () => { const { data } = await sb.auth.getSession(); if (!data.session) return false; try { return await rpc('est_staff'); } catch (e) { return false; } },
       inscriptions: () => toutLire('inscriptions'),
       dons: () => toutLire('dons'),
@@ -425,6 +456,9 @@
         lire().staff = true; ecrire(); return attendre(true);
       },
       deconnexion: async () => { lire().staff = false; ecrire(); },
+      sessionCompte: async () => attendre(lire().staff ? { email: 'demo@odyssee-env.org' } : null),
+      definirMotDePasse: async (mdp) => { if (String(mdp).length < 8) throw erreur('Mot de passe trop faible : au moins 8 caractères.'); lire().staff = true; ecrire(); return attendre(null); },
+      envoyerLienMotDePasse: async () => attendre(null),
       session: async () => attendre(!!lire().staff),
       inscriptions: async () => { exigerStaff(); return attendre(lire().inscriptions.slice().reverse()); },
       dons: async () => { exigerStaff(); return attendre(lire().dons.slice().reverse()); },

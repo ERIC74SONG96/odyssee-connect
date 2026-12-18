@@ -8,6 +8,13 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Mot de passe de l'équipe et des organisateurs
+- **Invitation** : une personne invitée par e-mail (Supabase › Users › *Send invitation*) arrive sur l'appli connectée et **choisit son mot de passe** (écran « Bienvenue dans l'équipe »), puis voit les événements qu'elle gère.
+- **Mot de passe oublié ?** sous les formulaires de connexion (espace organisateurs, espace organisateur d'un événement, accueil des invités) : lien envoyé par e-mail, même écran pour le nouveau mot de passe.
+- Lien expiré ou déjà utilisé : message clair et bouton pour recevoir un nouveau lien.
+- **Réglage Supabase nécessaire** : *Authentication › URL Configuration* › Site URL = `https://inscription.odyssee-env.com` et Redirect URL `https://inscription.odyssee-env.com/**`.
+- Code dans `js/motdepasse.js`. Aucune migration.
+
 ### Soirée entre amis – Spéciale Noël (24 décembre 2026, Bruxelles)
 - Nouvel événement, organisé par **Sylvester** : jeudi 24 décembre 2026 à partir de 21 h, Boulevard de la Cambre 32, Bruxelles. Jeux, films, partages, musique, échanges. Affiche officielle, couleurs rouge et or.
 - **Gratuit, sur inscription, avec billet QR** scanné à l'entrée (`#event/soiree-noel-amis-2026/pointage`).
