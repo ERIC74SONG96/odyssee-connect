@@ -96,7 +96,12 @@ window.ODC_REJOINDRE = function (x) {
     if (type === 'rej-creer') {
       if (String(v.mdp).length < 8) return echec('Mot de passe : 8 caractères minimum.'), true;
       if (v.mdp !== v.mdp2) return echec('Les deux mots de passe sont différents.'), true;
-      const res = await D.creerCompteInvite(email, v.mdp, r.jeton);
+      let res;
+      try { res = await D.creerCompteInvite(email, v.mdp, r.jeton); }
+      catch (err) {
+        if (err.code === 'existe') { r.mode = 'connexion'; r.erreur = err.message; rendre(false); return true; }   // compte confirmé : se connecter
+        throw err;
+      }
       if (res.session) { r.compte = email; await accepter(r); } else r.envoye = email;
       rendre(false); return true;
     }
