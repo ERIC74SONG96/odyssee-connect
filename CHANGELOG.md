@@ -8,6 +8,15 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Le super-admin ajoute un organisateur avec e-mail et mot de passe
+- Console « Tous les événements » : bouton **Équipe : ajouter un organisateur** sur chaque événement d'une organisation. Le super-admin saisit l'e-mail, un mot de passe (8 caractères min.) et le rôle (responsable, administrateur, accueil des invités, lecteur) : le compte est créé déjà confirmé, **sans e-mail d'invitation**, et rattaché à l'organisation de l'événement. Liste de l'équipe et retrait (le compte n'est pas supprimé).
+- Un compte qui existe déjà reçoit seulement le rôle : **son mot de passe n'est jamais changé** par cette voie.
+- Création du compte par la fonction serveur `organisation-creer-acces` (clé de service jamais dans l'appli, réservée au super-admin, journalisée sans mot de passe).
+- Profil : le bouton « Se déconnecter de ce téléphone » apparaît dès qu'une inscription est gardée sur l'appareil ; une note distingue le profil membre du compte d'équipe.
+- **Invitation par lien** (WhatsApp, e-mail) : depuis le même panneau, le super-admin crée un lien pour un rôle (éventuellement réservé à une adresse). La personne ouvre le lien, **crée son compte (e-mail + mot de passe) et confirme son adresse** grâce à l'e-mail reçu : son accès est alors activé. Si elle a déjà un compte, elle se connecte. Lien à usage unique, valable 7 jours, annulable ; seule l'empreinte du jeton est gardée ; un responsable n'est jamais rétrogradé.
+- Sécurité : créer un compte, retirer un membre ou créer un lien d'invitation exige la **double authentification récente** du super-admin (< 15 min, comme Odyris) ; au plus 30 comptes créés par heure ; un compte créé dont le rôle échoue est supprimé ; le dernier responsable d'une organisation ne peut pas être retiré.
+- **Migration à appliquer : 027_equipe_evenement_par_admin.sql. Fonction serveur à déployer : organisation-creer-acces.**
+
 ### Les organisations créent leurs événements (webinaires en ligne)
 - Hub : une carte d'organisation ouvre sa page **#organisation/<slug>** avec ses événements (à venir, passés) et un bouton **Créer un événement**. Corrige la carte du CMCI qui affichait une liste vide.
 - **#organisation/<slug>/creer** : un responsable (owner/admin) de l'organisation, ou l'équipe Odyssée, se connecte et crée un webinaire (lien Zoom / Meet / Teams), une conférence, un atelier, un forum ou une soirée. La page est publiée tout de suite au modèle simple d'Odyssée Connect (couleurs de l'organisation), avec le lien à partager (copier, WhatsApp) et l'accès à l'espace organisateur.
