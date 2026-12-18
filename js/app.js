@@ -1694,13 +1694,14 @@
           <span class="crayon">${I.crayon}</span><input type="file" accept="image/*" data-photo hidden></label>
         <b>${prenom ? esc((nom ? nom + ' ' : '') + prenom) : 'Bienvenue'}</b>
         <span>${course ? `Coureur – ${esc(course.km.toUpperCase())}` : S.profil ? 'Membre de la communauté Odyssée' : '<a href="#compte">Créer mon compte</a>'}</span>
+        ${prenom && S.compteEquipe ? '<span class="note">Profil membre gardé sur ce téléphone (inscriptions, badges) : il est distinct de votre compte d\'équipe ci-dessous.</span>' : ''}
       </div>
       <div class="pad" style="padding-top:6px">
         <nav class="menu-profil">${items.map(([h, t, ico]) => `<a href="#${h}"><span class="mp-ico">${ico}</span>${t}<span class="chevron">›</span></a>`).join('')}</nav>
         ${S.compteEquipe ? `<div class="carte pile" id="profil-equipe" style="margin-top:12px;gap:8px"><b>Espace de l'équipe</b>
           <span class="note">Connecté avec ${esc(S.compteEquipe)}</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="deconnexion-equipe">Se déconnecter</button></div>` : ''}
-        ${S.profil ? `<div class="carte pile" id="profil-sortie" style="margin-top:12px;gap:8px"><b>Quitter mon compte sur ce téléphone</b>
+        ${S.profil || S.moi || S.mes.length ? `<div class="carte pile" id="profil-sortie" style="margin-top:12px;gap:8px"><b>Quitter mon compte sur ce téléphone</b>
           <span class="note">Votre compte est gardé sur ce téléphone. En le quittant, votre profil, vos inscriptions et vos badges sont effacés de cet appareil ; vous pourrez retrouver une inscription aux 10 KM avec sa référence et votre téléphone (« Se connecter »).</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="effacer-local">Se déconnecter de ce téléphone</button></div>` : ''}
         ${(C.contact && (C.contact.email || C.contact.telephone)) ? `<div class="carte" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
@@ -2017,6 +2018,62 @@
   // Console de l'équipe : tous les événements, quel que soit l'organisateur.
   const urlAppli = () => location.origin + location.pathname.replace(/index\.html$/, '');
   const lienOrganisateur = (e) => urlAppli() + '#event/' + encodeURIComponent(e.slug) + '/organisateur';
+  // Équipe d'un événement (super-admin) : la personne reçoit un compte (e-mail + mot de passe saisis ici,
+  // créé par la fonction serveur organisation-creer-acces) et un rôle dans l'organisation de l'événement.
+  const ROLES_EQUIPE = [['owner', 'Responsable (tous les droits)'], ['admin', 'Administrateur'], ['scanner', 'Accueil des invités (scan)'], ['lecteur', 'Lecteur (consultation)']];
+  function blocEquipe(e, A) {
+    const q = A.equipe;
+    const liste = !q ? '<p class="vide">Chargement…</p>' : q.erreur ? `<p class="erreur">${esc(q.erreur)}</p>`
+      : (q.membres || []).length ? (q.membres || []).map((m) => `<div class="org-ligne"><span>${esc(m.email)} <em class="note">· ${esc((ROLES_EQUIPE.find((r) => r[0] === m.role) || [0, m.role])[1])}</em></span>
+          ${A.equipeConf === m.user_id ? `<span style="display:flex;gap:6px;align-items:center"><input class="code-mfa-retrait" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code 2FA" aria-label="Code de double authentification" style="width:90px"><button class="btn r petit" type="button" data-action="adm-equipe-retirer" data-id="${esc(e.id)}" data-user="${esc(m.user_id)}">Confirmer</button><button class="btn contour petit" type="button" data-action="adm-equipe-non">Non</button></span>`
+            : `<button class="lien" type="button" data-action="adm-equipe-retirer-demande" data-user="${esc(m.user_id)}">Retirer</button>`}</div>`).join('')
+      : '<p class="note" style="margin:0">Personne pour le moment.</p>';
+    return `<div class="carte pile equipe-ev" style="gap:8px;background:#f7f8f7">
+        <b>Équipe de ${esc(q && q.organisation ? q.organisation.nom : 'l\'organisation')}</b>
+        ${liste}
+        <form data-form="adm-equipe" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
+          <label class="champ">Adresse e-mail<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
+          <label class="champ">Mot de passe <small>8 caractères minimum · facultatif si la personne a déjà un compte</small><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+          <label class="champ">Votre code de double authentification <small>6 chiffres de votre application d'authentification · demandé toutes les 15 minutes</small><input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
+          <p class="erreur" role="alert"></p>
+          <button class="btn petit" type="submit">Ajouter à l'équipe</button>
+          <span class="note">La personne se connecte ensuite avec cet e-mail et ce mot de passe (bouton « Copier le lien organisateur »). Les droits valent pour tous les événements de cette organisation. Un compte qui existe déjà garde son mot de passe.</span>
+        </form>
+        ${blocInvitation(e, A)}
+      </div>`;
+  }
+  // Invitation par lien : la personne crée elle-même son compte et confirme son adresse.
+  function blocInvitation(e, A) {
+    const q = A.equipe || {}; const lien = A.invitLien && A.invitLien.id === e.id ? A.invitLien : null;
+    const nomRole = (k) => (ROLES_EQUIPE.find((r) => r[0] === k) || [0, k])[1];
+    const msg = lien ? `Bonjour, tu es invité(e) à rejoindre l'équipe de « ${e.titre} » sur Odyssée Event-Connect (${nomRole(lien.role)}).\nCrée ton compte ici (lien personnel, valable 7 jours, à usage unique) : ${lien.url}` : '';
+    return `<div class="pile" style="gap:8px;border-top:1px solid var(--ligne,#d7dcd9);padding-top:10px">
+        <b>Ou inviter par lien</b>
+        <span class="note" style="margin:0">La personne ouvre le lien, crée son compte (e-mail + mot de passe) et confirme son adresse par e-mail : son accès est alors activé.</span>
+        ${lien ? `<div class="carte pile" style="gap:8px"><b>Lien d'invitation · ${esc(nomRole(lien.role))}</b>
+            <input class="champ-lien" readonly value="${esc(lien.url)}" aria-label="Lien d'invitation" onclick="this.select()">
+            <div class="grille2"><button class="btn petit" type="button" data-action="adm-lien-copier" data-lien="${esc(lien.url)}">Copier le lien</button>
+              <a class="btn wa petit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a></div>
+            <a class="btn contour petit" href="mailto:?subject=${encodeURIComponent('Invitation : équipe « ' + e.titre + ' »')}&body=${encodeURIComponent(msg)}">Envoyer par e-mail</a>
+            <span class="note">Ce lien ne sera plus affiché : copiez-le maintenant. Usage unique, valable 7 jours.</span></div>` : ''}
+        <form data-form="adm-invitation" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
+          <div class="grille2"><label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+            <label class="champ">Code 2FA<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label></div>
+          <span class="note" style="margin:0">Le code 2FA sert aussi à annuler une invitation en attente.</span>
+          <label class="champ">Réserver à l'adresse <small>facultatif : seule cette adresse pourra utiliser le lien</small><input name="email" type="email" maxlength="254" autocomplete="off"></label>
+          <p class="erreur" role="alert"></p>
+          <button class="btn contour petit" type="submit">Créer un lien d'invitation</button>
+        </form>
+        ${(q.invitations || []).length ? `<span class="note" style="margin:0"><b>Invitations en attente</b></span>${q.invitations.map((i) => `<div class="org-ligne"><span>${esc(nomRole(i.role))}${i.email ? ' · ' + esc(i.email) : ''} <em class="note">· expire le ${esc(new Date(i.expire_le).toLocaleDateString('fr-BE'))}</em></span>
+            <button class="lien" type="button" data-action="adm-invitation-annuler" data-id="${esc(e.id)}" data-inv="${esc(i.id)}">Annuler</button></div>`).join('')}` : ''}
+      </div>`;
+  }
+  async function chargerEquipe(id) {
+    const A = S.adm; A.equipe = null; majAdm();
+    try { A.equipe = await D.equipeEvenement(id); } catch (err) { A.equipe = { erreur: err.message || 'Chargement impossible' }; }
+    if (A.equipeEv === id) majAdm();
+  }
   function vueTousEvenements(A) {
     const orgs = {}; (A.orgs || []).forEach((o) => { orgs[o.id] = o.nom; });
     const ajd = aujourdhui();
@@ -2054,6 +2111,8 @@
           </div>
           <a class="lien-equipe" href="#event/${encodeURIComponent(e.slug)}">Voir la page publique</a>`
           : '<p class="note" style="margin:0">Pas encore d\'adresse d\'espace (slug) : cet événement n\'a pas de page ni d\'espace organisateur.</p>'}
+        ${e.organisation_id ? `<button class="btn contour petit" type="button" data-action="adm-equipe" data-id="${esc(e.id)}" aria-expanded="${A.equipeEv === e.id}">${A.equipeEv === e.id ? 'Fermer l\'équipe' : 'Équipe : ajouter un organisateur'}</button>
+          ${A.equipeEv === e.id ? blocEquipe(e, A) : ''}` : ''}
         ${e.inscription === 'course20km' ? '<button class="lien" type="button" data-action="adm-onglet" data-k="tableau">Outils du 10 KM (quota, paiements, dossards) ›</button>' : ''}
       </article>`;
     };
@@ -2544,6 +2603,8 @@
   // Mot de passe de l'équipe et des organisateurs (js/motdepasse.js)
   const CRE = window.ODC_CREATION ? window.ODC_CREATION({ S, D, esc, entete, quand, I, toast: (m) => toast(m), chargerEtat: () => chargerEtat(), rendre: (h) => rendre(h) }) : null;
   V.organisation = () => (CRE ? CRE.vue() : `${entete('Organisation', 'accueil')}<p class="vide">Indisponible.</p>`);
+  const REJ = window.ODC_REJOINDRE ? window.ODC_REJOINDRE({ S, D, esc, entete, I, rendre: (h) => rendre(h), route: () => route() }) : null;
+  V.rejoindre = () => (REJ ? REJ.vue() : `${entete("Rejoindre l'équipe", 'accueil')}<p class="vide">Indisponible.</p>`);
   const MDP = window.ODC_MOTDEPASSE ? window.ODC_MOTDEPASSE({ S, D, esc, entete, rendre: (h) => rendre(h) }) : null;
   V.motdepasse = () => (MDP ? MDP.vue() : `${entete('Mot de passe', 'accueil')}<p class="vide">Indisponible.</p>`);
   V['motdepasse-oubli'] = () => (MDP ? MDP.vueOubli() : `${entete('Mot de passe', 'accueil')}<p class="vide">Indisponible.</p>`);
@@ -2552,6 +2613,8 @@
   const ROUTES = Object.keys(V);
   function route() {
     const h = location.hash.replace('#', '');
+    // Lien d'invitation d'équipe (?invitation=…), y compris au retour de l'e-mail de confirmation.
+    if (h === 'rejoindre' || (window.ODC_INVITATION && (!h || /access_token=|error_code=|type=/.test(h)))) { S.evContext = null; S.evOnglet = null; return 'rejoindre'; }
     if (MDP && MDP.actif(h)) { S.evContext = null; S.evOnglet = null; return 'motdepasse'; }   // retour d'un lien d'invitation
     if (!h && !stockage.lire('odc_vu')) return 'bienvenue';
     // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
@@ -2713,6 +2776,7 @@
     if (ESP && a.indexOf('esp-') === 0 && ESP.clic(a, b)) return;
     if (ORG && a.indexOf('org-') === 0 && ORG.clic(a, b)) return;
     if (CRE && a.indexOf('cre-') === 0 && CRE.clic(a, b)) return;
+    if (REJ && a.indexOf('rej-') === 0 && REJ.clic(a, b)) return;
     if (a === 'hub-cat') { S.hubCat = b.dataset.v; S.hubTout = false; rendre(false); const c = document.querySelector(`[data-action=hub-cat][data-v="${S.hubCat}"]`); if (c) c.focus({ preventScroll: true }); return; }
     if (a === 'hub-tout') { S.hubTout = true; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
     if (a === 'hub-reset') { S.hubCat = 'tous'; S.hubQ = ''; S.hubTout = false; rendre(false); const i = document.querySelector('[data-hub=q]'); if (i) i.focus(); return; }
@@ -2892,6 +2956,21 @@
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
     else if (a === 'adm-onglet') { if (scan) arreterScan(); S.adm.onglet = b.dataset.k; rendre(false); }
+    else if (a === 'adm-equipe') { const id = b.dataset.id; S.adm.equipeConf = null; S.adm.equipeEv = S.adm.equipeEv === id ? null : id; if (S.adm.equipeEv) chargerEquipe(id); else majAdm(); }
+    else if (a === 'adm-invitation-annuler') {
+      const code = (b.closest('.equipe-ev').querySelector('form[data-form=adm-invitation] [name=code_mfa]') || {}).value;
+      try { await D.annulerInvitation(b.dataset.inv, code); toast('Invitation annulée : le lien ne fonctionne plus'); }
+      catch (err) { toast(/double authentification|Reconfirmez/i.test(err.message) ? 'Saisissez votre code 2FA (champ « Code 2FA » ci-dessus) puis annulez.' : err.message); }
+      if (S.adm.invitLien) S.adm.invitLien = null; chargerEquipe(b.dataset.id);
+    }
+    else if (a === 'adm-equipe-retirer-demande') { S.adm.equipeConf = b.dataset.user; majAdm(); }
+    else if (a === 'adm-equipe-non') { S.adm.equipeConf = null; majAdm(); }
+    else if (a === 'adm-equipe-retirer') {
+      const code = (b.parentElement.querySelector('.code-mfa-retrait') || {}).value;
+      try { await D.confirmerMfa(code); await D.retirerEquipe(b.dataset.id, b.dataset.user); toast('Personne retirée de l\'équipe'); }
+      catch (err) { toast(/double authentification|Reconfirmez/i.test(err.message) ? 'Saisissez votre code de double authentification (6 chiffres) puis confirmez.' : err.message); }
+      S.adm.equipeConf = null; chargerEquipe(b.dataset.id);
+    }
     else if (a === 'adm-lien-copier') {
       const l = b.dataset.lien;
       (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien organisateur copié')).catch(() => toast('Copie impossible. Lien : ' + l));
@@ -3001,6 +3080,18 @@
         await ORG.soumettre(type, f, v, echec);
       } else if (CRE && type.indexOf('cre-') === 0) {
         await CRE.soumettre(type, f, v, echec);
+      } else if (REJ && type.indexOf('rej-') === 0) {
+        await REJ.soumettre(type, f, v, echec);
+      } else if (type === 'adm-invitation') {
+        const r = await D.creerInvitation(f.dataset.id, v.role, String(v.email || '').trim() || null, v.code_mfa);
+        S.adm.invitLien = { id: f.dataset.id, url: location.origin + location.pathname + '?invitation=' + r.jeton, role: v.role, expire_le: r.expire_le };
+        await chargerEquipe(f.dataset.id); return;
+      } else if (type === 'adm-equipe') {
+        const mdp = String(v.password || '');
+        if (mdp && (mdp.length < 8 || mdp.length > 72)) return echec('Mot de passe : 8 à 72 caractères.');
+        const r = await D.creerAccesEquipe({ evenement_id: f.dataset.id, email: String(v.email).trim(), role: v.role, password: mdp || null }, v.code_mfa);
+        toast(r.cree ? 'Compte créé et ajouté à l\'équipe' : 'Compte existant ajouté à l\'équipe (mot de passe inchangé)');
+        await chargerEquipe(f.dataset.id); return;
       } else if (type === 'ins1') {
         if (!window.ODC_DATA.telValide(v.telephone) || !window.ODC_DATA.telValide(v.urgence_tel)) return echec('Vérifiez les numéros de téléphone (8 à 15 chiffres).');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");
