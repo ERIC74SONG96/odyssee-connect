@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Visuel : « JE SUIS INVITÉ ! » ou « JE SUIS INVITÉE ! »
+- Plus d'écriture « INVITÉ(E) » : sur l'écran « Mon visuel », deux boutons **Je suis invité / Je suis invitée** ; le bandeau s'accorde (« JE SUIS INVITÉ ! » ou « JE SUIS INVITÉE ! ») et le choix est mémorisé sur le téléphone. Course, hackathon, atelier et actions environnementales gardent leur phrase (« JE COURS ! », « JE PARTICIPE ! », « J'AGIS ! »), sans choix.
+- Textes d'invitation d'équipe reformulés sans « (e) » (« Vous avez reçu une invitation… »).
+
 ### L'appli s'appelle « Odyssée Event-Connect »
 - Nouveau nom partout dans l'appli : titre, écran d'installation (nom « Odyssée Event-Connect », icône « Event-Connect »), messages de partage, visuel.
 - Visuel des invités : le bandeau devient **« JE SUIS INVITÉ(E) ! »** pour les soirées, forums, conférences, webinaires et tout autre événement ; exceptions inchangées : « JE COURS ! » (course), « JE PARTICIPE ! » (hackathon, atelier), « J'AGIS ! » (actions environnementales). La taille du texte s'ajuste pour toujours tenir dans le bandeau.
