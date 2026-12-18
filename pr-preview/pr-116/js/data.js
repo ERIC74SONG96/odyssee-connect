@@ -56,7 +56,26 @@
       },
       deconnexion: () => sb.auth.signOut(),
       // Mot de passe : invitation (premier mot de passe) et « mot de passe oublié »
-      sessionCompte: async () => { const { data } = await sb.auth.getSession(); return data.session ? { email: data.session.user.email } : null; },
+      // Session issue d'un lien d'e-mail (invitation / mot de passe oublié). getSession() attend la
+      // fin de l'initialisation de supabase-js (qui lit le #access_token) ; sinon on attend
+      // l'événement SIGNED_IN / PASSWORD_RECOVERY (4 s max). Lien au format PKCE (?code=) : échange explicite.
+      sessionCompte: async () => {
+        const code = new URLSearchParams(location.search).get('code');
+        if (code) {
+          const { error } = await sb.auth.exchangeCodeForSession(code);
+          history.replaceState(null, '', location.pathname + location.hash);
+          if (error) return null;
+        }
+        let { data } = await sb.auth.getSession();
+        if (!data.session && /access_token=/.test(window.ODC_HASH_INITIAL || '')) {
+          await new Promise((ok) => {
+            const t = setTimeout(ok, 4000);
+            const { data: abo } = sb.auth.onAuthStateChange((ev, s) => { if (s && /SIGNED_IN|PASSWORD_RECOVERY|INITIAL_SESSION/.test(ev)) { clearTimeout(t); abo.subscription.unsubscribe(); ok(); } });
+          });
+          ({ data } = await sb.auth.getSession());
+        }
+        return data.session ? { email: data.session.user.email } : null;
+      },
       definirMotDePasse: async (mdp) => {
         const { error } = await sb.auth.updateUser({ password: mdp });
         if (error) throw erreur(/weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : /same/i.test(error.message) ? 'Choisissez un mot de passe différent de l\'ancien.' : 'Le lien a expiré. Demandez un nouveau lien.');

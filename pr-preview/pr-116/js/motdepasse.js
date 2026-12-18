@@ -15,8 +15,9 @@ window.ODC_MOTDEPASSE = function (x) {
   // bibliothèque n'efface l'adresse.
   const h = String(window.ODC_HASH_INITIAL || location.hash).replace('#', '');
   const p = new URLSearchParams(h.indexOf('=') > -1 ? h : '');
-  const lien = (p.get('access_token') || p.get('error_code') || /^(invite|recovery)$/.test(p.get('type') || ''))
-    ? { type: p.get('type') || '', erreur: p.get('error_code') || p.get('error') || null } : null;
+  const q = new URLSearchParams(location.search);   // flux PKCE : ?code=… (ou ?error=…)
+  const lien = (p.get('access_token') || p.get('error_code') || /^(invite|recovery)$/.test(p.get('type') || '') || q.get('code') || q.get('error_code'))
+    ? { type: p.get('type') || q.get('type') || '', erreur: p.get('error_code') || p.get('error') || q.get('error_code') || q.get('error') || null } : null;
 
   // Vrai tant que l'écran du mot de passe doit rester affiché (adresse encore
   // pleine de jetons, ou vidée par la bibliothèque).
@@ -46,7 +47,8 @@ window.ODC_MOTDEPASSE = function (x) {
       return `${entete('Mot de passe enregistré', 'accueil')}
         <div class="pad pile">
           <div class="info"><span>C'est fait. Vous pourrez vous connecter avec <b>${esc(S.mdpCompte.email)}</b> et ce mot de passe, sur n'importe quel téléphone.</span></div>
-          ${evs.length ? `<b>Vos événements</b>${evs.map((e) => `<a class="carte lien-carte" href="#event/${encodeURIComponent(e.slug)}/organisateur"><b>${esc(e.titre)}</b><span>${esc(e.organisation)}</span></a>`).join('')}` : ''}
+          ${evs.length ? `<b>Vos événements</b>${evs.map((e) => `<a class="carte lien-carte" href="#event/${encodeURIComponent(e.slug)}/organisateur"><b>${esc(e.titre)}</b><span>${esc(e.organisation)}</span></a>`).join('')}`
+            : '<p class="note" style="margin:0">Aucun événement n\'est encore rattaché à votre compte. L\'Odyssée vous l\'attribuera ; vous le retrouverez ensuite dans l\'espace organisateur de l\'événement.</p>'}
           <a class="btn contour" href="#accueil">Aller à l'accueil</a>
         </div>`;
     }
@@ -97,7 +99,8 @@ window.ODC_MOTDEPASSE = function (x) {
       S.mdpFait = true;
       try { S.mdpEvs = D.mesEvenementsOrganisateur ? await D.mesEvenementsOrganisateur() : []; } catch (e) { S.mdpEvs = []; }
       if (lien) lien.fini = true;
-      if (/access_token=|type=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#motdepasse');
+      // Adresse propre (sans jetons) et qui reste sur la confirmation
+      history.replaceState(null, '', location.pathname + location.search + '#motdepasse');
       rendre(false);
     }
   }
