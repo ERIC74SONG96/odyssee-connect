@@ -1,4 +1,4 @@
-/* Odyssée Event-Connect · générateur du visuel « Je suis invité(e) ! »
+/* Odyssée Event-Connect · générateur du visuel « Je suis invité ! » / « Je suis invitée ! »
    Tout se passe dans le navigateur : la photo de la personne n'est envoyée
    nulle part (ni serveur, ni stockage). Format 1080 × 1920 (statut WhatsApp,
    stories). Le visuel prend les couleurs de l'événement et contient un QR
@@ -7,12 +7,15 @@
   'use strict';
   const L = 1080, H = 1920;
 
-  // Phrase selon le type d'événement
+  // Phrase selon le type d'événement et, pour l'invitation, selon le genre choisi par la
+  // personne (« f » : JE SUIS INVITÉE ! ; sinon JE SUIS INVITÉ !). Jamais d'écriture inclusive avec parenthèses.
   const PHRASES = {
-    soiree: 'JE SUIS INVITÉ(E) !', course: 'JE COURS !', hackathon: 'JE PARTICIPE !', atelier: 'JE PARTICIPE !',
+    course: 'JE COURS !', hackathon: 'JE PARTICIPE !', atelier: 'JE PARTICIPE !',
     collecte: "J'AGIS !", reboisement: "J'AGIS !", recyclage: "J'AGIS !", sensibilisation: "J'AGIS !"
   };
-  const phrase = (type) => PHRASES[type] || 'JE SUIS INVITÉ(E) !';
+  const phrase = (type, genre) => PHRASES[type] || (genre === 'f' ? 'JE SUIS INVITÉE !' : 'JE SUIS INVITÉ !');
+  // Vrai si la phrase de ce type d'événement dépend du genre (invitation).
+  const genree = (type) => !PHRASES[type];
 
   function hexRgb(h, defaut) {
     const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return defaut;
@@ -89,15 +92,15 @@
     }
     ctx.restore();
 
-    // Bandeau « JE SUIS INVITÉ(E) ! »
+    // Bandeau « JE SUIS INVITÉ ! » / « JE SUIS INVITÉE ! »
     const by = 1350;
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 24;
     rondRect(ctx, 110, by - 92, L - 220, 132, 66);
     const gb = ctx.createLinearGradient(110, 0, L - 110, 0);
     gb.addColorStop(0, rgb(assombrir(or, 0.85))); gb.addColorStop(0.5, rgb(or)); gb.addColorStop(1, rgb(assombrir(or, 0.85)));
     ctx.fillStyle = gb; ctx.fill(); ctx.restore();
-    // Taille ajustée pour que la phrase tienne toujours dans le bandeau (ex. « JE SUIS INVITÉ(E) ! »).
-    const texteBandeau = o.phrase || 'JE SUIS INVITÉ(E) !';
+    // Taille ajustée pour que la phrase tienne toujours dans le bandeau.
+    const texteBandeau = o.phrase || 'JE SUIS INVITÉ !';
     let taille = 76; ctx.font = `800 ${taille}px Inter, system-ui, sans-serif`;
     while (taille > 40 && ctx.measureText(texteBandeau).width > L - 300) { taille -= 2; ctx.font = `800 ${taille}px Inter, system-ui, sans-serif`; }
     ctx.fillStyle = rgb(assombrir(fond, 0.6));
@@ -125,5 +128,5 @@
     return canvas;
   }
 
-  window.ODC_CADRE = { dessiner, phrase, LARGEUR: L, HAUTEUR: H };
+  window.ODC_CADRE = { dessiner, phrase, genree, LARGEUR: L, HAUTEUR: H };
 })();

@@ -984,14 +984,21 @@
   }
 
   // ---------------------------------------------------------------
-  // Visuel « Je suis invité(e) ! » (photo traitée uniquement sur l'appareil)
+  // Visuel « Je suis invité ! » / « Je suis invitée ! » (photo traitée uniquement sur l'appareil)
   // ---------------------------------------------------------------
+  const phraseCadre = (e, genre) => (window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type, genre) : (genre === 'f' ? 'JE SUIS INVITÉE !' : 'JE SUIS INVITÉ !'));
   function vueCadre(e) {
-    if (!S.cadre || S.cadre.ev !== e.id) S.cadre = { ev: e.id, img: null, zoom: 1, dx: 0, dy: 0, prenom: (S.moi && S.moi.prenom) || '', blob: null };
-    const ph = window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type) : 'JE SUIS INVITÉ(E) !';
+    if (!S.cadre || S.cadre.ev !== e.id) S.cadre = { ev: e.id, img: null, zoom: 1, dx: 0, dy: 0, prenom: (S.moi && S.moi.prenom) || '', blob: null, genre: stockage.lire('odc_genre_visuel') === 'f' ? 'f' : 'm' };
+    const ph = phraseCadre(e, S.cadre.genre);
+    const choixGenre = window.ODC_CADRE && window.ODC_CADRE.genree(e.type)
+      ? `<div class="grille2" role="radiogroup" aria-label="Accord de la phrase">
+          <button class="btn ${S.cadre.genre === 'f' ? 'contour' : 'j'} petit" type="button" role="radio" aria-checked="${S.cadre.genre !== 'f'}" data-action="cadre-genre" data-genre="m">Je suis invité</button>
+          <button class="btn ${S.cadre.genre === 'f' ? 'j' : 'contour'} petit" type="button" role="radio" aria-checked="${S.cadre.genre === 'f'}" data-action="cadre-genre" data-genre="f">Je suis invitée</button>
+        </div>` : '';
     return `${entete('Mon visuel', retourEv(e), e.titre)}
       <div class="pad pile">
         <p class="note" style="margin:0">Créez votre image « ${esc(ph)} » pour votre statut WhatsApp. <b>Votre photo reste sur votre téléphone</b> : elle n'est envoyée nulle part.</p>
+        ${choixGenre}
         <div class="cadre-apercu"><canvas id="cadre-canvas" width="1080" height="1920" role="img" aria-label="Aperçu de votre visuel « ${esc(ph)} »"></canvas></div>
         <div class="grille2">
           <label class="btn clair fichier">${I.appareil} Selfie<input type="file" accept="image/*" capture="user" data-cadre-photo hidden></label>
@@ -1013,7 +1020,7 @@
     }
     window.ODC_CADRE.dessiner(cv, { photo: S.cadre.img, zoom: S.cadre.zoom, dx: S.cadre.dx, dy: S.cadre.dy, titre: e.titre,
       org: e.organisation_nom || "L'Odyssée de l'environnement", date: quand(e), lieu: [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', '),
-      phrase: window.ODC_CADRE.phrase(e.type), prenom: S.cadre.prenom, couleur: e.couleur || '#0e6b3c', accent: e.couleur_accent || '#f7c51e', qr: S.cadreQR.el });
+      phrase: phraseCadre(e, S.cadre.genre), prenom: S.cadre.prenom, couleur: e.couleur || '#0e6b3c', accent: e.couleur_accent || '#f7c51e', qr: S.cadreQR.el });
     // Image prête d'avance : le partage part tout de suite au toucher (exigence d'iPhone)
     clearTimeout(S.cadreT); S.cadre.blob = null;
     S.cadreT = setTimeout(() => cv.toBlob((b) => { if (S.cadre) S.cadre.blob = b; }, 'image/jpeg', 0.9), 120);
@@ -1217,7 +1224,7 @@
         <b>Faire grandir la communauté</b>
         <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(e.titre)}.</span>
         <button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>
-        ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type) : 'JE SERAI LÀ !')} »</a>` : ''}
+        ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(window.ODC_CADRE && window.ODC_CADRE.genree(e.type) ? 'Je suis invité / invitée !' : phraseCadre(e))} »</a>` : ''}
         <button class="btn contour" type="button" data-action="partager-ev">Autres applications</button>
         ${off ? `<a class="btn contour" href="${esc(off.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>` : ''}
       </div>
@@ -2047,7 +2054,7 @@
   function blocInvitation(e, A) {
     const q = A.equipe || {}; const lien = A.invitLien && A.invitLien.id === e.id ? A.invitLien : null;
     const nomRole = (k) => (ROLES_EQUIPE.find((r) => r[0] === k) || [0, k])[1];
-    const msg = lien ? `Bonjour, tu es invité(e) à rejoindre l'équipe de « ${e.titre} » sur Odyssée Event-Connect (${nomRole(lien.role)}).\nCrée ton compte ici (lien personnel, valable 7 jours, à usage unique) : ${lien.url}` : '';
+    const msg = lien ? `Bonjour, voici ton invitation à rejoindre l'équipe de « ${e.titre} » sur Odyssée Event-Connect (${nomRole(lien.role)}).\nCrée ton compte ici (lien personnel, valable 7 jours, à usage unique) : ${lien.url}` : '';
     return `<div class="pile" style="gap:8px;border-top:1px solid var(--ligne,#d7dcd9);padding-top:10px">
         <b>Ou inviter par lien</b>
         <span class="note" style="margin:0">La personne ouvre le lien, crée son compte (e-mail + mot de passe) et confirme son adresse par e-mail : son accès est alors activé.</span>
@@ -2929,6 +2936,10 @@
     else if (a === 'partager-wa') {
       const e = S.evContext; if (!e || !e.slug) return;
       if (!(await partagerFichier(S.affiche && S.affiche.slug === e.slug ? S.affiche.fichier : null, e))) ouvrirWhatsApp(e);
+    }
+    else if (a === 'cadre-genre') {
+      if (!S.cadre) return; S.cadre.genre = b.dataset.genre === 'f' ? 'f' : 'm'; stockage.ecrire('odc_genre_visuel', S.cadre.genre);
+      const y = window.scrollY; rendre(false); window.scrollTo(0, y);
     }
     else if (a === 'cadre-partager' || a === 'cadre-telecharger') {
       const e = S.evContext; if (!e || !S.cadre) return;

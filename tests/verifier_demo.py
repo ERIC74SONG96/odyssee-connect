@@ -293,6 +293,13 @@ def main():
         page.goto(f"{URL}#event/cmci-nouvel-an-2027/cadre"); page.wait_for_timeout(900)
         page.locator("input[data-cadre-photo]").nth(1).set_input_files("images/hero-accueil.webp"); page.wait_for_timeout(700)
         cadre_ok = page.evaluate("(() => { const c = document.getElementById('cadre-canvas'); return c && c.width === 1080 && c.height === 1920; })()")
+        # Choix « Je suis invité / Je suis invitée » : mémorisé, reflété sur les boutons
+        page.click("button[data-action=cadre-genre][data-genre=f]"); page.wait_for_timeout(500)
+        genre_ok = page.get_attribute("button[data-action=cadre-genre][data-genre=f]", "aria-checked") == "true" and page.evaluate("localStorage.getItem('odc_genre_visuel')") == '"f"'
+        page.click("button[data-action=cadre-genre][data-genre=m]"); page.wait_for_timeout(400)
+        genre_ok = genre_ok and page.get_attribute("button[data-action=cadre-genre][data-genre=m]", "aria-checked") == "true"
+        if not genre_ok:
+            echecs.append("visuel : le choix « invité / invitée » ne fonctionne pas")
         page.goto(f"{URL}#event/cmci-nouvel-an-2027/pointage"); page.wait_for_timeout(1000)
         page.fill("form[data-form=connexion-pointage] [name=email]", "equipe@exemple.cm"); page.fill("form[data-form=connexion-pointage] [name=mdp]", "odyssee2027")
         page.click("form[data-form=connexion-pointage] button"); page.wait_for_timeout(1500)

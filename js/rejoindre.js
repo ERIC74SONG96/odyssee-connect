@@ -58,7 +58,7 @@ window.ODC_REJOINDRE = function (x) {
     }
     if (!a.valide) return `${entete("Rejoindre l'équipe", 'accueil')}<div class="pad pile"><div class="info j">${I.info}<span>${esc(RAISONS[a.raison] || RAISONS.invalide)}</span></div></div>`;
     const titre = a.evenement && a.evenement.titre;
-    const intro = `<div class="carte pile" style="gap:6px"><b>Vous êtes invité(e) à rejoindre l'équipe</b>
+    const intro = `<div class="carte pile" style="gap:6px"><b>Vous avez reçu une invitation à rejoindre l'équipe</b>
         <span>${esc(a.organisation || '')}${titre ? ` · ${esc(titre)}` : ''}</span>
         <span class="note">Rôle : ${esc(ROLES[a.role] || a.role)}${a.email_reserve ? ' · invitation réservée à une adresse e-mail précise' : ''}</span></div>`;
     if (r.compte) return `${entete("Rejoindre l'équipe", 'accueil')}<div class="pad pile">${intro}
