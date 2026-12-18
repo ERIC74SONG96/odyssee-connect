@@ -316,6 +316,28 @@ def main():
         else:
             print("ok  billets QR : inscription, pass, visuel, entrée autorisée, 2e passage refusé, faux pass refusé, référence seule refusée")
 
+        # Expiration : après la fin de l'événement, le pass n'affiche plus de QR et le scan répond « Billet expiré »
+        erreurs.clear()
+        page.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1'));
+          d.evenements.find((e) => e.slug === 'cmci-nouvel-an-2027').fin_billets = new Date(Date.now() - 60000).toISOString();
+          localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); page.reload(); page.wait_for_timeout(1500)
+        exp_pass = page.locator(".pass-expire").count(); exp_qr = page.locator(".pass-ev .qr-pass").count()
+        page.goto(f"{URL}#event/cmci-nouvel-an-2027/pointage"); page.wait_for_timeout(1000)
+        page.fill("form[data-form=pointage-manuel] [name=code]", qr); page.fill("form[data-form=pointage-manuel] [name=tel4]", "")
+        page.click("form[data-form=pointage-manuel] button[type=submit]"); page.wait_for_timeout(900)
+        exp_res = page.inner_text("#pt-res").split("\n")[0]
+        page.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1'));
+          delete d.evenements.find((e) => e.slug === 'cmci-nouvel-an-2027').fin_billets;
+          localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        page.reload(); page.wait_for_timeout(1200)
+        if exp_pass < 1 or exp_qr != 0 or not exp_res.startswith("Billet expiré"):
+            echecs.append(f"expiration : pass expiré={exp_pass}, QR affichés={exp_qr}, scan={exp_res!r}")
+        elif erreurs:
+            echecs.append(f"expiration : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  expiration : après la fin, pass « Billet expiré » sans QR, scan refusé")
+
         # Console de l'équipe : un pass de 2 personnes scanné une fois = 2 entrés, 1 pass scanné (même règle que pointage_resume)
         page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
         carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")

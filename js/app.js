@@ -909,6 +909,7 @@
   const RES_PT = {
     accepte: ['ok', 'Entrée autorisée'], deja: ['deja', 'Déjà entré'], invalide: ['ko', 'Pass invalide'],
     autre_evenement: ['ko', 'Pass d\'un autre événement'], annule: ['ko', 'Inscription annulée'],
+    expire: ['ko', 'Billet expiré : l\'événement est terminé'],
     verification: ['ko', 'Vérification refusée : référence ou chiffres du téléphone incorrects'],
     bloque: ['ko', 'Trop d\'essais pour cette référence : demandez le QR code ou réessayez dans 15 minutes']
   };
@@ -1169,7 +1170,24 @@
       : `<a href="${lienOnglet(ev, k)}" data-tab="ev-${k}"${k === ({ cadre: 'communaute', pointage: 'communaute', organisateur: 'communaute' }[S.evOnglet] || S.evOnglet || 'accueil') ? ' aria-current="page"' : ''}><span class="tab-ico">${ICO_NAV[k]}</span>${t}</a>`).join('');
   }
   // Pass QR d'une inscription (dessiné après rendu par apresRendu → [data-qr]).
-  function passQR(ref, titre, sous, jeton, personnes) {
+  // Fin de validité des billets QR (même règle que _fin_billets, migration 025) : lendemain du dernier
+  // jour à 06:00, heure de Bruxelles. Le serveur fait foi au scan ; ici, on masque seulement le QR.
+  function billetExpire(e) {
+    if (!e) return false;
+    if (e.fin_billets) return Date.now() >= new Date(e.fin_billets).getTime();
+    const d = e.date_fin || e.date_debut; if (!d) return false;
+    const j = new Date(String(d).slice(0, 10) + 'T06:00:00Z'); if (isNaN(j)) return false;
+    j.setUTCDate(j.getUTCDate() + 1);
+    const ete = j.getUTCMonth() > 2 && j.getUTCMonth() < 10; // approximation de l'heure d'été de Bruxelles
+    return Date.now() >= j.getTime() - (ete ? 2 : 1) * 3600e3;
+  }
+  function passQR(ref, titre, sous, jeton, personnes, expire) {
+    if (jeton && expire) return `<div class="carte pile pass-ev pass-expire">
+        <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
+        <span class="statut">Billet expiré</span>
+        <span class="ref">${esc(ref)}</span>
+        <span class="note">L'événement est terminé : ce billet n'est plus valable à l'entrée.</span>
+      </div>`;
     if (jeton && !sous) sous = 'Présentez ce QR code à l\'entrée : l\'équipe d\'accueil le scanne.' + (personnes > 1 ? ` Valable pour ${personnes} personnes.` : '');
     return `<div class="carte pile pass-ev">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
@@ -1389,7 +1407,7 @@
                   <span class="note">Le QR code officiel (celui que l'équipe scanne au retrait du dossard) s'affiche dans « Mon dossard » une fois le paiement confirmé.</span></div>
                   <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
-              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes)).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
+              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e))).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
                 ${deja && !fini && e.slug ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Partagez l'affiche et votre visuel sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
                   <div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div></div>` : ''}`}
           </div>`

@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Billets QR : expiration à la fin de l'événement
+- Rappel (inchangé) : le 1er scan enregistre l'entrée (« Entrée autorisée ») ; tout nouveau scan répond « Déjà entré à HH:MM ».
+- Nouveau : un billet expire le **lendemain du dernier jour de l'événement à 06:00** (heure de Bruxelles), pour couvrir les soirées qui finissent après minuit. Après, le scan répond **« Billet expiré »** sans enregistrer d'entrée, et « Mon pass » affiche « Billet expiré » au lieu du QR. L'équipe peut fixer une autre heure de fin (colonne `fin_billets`). Un événement sans date n'expire pas.
+- **Migration à appliquer : 025_billets_expiration.sql.**
+
 ### Bouton « Se déconnecter » dans le profil
 - Si un compte de l'équipe (super-admin, organisateur, accueil des invités) est connecté sur l'appareil, le profil affiche « Espace de l'équipe · Connecté avec … » et un bouton **Se déconnecter** (ferme la session, la connexion est redemandée).
 - Pour le compte membre (gardé sur le téléphone) : bouton **Se déconnecter de ce téléphone**, avec confirmation, qui efface le profil et les données de l'appareil (les inscriptions aux 10 KM se retrouvent avec la référence et le téléphone).

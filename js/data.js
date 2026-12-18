@@ -7,6 +7,14 @@
 (function () {
   const C = window.ODC_CONFIG; // absent si js/config.js n'a pas pu être chargé
   const chiffres = (t) => String(t || '').replace(/\D/g, '');
+  // Démonstration : billet expiré après le lendemain du dernier jour de l'événement à 06:00 (règle de la migration 025).
+  const finBilletsDemo = (e) => {
+    if (!e) return false;
+    if (e.fin_billets) return Date.now() >= new Date(e.fin_billets).getTime();
+    const d = e.date_fin || e.date_debut; if (!d) return false;
+    const j = new Date(String(d).slice(0, 10) + 'T05:00:00Z'); j.setUTCDate(j.getUTCDate() + 1);
+    return Date.now() >= j.getTime();
+  };
   const telValide = (t) => { const n = chiffres(t).length; return n >= 8 && n <= 15; };
 
   function erreur(message) { const e = new Error(message); e.utilisateur = true; return e; }
@@ -675,6 +683,7 @@
         else if (manuel && p && (t4.length !== 4 || chiffres(p.telephone).slice(-4) !== t4)) { d.essais[p.id] = (d.essais[p.id] || 0) + 1; res = 'verification'; }
         else if (!p) res = autre ? 'autre_evenement' : 'invalide';
         else if (p.statut === 'annule') res = 'annule';
+        else if (finBilletsDemo(d.evenements.find((x) => x.id === evenement))) res = 'expire';
         else if (p.arrivee_le) res = 'deja';
         else { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; res = 'accepte'; }
         ecrire(); const ok = p && (res === 'accepte' || res === 'deja');
