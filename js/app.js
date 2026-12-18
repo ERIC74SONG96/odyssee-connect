@@ -952,6 +952,7 @@
             <p class="erreur" role="alert"></p>
             <button class="btn" type="submit">Se connecter</button>
           </form>
+          ${lienOubliMdp()}
         </div>`;
     }
     if (!S.ptResume && !S.ptCharge) {
@@ -1958,6 +1959,7 @@
             <button class="btn" type="submit">Se connecter</button>
             ${D.mode === 'demo' ? '<p class="note">Démonstration : n’importe quelle adresse, mot de passe <b>odyssee2027</b>.</p>' : ''}
           </form>
+          ${lienOubliMdp()}
         </div>`;
     }
     return `${entete('Espace organisateurs', 'accueil', D.mode === 'demo' ? 'Mode démonstration' : 'Connecté')}
@@ -2445,9 +2447,16 @@
   // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
   const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h) }) : null;
 
+  // Mot de passe de l'équipe et des organisateurs (js/motdepasse.js)
+  const MDP = window.ODC_MOTDEPASSE ? window.ODC_MOTDEPASSE({ S, D, esc, entete, rendre: (h) => rendre(h) }) : null;
+  V.motdepasse = () => (MDP ? MDP.vue() : `${entete('Mot de passe', 'accueil')}<p class="vide">Indisponible.</p>`);
+  V['motdepasse-oubli'] = () => (MDP ? MDP.vueOubli() : `${entete('Mot de passe', 'accueil')}<p class="vide">Indisponible.</p>`);
+  const lienOubliMdp = () => (MDP && D.mode !== 'demo' ? MDP.lienOubli : '');
+
   const ROUTES = Object.keys(V);
   function route() {
     const h = location.hash.replace('#', '');
+    if (MDP && MDP.actif(h)) { S.evContext = null; S.evOnglet = null; return 'motdepasse'; }   // retour d'un lien d'invitation
     if (!h && !stockage.lire('odc_vu')) return 'bienvenue';
     // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
     if (h.indexOf('event/') === 0) {
@@ -2518,7 +2527,7 @@
       if (r === 'evenement') { const e = S.evs && S.evs.find((x) => x.id === S.evSel); actif = t === (e && e.rubrique === 'action' ? 'actions' : 'evenements'); }
       if (actif) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', espace: S.evContext ? S.evContext.titre : 'Espace', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo' };
+    const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', espace: S.evContext ? S.evContext.titre : 'Espace', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo', motdepasse: 'Mot de passe', 'motdepasse-oubli': 'Mot de passe oublié' };
     document.title = enEv ? S.evContext.titre + ' · Odyssée Connect' : (titres[r] ? titres[r] + ' · ' : '') + 'Odyssée Connect';
     if (haut) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); }
     apresRendu(r);
@@ -2850,7 +2859,9 @@
     if (manquant) { manquant.focus(); return echec(manquant.type === 'checkbox' ? 'Merci de cocher les cases obligatoires.' : 'Merci de remplir tous les champs obligatoires.'); }
     if (btn) btn.disabled = true; f.classList.add('charge');
     try {
-      if (ORG && type.indexOf('org-') === 0) {
+      if (MDP && type.indexOf('mdp-') === 0) {
+        await MDP.soumettre(type, f, v, echec);
+      } else if (ORG && type.indexOf('org-') === 0) {
         await ORG.soumettre(type, f, v, echec);
       } else if (type === 'ins1') {
         if (!window.ODC_DATA.telValide(v.telephone) || !window.ODC_DATA.telValide(v.urgence_tel)) return echec('Vérifiez les numéros de téléphone (8 à 15 chiffres).');
