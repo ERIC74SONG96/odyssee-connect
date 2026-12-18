@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### L'appli s'appelle « Odyssée Event-Connect »
+- Nouveau nom partout dans l'appli : titre, écran d'installation (nom « Odyssée Event-Connect », icône « Event-Connect »), messages de partage, visuel.
+- Visuel des invités : le bandeau devient **« JE SUIS INVITÉ(E) ! »** (soirées, webinaires et autres événements ; « JE COURS ! » pour une course, « JE PARTICIPE ! » pour un hackathon ou un atelier, inchangés). La taille du texte s'ajuste pour toujours tenir dans le bandeau.
+
 ### Le super-admin ajoute un organisateur avec e-mail et mot de passe
 - Console « Tous les événements » : bouton **Équipe : ajouter un organisateur** sur chaque événement d'une organisation. Le super-admin saisit l'e-mail, un mot de passe (8 caractères min.) et le rôle (responsable, administrateur, accueil des invités, lecteur) : le compte est créé déjà confirmé, **sans e-mail d'invitation**, et rattaché à l'organisation de l'événement. Liste de l'équipe et retrait (le compte n'est pas supprimé).
 - Un compte qui existe déjà reçoit seulement le rôle : **son mot de passe n'est jamais changé** par cette voie.

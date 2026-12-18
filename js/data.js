@@ -1,5 +1,5 @@
 /*
- * Odyssée Connect · accès aux données
+ * Odyssée Event-Connect · accès aux données
  * Deux moteurs avec les mêmes fonctions :
  *  - Supabase (production) quand config.supabaseUrl est rempli ;
  *  - Démonstration (navigateur) sinon.

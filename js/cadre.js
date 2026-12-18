@@ -1,4 +1,4 @@
-/* Odyssée Connect · générateur du visuel « Je serai là ! »
+/* Odyssée Event-Connect · générateur du visuel « Je suis invité(e) ! »
    Tout se passe dans le navigateur : la photo de la personne n'est envoyée
    nulle part (ni serveur, ni stockage). Format 1080 × 1920 (statut WhatsApp,
    stories). Le visuel prend les couleurs de l'événement et contient un QR
@@ -9,11 +9,11 @@
 
   // Phrase selon le type d'événement
   const PHRASES = {
-    soiree: 'JE SERAI LÀ !', course: 'JE COURS !', hackathon: 'JE PARTICIPE !', atelier: 'JE PARTICIPE !',
+    soiree: 'JE SUIS INVITÉ(E) !', course: 'JE COURS !', hackathon: 'JE PARTICIPE !', atelier: 'JE PARTICIPE !',
     forum: "J'Y SERAI !", conference: "J'Y SERAI !", webinaire: 'JE ME CONNECTE !',
     collecte: "J'AGIS !", reboisement: "J'AGIS !", recyclage: "J'AGIS !", sensibilisation: "J'AGIS !"
   };
-  const phrase = (type) => PHRASES[type] || 'JE SERAI LÀ !';
+  const phrase = (type) => PHRASES[type] || 'JE SUIS INVITÉ(E) !';
 
   function hexRgb(h, defaut) {
     const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return defaut;
@@ -90,15 +90,19 @@
     }
     ctx.restore();
 
-    // Bandeau « JE SERAI LÀ ! »
+    // Bandeau « JE SUIS INVITÉ(E) ! »
     const by = 1350;
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 24;
     rondRect(ctx, 110, by - 92, L - 220, 132, 66);
     const gb = ctx.createLinearGradient(110, 0, L - 110, 0);
     gb.addColorStop(0, rgb(assombrir(or, 0.85))); gb.addColorStop(0.5, rgb(or)); gb.addColorStop(1, rgb(assombrir(or, 0.85)));
     ctx.fillStyle = gb; ctx.fill(); ctx.restore();
-    ctx.fillStyle = rgb(assombrir(fond, 0.6)); ctx.font = '800 76px Inter, system-ui, sans-serif';
-    ctx.fillText(o.phrase || 'JE SERAI LÀ !', L / 2, by);
+    // Taille ajustée pour que la phrase tienne toujours dans le bandeau (ex. « JE SUIS INVITÉ(E) ! »).
+    const texteBandeau = o.phrase || 'JE SUIS INVITÉ(E) !';
+    let taille = 76; ctx.font = `800 ${taille}px Inter, system-ui, sans-serif`;
+    while (taille > 40 && ctx.measureText(texteBandeau).width > L - 300) { taille -= 2; ctx.font = `800 ${taille}px Inter, system-ui, sans-serif`; }
+    ctx.fillStyle = rgb(assombrir(fond, 0.6));
+    ctx.fillText(texteBandeau, L / 2, by);
     y = by + 110;
     if (o.prenom) {
       ctx.fillStyle = '#ffffff'; ctx.font = 'italic 600 54px Georgia, "Times New Roman", serif';
@@ -117,7 +121,7 @@
     ctx.font = '800 44px Inter, system-ui, sans-serif'; ctx.fillText('Viens avec moi !', 310, py + 84);
     ctx.font = '500 32px Inter, system-ui, sans-serif'; ctx.fillStyle = '#3d4a42';
     ctx.fillText('Scanne le code pour t\'inscrire', 310, py + 132);
-    ctx.fillText('sur Odyssée Connect', 310, py + 172);
+    ctx.fillText('sur Odyssée Event-Connect', 310, py + 172);
     ctx.textAlign = 'center';
     return canvas;
   }
