@@ -672,7 +672,7 @@
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
         const coul = (c, m) => { c = String(c || '').trim(); if (c && !/^#[0-9A-Fa-f]{6}$/.test(c)) throw erreur(m); return c || null; };
         const c = coul(p.couleur, 'Couleur invalide (format #RRVVBB)'); const a = coul(p.couleur_accent, "Couleur d'accent invalide (format #RRVVBB)");
-        const logo = String(p.logo_url || '').trim(); if (logo && !/^https:\/\//.test(logo)) throw erreur('Le logo doit être une adresse https://');
+        const logo = String(p.logo_url || '').trim(); if (logo && (!/^https:\/\/[^\s\/]+\.[^\s]+$/.test(logo) || logo.length > 500)) throw erreur('Le logo doit être une adresse https:// complète');
         const e = d.evenements.find((x) => x.id === evenement);
         Object.assign(e, { resume: texte(p, 'resume', 300, false), description: texte(p, 'description', 5000, false), date_texte: texte(p, 'date_texte', 80, false),
           lieu: texte(p, 'lieu', 140, false), couleur: c, couleur_accent: a, logo_url: logo || null });
@@ -689,7 +689,11 @@
           places: p.places ? parseInt(p.places, 10) : null, gratuit: p.gratuit !== false, ordre: parseInt(p.ordre || 0, 10) || 0, publie: !!p.publie });
         ecrire(); return attendre(a.id);
       },
-      supprimerActivite: async (id) => { const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet espace'); d.activites = d.activites.filter((x) => x.id !== id); ecrire(); return attendre(null); },
+      supprimerActivite: async (id) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet espace');
+        if (d.participations.some((p) => p.activite_id === id)) throw erreur('Impossible de supprimer une activité qui a des inscriptions : retirez-la du programme à la place');
+        d.activites = d.activites.filter((x) => x.id !== id); ecrire(); return attendre(null);
+      },
       creerCandidature: async (f) => {
         const d = lire(); if (!['ambassadeur', 'projet', 'partenaire'].includes(f.type)) throw erreur('Type invalide');
         if (!telValide(f.telephone)) throw erreur('Numéro de téléphone invalide');

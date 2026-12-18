@@ -23,10 +23,18 @@ language sql stable security definer set search_path = public as $$
     when auth.uid() is null then null
     when public.est_staff() then 'staff'
     else (select m.role from public.evenements e
-            join public.membres_organisation m on m.organisation_id = e.organisation_id
+            join public.organisations o on o.id = e.organisation_id and o.statut = 'active'
+            join public.membres_organisation m on m.organisation_id = o.id
            where e.id = p_evenement and m.user_id = auth.uid())
   end;
 $$;
+
+-- Échappe les jokers de LIKE (\, %, _) : une recherche « % » ne doit pas tout renvoyer.
+create or replace function public._echapper_like(p text) returns text
+language sql immutable set search_path = public as $$
+  select replace(replace(replace(coalesce(p, ''), '\', '\\'), '%', '\%'), '_', '\_');
+$$;
+revoke all on function public._echapper_like(text) from public, anon, authenticated;
 revoke all on function public._role_evenement(uuid) from public, anon, authenticated;
 
 create or replace function public._exiger_role_evenement(p_evenement uuid, p_roles text[]) returns text
@@ -47,7 +55,7 @@ returns jsonb language sql stable security definer set search_path = public as $
            'id', e.id, 'slug', e.slug, 'titre', e.titre, 'date_debut', e.date_debut, 'publie', e.publie,
            'organisation', o.nom, 'role', m.role) order by e.date_debut nulls last), '[]'::jsonb)
     from public.membres_organisation m
-    join public.organisations o on o.id = m.organisation_id
+    join public.organisations o on o.id = m.organisation_id and o.statut = 'active'
     join public.evenements e on e.organisation_id = o.id
    where m.user_id = auth.uid() and e.slug is not null;
 $$;
@@ -98,17 +106,22 @@ returns jsonb language plpgsql volatile security definer set search_path = publi
 declare v_role text := public._exiger_role_evenement(p_evenement, array['owner','admin','lecteur']);
         v_q text := nullif(btrim(coalesce(p_recherche, '')), '');
         v_lim integer := greatest(1, least(coalesce(p_limite, 200), 1000));
+        v_motif text; v_chiffres text;
         v_res jsonb;
 begin
   if v_q is not null and char_length(v_q) > 80 then raise exception 'Recherche trop longue'; end if;
+  v_motif := '%' || public._echapper_like(v_q) || '%';
+  v_chiffres := public._chiffres(v_q);
   with base as (
     select p.*, a.titre as activite
       from public.participations p left join public.activites a on a.id = p.activite_id
      where p.evenement_id = p_evenement
        and (v_q is null
-            or p.reference ilike '%' || v_q || '%' or p.nom ilike '%' || v_q || '%' or p.prenom ilike '%' || v_q || '%'
-            or coalesce(p.email, '') ilike '%' || v_q || '%'
-            or public._chiffres(p.telephone) like '%' || public._chiffres(v_q) || '%' and public._chiffres(v_q) <> '')
+            or p.reference ilike v_motif escape '\'
+            or p.nom ilike v_motif escape '\'
+            or p.prenom ilike v_motif escape '\'
+            or coalesce(p.email, '') ilike v_motif escape '\'
+            or (coalesce(v_chiffres, '') <> '' and public._chiffres(p.telephone) like '%' || v_chiffres || '%'))
   )
   select jsonb_build_object(
       'total', (select count(*) from base),
@@ -130,6 +143,7 @@ create or replace function public.org_annuler_inscription(p_evenement uuid, p_re
 returns void language plpgsql volatile security definer set search_path = public as $$
 declare v_role text := public._exiger_role_evenement(p_evenement, array['owner','admin']);
 begin
+  if nullif(btrim(coalesce(p_reference, '')), '') is null then raise exception 'Référence manquante'; end if;
   update public.participations set statut = 'annule'
    where evenement_id = p_evenement and reference = upper(btrim(p_reference)) and statut <> 'annule';
   if not found then raise exception 'Inscription introuvable ou déjà annulée'; end if;
@@ -148,7 +162,9 @@ declare v_role text := public._exiger_role_evenement(p_evenement, array['owner',
 begin
   if v_c is not null and v_c !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'Couleur invalide (format #RRVVBB)'; end if;
   if v_a is not null and v_a !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'Couleur d''accent invalide (format #RRVVBB)'; end if;
-  if v_logo is not null and v_logo !~ '^https://' then raise exception 'Le logo doit être une adresse https://'; end if;
+  if v_logo is not null and (v_logo !~ '^https://[^[:space:]/]+\.[^[:space:]]+$' or char_length(v_logo) > 500) then
+    raise exception 'Le logo doit être une adresse https:// complète';
+  end if;
   update public.evenements set
     resume      = public._texte(p, 'resume', 300, false),
     description = public._texte(p, 'description', 5000, false),
@@ -170,3 +186,25 @@ returns text language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.mon_role_evenement(uuid) from public, anon, authenticated;
 grant execute on function public.mon_role_evenement(uuid) to authenticated;
+
+-- ---------- Suppression d'une activité : protégée côté serveur ---------
+-- (relecture ChatGPT) Remplace la version de 020 : en plus du rôle owner/admin
+-- de l'organisation de l'espace, refuse la suppression dès qu'une inscription
+-- existe pour l'activité, même annulée (on garde l'historique). Le bouton
+-- masqué dans l'appli ne suffit pas : un appel direct doit aussi être refusé.
+create or replace function public.supprimer_activite(p_id uuid)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare v_org uuid; v_ev uuid;
+begin
+  select e.organisation_id, e.id into v_org, v_ev
+    from public.activites a join public.evenements e on e.id = a.evenement_id where a.id = p_id
+     for update of a;
+  if v_org is null or not public._peut_gerer_org(v_org) then raise exception 'Accès réservé aux organisateurs de cet espace'; end if;
+  if exists (select 1 from public.participations p where p.activite_id = p_id) then
+    raise exception 'Impossible de supprimer une activité qui a des inscriptions : retirez-la du programme à la place';
+  end if;
+  delete from public.activites where id = p_id;
+  perform public._odyris_log('organisateur_supprimer_activite', p_id::text, jsonb_build_object('evenement', v_ev));
+end $$;
+revoke all on function public.supprimer_activite(uuid) from public, anon, authenticated;
+grant execute on function public.supprimer_activite(uuid) to authenticated;
