@@ -70,7 +70,12 @@ window.ODC_REJOINDRE = function (x) {
         <button class="btn j" type="button" data-action="rej-accepter">Accepter avec ${esc(r.compte)}</button>
         <button class="lien" type="button" data-action="deconnexion-equipe">Utiliser un autre compte</button></div>`}`;
     if (r.envoye) return `${entete("Rejoindre l'équipe", 'accueil')}<div class="pad pile">${intro}
-        <div class="info">${I.ok}<span>Compte créé. Ouvrez l'e-mail envoyé à <b>${esc(r.envoye)}</b> et cliquez sur le lien de confirmation : vous reviendrez ici et votre accès sera activé. Pensez à regarder dans les courriers indésirables.</span></div></div>`;
+        ${r.envoyeExistant
+          // Compte déjà créé auparavant mais jamais confirmé : on renvoie l'e-mail ; le mot de passe reste le premier choisi.
+          ? `<div class="info">${I.ok}<span>Un compte existait déjà avec <b>${esc(r.envoye)}</b>, sans confirmation. Nous vous avons renvoyé l'e-mail de confirmation : cliquez sur son lien, vous reviendrez ici et votre accès sera activé.</span></div>
+        <div class="info j">${I.info}<span>Votre mot de passe reste celui choisi la première fois. Si vous l'avez oublié, utilisez « Mot de passe oublié » après la confirmation.</span></div>`
+          : `<div class="info">${I.ok}<span>Compte créé. Ouvrez l'e-mail envoyé à <b>${esc(r.envoye)}</b> et cliquez sur le lien de confirmation : vous reviendrez ici et votre accès sera activé.</span></div>`}
+        <span class="note">Pas d'e-mail après quelques minutes ? Regardez dans les courriers indésirables.</span></div>`;
     const creer = r.mode !== 'connexion';
     return `${entete("Rejoindre l'équipe", 'accueil')}
       <div class="pad pile">${intro}
@@ -106,7 +111,7 @@ window.ODC_REJOINDRE = function (x) {
         if (err.code === 'existe') { r.mode = 'connexion'; r.erreur = err.message; rendre(false); return true; }   // compte confirmé : se connecter
         throw err;
       }
-      if (res.session) { r.compte = email; await accepter(r); } else r.envoye = email;
+      if (res.session) { r.compte = email; await accepter(r); } else { r.envoye = email; r.envoyeExistant = !!res.renvoye; }
       rendre(false); return true;
     }
     if (type === 'rej-connexion') {

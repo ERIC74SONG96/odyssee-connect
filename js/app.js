@@ -316,9 +316,11 @@
   function hubOrganisations() {
     const vues = new Map();
     for (const e of (S.evs || []).filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, slug: e.organisation_slug || 'odyssee' }); vues.get(n).n += 1; }
-    const l = [...vues.values()];
+    // La recherche de l'accueil filtre aussi les organisations (nom).
+    const q = (S.hubQ || '').trim().toLowerCase();
+    const l = [...vues.values()].filter((o) => !q || o.nom.toLowerCase().includes(q));
     if (!l.length) return '';
-    return `<h2 class="titre" style="margin:16px 0 2px">Organisations</h2><p class="note" style="margin:0 0 8px">Organisations qui ont des événements publiés.</p>
+    return `<h2 class="titre" style="margin:16px 0 2px">Organisations</h2><p class="note" style="margin:0 0 8px">${q ? 'Organisations correspondant à votre recherche.' : 'Organisations qui ont des événements publiés.'}</p>
       <div class="hub-orgs">${l.map((o) => `<a class="hub-org" href="#organisation/${encodeURIComponent(o.slug)}">
         <span class="hub-org-ico">${esc(o.nom.replace(/^L'/, '').charAt(0))}</span><b>${esc(o.nom)}</b><span class="note">${o.n} événement${o.n > 1 ? 's' : ''}</span></a>`).join('')}
         <a class="hub-org hub-org-plus" href="#partenariat"><span class="hub-org-ico">${I.plus}</span><b>Votre organisation ?</b><span class="note">Créer votre espace</span></a></div>`;
@@ -350,7 +352,7 @@
       <div class="pad pile" style="padding-bottom:0">
         <h2 class="titre" style="margin:6px 0 0">${esc(!S.hubCat || S.hubCat === 'tous' ? 'Tous les événements' : (HUB_CATS.find((c) => c[0] === S.hubCat) || HUB_CATS[0])[1])}</h2>
         <div id="hub-res" class="pile" aria-live="polite">${hubCatalogue()}</div>
-        ${hubOrganisations()}
+        <div id="hub-orgs-zone">${hubOrganisations()}</div>
         <h2 class="titre" style="margin:16px 0 0">Odyssée Event-Connect</h2>
       </div>
       <nav class="tuiles" aria-label="Services principaux">${tuiles.map(([h, t, ico, c]) => `<a href="#${h}" class="${c}"><span>${ico}</span>${t}</a>`).join('')}</nav>
@@ -1232,6 +1234,27 @@
           <a class="btn contour petit" href="mailto:?subject=${encodeURIComponent('Mon billet · ' + ((e && e.titre) || ''))}&body=${encodeURIComponent(msg)}">M'envoyer par e-mail</a></div>
         <button class="lien" type="button" data-action="copier-lien" data-lien="${esc(l)}">Copier le lien</button></div>`;
   }
+  // État réel des billets gardés sur ce téléphone (annulé par l'organisateur, remplacé par un renvoi) :
+  // vérifié une fois par session auprès du serveur, sans révéler de coordonnées (billet_public).
+  const etatBillet = (p) => (S.billetEtat || {})[p.reference];
+  const billetValableIci = (p) => !['annule', 'remplace'].includes(etatBillet(p));
+  function verifierBillets(e) {
+    if (!D.billetPublic) return;
+    S.billetEtat = S.billetEtat || {};
+    S.parts.filter((p) => p.evenement_id === e.id && p.jeton && S.billetEtat[p.reference] === undefined).forEach((p) => {
+      S.billetEtat[p.reference] = 'verification';
+      Promise.resolve(D.billetPublic(p.reference, p.jeton))
+        .then((r) => { S.billetEtat[p.reference] = !r ? 'inconnu' : !r.valide ? 'remplace' : r.annule ? 'annule' : 'ok'; })
+        .catch(() => { S.billetEtat[p.reference] = 'inconnu'; })   // hors ligne : on garde le billet affiché, le scan fait foi
+        .then(() => { if (['annule', 'remplace'].includes(S.billetEtat[p.reference]) && S.evContext && S.evContext.id === e.id) rendre(false); });
+    });
+  }
+  function billetPlusValable(x) {
+    return `<div class="carte pile" style="gap:6px"><b>${esc(x.titre || 'Inscription')} · <span class="ref">${esc(x.reference)}</span></b>
+      <div class="info j">${I.info}<span>${etatBillet(x) === 'annule'
+        ? "Cette inscription a été annulée par l'organisateur : ce billet n'est plus valable."
+        : "Ce billet a été remplacé par un nouveau : ouvrez le lien le plus récent envoyé par l'organisateur."}</span></div></div>`;
+  }
   function passVisio(x, e) {
     return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
   }
@@ -1350,7 +1373,8 @@
       </div>`;
     const mode = ongletEv();
     if (mode !== 'tout') {
-      const deja = S.parts.find((p) => p.evenement_id === e.id);
+      verifierBillets(e);
+      const deja = S.parts.find((p) => p.evenement_id === e.id && billetValableIci(p));
       const cta = (e.inscription === 'externe' && e.lien)
         ? bouton
         : `<a class="btn j" href="${lienOnglet(e, 'pass')}">S'inscrire au Hackathon ${I.fleche}</a>`;
@@ -1400,7 +1424,8 @@
     if (e.type === 'hackathon') return interfaceHackathon(e);
     const [lib] = TYPES[e.type] || TYPES.autre;
     const fini = passe(e); const plein = e.places && e.inscrits >= e.places;
-    const deja = S.parts.find((p) => p.evenement_id === e.id);
+    verifierBillets(e);
+    const deja = S.parts.find((p) => p.evenement_id === e.id && billetValableIci(p));
     const enLigne = estEnLigne(e);
     let action = '';
     if (e.inscription === 'course20km') action = `<a class="btn j" href="#course">S'inscrire à la course</a>`;
@@ -1471,7 +1496,8 @@
                   <span class="note">Le QR code officiel (celui que l'équipe scanne au retrait du dossard) s'affiche dans « Mon dossard » une fois le paiement confirmé.</span></div>
                   <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
-              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e))) + (x.jeton && !billetExpire(e) ? garderBillet(x, e) : '')).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
+              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => etatBillet(x) === 'annule' || etatBillet(x) === 'remplace' ? billetPlusValable(x)
+                  : (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e))) + (x.jeton && !billetExpire(e) ? garderBillet(x, e) : '')).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
                 ${deja && !fini && e.slug ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Partagez l'affiche et votre visuel sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
                   <div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div></div>` : ''}`}
           </div>`
@@ -2643,7 +2669,7 @@
   V.espace = () => (S.evOnglet === 'organisateur' && ORG && S.evContext ? ORG.vue(S.evContext)
     : ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
   // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
-  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h) }) : null;
+  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h), toast: (m) => toast(m) }) : null;
 
   // Mot de passe de l'équipe et des organisateurs (js/motdepasse.js)
   const CRE = window.ODC_CREATION ? window.ODC_CREATION({ S, D, esc, entete, quand, I, toast: (m) => toast(m), chargerEtat: () => chargerEtat(), rendre: (h) => rendre(h) }) : null;
@@ -2683,6 +2709,10 @@
       : passQR(r.reference, r.prenom || r.evenement.titre, null, b.jeton, r.personnes, false);
     return `${entete('Mon billet', 'accueil')}<div class="pad pile">${corps}<a class="btn contour" href="#evenements">Voir les événements</a></div>`;
   };
+
+  V.introuvable = () => `${entete('Page introuvable', 'accueil')}
+    <div class="pad pile"><p class="vide" style="margin:0">Cette page n'existe pas ou plus. Le lien est peut-être incomplet.</p>
+      <a class="btn" href="#accueil">Revenir à l'accueil</a><a class="btn contour" href="#evenements">Voir les événements</a></div>`;
 
   V.rejoindre = () => (REJ ? REJ.vue() : `${entete("Rejoindre l'équipe", 'accueil')}<p class="vide">Indisponible.</p>`);
   const MDP = window.ODC_MOTDEPASSE ? window.ODC_MOTDEPASSE({ S, D, esc, entete, rendre: (h) => rendre(h) }) : null;
@@ -2730,7 +2760,10 @@
     if (S.evGarde && OC[h]) { S.evContext = S.evGarde; S.evOnglet = OC[h]; return h; }
     S.evGarde = null;
     S.evContext = null; S.evOnglet = null;            // hors espace événement : thème par défaut
-    return ROUTES.includes(h) ? h : 'accueil';
+    if (ROUTES.includes(h)) return h;
+    // Lien inconnu (faute de frappe, ancienne page) : on le dit, au lieu de renvoyer à l'accueil sans explication.
+    // Les fragments techniques (retours de connexion « …=… ») et l'adresse vide gardent l'accueil.
+    return h && !/[=&]/.test(h) ? 'introuvable' : 'accueil';
   }
 
   // Theming dynamique : surcharge les variables CSS déjà utilisées partout dans l'app.
@@ -3026,7 +3059,9 @@
     else if (a === 'cadre-partager' || a === 'cadre-telecharger') {
       const e = S.evContext; if (!e || !S.cadre) return;
       if (!S.cadre.img) { toast('Ajoutez d\'abord votre photo (selfie ou galerie).'); return; }
-      const blob = S.cadre.blob || await new Promise((ok) => document.getElementById('cadre-canvas').toBlob(ok, 'image/jpeg', 0.9));
+      let blob = S.cadre.blob;
+      if (!blob) { const cv = document.getElementById('cadre-canvas'); blob = cv ? await new Promise((ok) => { try { cv.toBlob(ok, 'image/jpeg', 0.9); } catch (x) { ok(null); } }) : null; }
+      if (!blob) { toast("L'image n'a pas pu être créée sur ce téléphone : réessayez, ou faites une capture d'écran de l'aperçu."); return; }
       const nom = 'je-serai-la-' + e.slug + '.jpg';
       if (a === 'cadre-partager' && await partagerFichier(new File([blob], nom, { type: 'image/jpeg' }), e)) return;
       telecharger(blob, nom);
@@ -3102,7 +3137,12 @@
     const t = ev.target;
     if (t.dataset.cadre === 'zoom' && S.cadre) { S.cadre.zoom = parseFloat(t.value) || 1; dessinerCadre(); return; }
     if (t.dataset.cadre === 'prenom' && S.cadre) { S.cadre.prenom = t.value.slice(0, 40); dessinerCadre(); return; }
-    if (t.dataset.hub === 'q') { S.hubQ = t.value.slice(0, 80); S.hubTout = false; const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue(); return; }
+    if (t.dataset.hub === 'q') {
+      S.hubQ = t.value.slice(0, 80); S.hubTout = false;
+      const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue();
+      const o = document.getElementById('hub-orgs-zone'); if (o) o.innerHTML = hubOrganisations();
+      return;
+    }
     if (t.dataset.filtre === 'retrait') { S.adm.r = t.value; document.getElementById('adm-liste').innerHTML = admRetrait(); return; }
     if (t.dataset.filtre === 'vq' || t.dataset.filtre === 'vop') { S.adm[t.dataset.filtre] = t.value; document.getElementById('adm-liste').innerHTML = admVerification(); return; }
     if (t.dataset.filtre === 'parEv' || t.dataset.filtre === 'candType') return;
@@ -3118,9 +3158,19 @@
     const t = ev.target;
     if (t.matches && t.matches('input[data-cadre-photo]') && t.files && t.files[0] && S.cadre) {
       // Lecture locale uniquement : l'image n'est envoyée nulle part.
+      // Les photos de téléphone (12 Mpx et plus) sont réduites à 1 600 px : le visuel reste net et la mémoire tient sur les petits téléphones.
       const url = URL.createObjectURL(t.files[0]); const im = new Image();
-      im.onload = () => { S.cadre.img = im; S.cadre.zoom = 1; S.cadre.dx = 0; S.cadre.dy = 0; const z = vue.querySelector('[data-cadre=zoom]'); if (z) z.value = 1; dessinerCadre(); };
-      im.onerror = () => toast('Image illisible'); im.src = url; t.value = '';
+      im.onload = () => {
+        URL.revokeObjectURL(url);
+        let src = im; const cote = Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height);
+        if (cote > 1600) {
+          const k = 1600 / cote; const c = document.createElement('canvas');
+          c.width = Math.round((im.naturalWidth || im.width) * k); c.height = Math.round((im.naturalHeight || im.height) * k);
+          try { c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); src = c; } catch (e) { src = im; }
+        }
+        S.cadre.img = src; S.cadre.zoom = 1; S.cadre.dx = 0; S.cadre.dy = 0; const z = vue.querySelector('[data-cadre=zoom]'); if (z) z.value = 1; dessinerCadre();
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); toast('Image illisible : essayez une autre photo (JPEG ou PNG).'); }; im.src = url; t.value = '';
       return;
     }
     if (t.matches && t.matches('input[data-photo-pub]') && t.files && t.files[0]) {
