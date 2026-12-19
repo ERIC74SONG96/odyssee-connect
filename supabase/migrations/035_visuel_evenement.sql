@@ -36,3 +36,12 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.evenements_publics() from public;
 grant execute on function public.evenements_publics() to anon, authenticated;
+
+-- ---------- Données : soirée du CMCI (demande de l'organisateur, 19/12) ----------
+-- Logo servi par l'application elle-même (adresse https://, conforme à la
+-- contrainte logo_url) et phrase « JE SERAI LÀ ! ». Sans effet si l'événement
+-- n'existe pas ; ne remplace ni un logo ni une phrase déjà choisis.
+update public.evenements
+   set logo_url = coalesce(logo_url, 'https://inscription.odyssee-env.com/images/logo-cmci.png'),
+       modules  = case when coalesce(modules ->> 'cadre_phrase', '') = '' then modules || jsonb_build_object('cadre_phrase', 'JE SERAI LÀ !') else modules end
+ where slug = 'cmci-nouvel-an-2027';

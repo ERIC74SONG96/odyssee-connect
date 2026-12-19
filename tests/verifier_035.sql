@@ -24,5 +24,25 @@ do $t$ begin
   if exists (select 1 from public.evenements_publics() x where row_to_json(x)::text like '%secret_interne%' or row_to_json(x)::text like '%ne doit pas sortir%') then
     raise exception 'ÉCHEC : clé interne de modules exposée'; end if;
 end $t$;
+-- La mise à jour de données de 035 : appliquée sur un événement « cmci-nouvel-an-2027 », sans écraser un choix existant
+-- (la base de test peut déjà contenir cet événement : on le met dans un état connu)
+delete from public.evenements where slug = 'cmci-nouvel-an-2027'
+   and not exists (select 1 from public.participations p where p.evenement_id = evenements.id);
+update public.evenements set slug = 'cmci-ancien-test' where slug = 'cmci-nouvel-an-2027';
+insert into public.evenements (id, rubrique, type, titre, publie, slug, date_debut, lieu, modules) values
+  ('00000000-0000-0000-0000-000000350e03', 'evenement', 'soiree', 'CMCI test', true, 'cmci-nouvel-an-2027', current_date + 5, 'Landen', '{"mini_app": true}');
+\i supabase/migrations/035_visuel_evenement.sql
+do $t$ declare e record; begin
+  select * into e from public.evenements where id = '00000000-0000-0000-0000-000000350e03';
+  if e.logo_url <> 'https://inscription.odyssee-env.com/images/logo-cmci.png' or e.modules ->> 'cadre_phrase' <> 'JE SERAI LÀ !' or (e.modules ->> 'mini_app')::boolean is not true then
+    raise exception 'ÉCHEC : données CMCI non appliquées (%, %)', e.logo_url, e.modules; end if;
+  update public.evenements set logo_url = 'https://exemple.be/autre.png', modules = modules || '{"cadre_phrase": "AUTRE"}' where id = e.id;
+end $t$;
+\i supabase/migrations/035_visuel_evenement.sql
+do $t$ begin
+  if (select logo_url from public.evenements where id = '00000000-0000-0000-0000-000000350e03') <> 'https://exemple.be/autre.png'
+     or (select modules ->> 'cadre_phrase' from public.evenements where id = '00000000-0000-0000-0000-000000350e03') <> 'AUTRE' then
+    raise exception 'ÉCHEC : 035 écrase un choix de l''organisateur'; end if;
+end $t$;
 rollback;
 \echo 'verifier_035 : OK'
