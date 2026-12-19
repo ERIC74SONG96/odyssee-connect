@@ -855,7 +855,7 @@
   // ---------------------------------------------------------------
   // Scan des QR codes (retrait des dossards)
   // ---------------------------------------------------------------
-  let scan = null;
+  let scan = null; let scanGen = 0;
   function chargerScript(src) {
     return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
   }
@@ -865,17 +865,20 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { zone.innerHTML = `<div class="info r">${I.info}<span>Caméra indisponible sur cet appareil. Tapez la référence ou le numéro.</span></div>`; return; }
     zone.innerHTML = `<div class="scanner"><video playsinline muted></video><span class="cadre"></span></div><button class="btn contour petit" data-action="scan-stop">Arrêter la caméra</button>`;
     const video = zone.querySelector('video');
+    // Chaque tentative a son numéro : une ouverture de caméra plus ancienne, qui répond en retard, ne peut jamais
+    // prendre la place (ni couper) le scanner ouvert après elle ; elle coupe seulement son propre flux.
+    const gen = ++scanGen; let flux = null;
+    const perime = () => gen !== scanGen || !zone.isConnected;
     try {
-      const flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-      // Enregistré tout de suite : si l'écran change ou si la suite échoue, arreterScan() peut toujours couper la caméra.
-      scan = { flux, actif: false };
-      if (!zone.isConnected) { arreterScan(); return; }
+      flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      if (perime()) { flux.getTracks().forEach((t) => t.stop()); return; }
+      scan = { flux, actif: false, gen };
       video.srcObject = flux; await video.play();
       let detecteur = null;
       if ('BarcodeDetector' in window) { try { detecteur = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detecteur = null; } }
       if (!detecteur && !window.jsQR) await chargerScript('js/vendor/jsQR.js');
       const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!scan || scan.flux !== flux || !zone.isConnected) { if (!scan || scan.flux === flux) { flux.getTracks().forEach((t) => t.stop()); scan = null; } return; }
+      if (perime() || !scan || scan.flux !== flux) { flux.getTracks().forEach((t) => t.stop()); if (scan && scan.flux === flux) scan = null; return; }
       scan.actif = true;
       const boucle = async () => {
         if (!scan || !scan.actif) return;
@@ -892,12 +895,14 @@
       };
       boucle();
     } catch (e) {
+      if (gen !== scanGen) { if (flux) flux.getTracks().forEach((t) => t.stop()); return; }   // tentative dépassée : rien d'autre à toucher
       arreterScan();
       const z = document.getElementById('scan-zone');
       if (z) z.innerHTML = `<div class="info r">${I.info}<span>La caméra n'a pas pu s'ouvrir (autorisation refusée ou non disponible ici). Tapez la référence ou le numéro.</span></div>`;
     }
   }
   function arreterScan() {
+    scanGen++;   // annule toute ouverture de caméra encore en attente
     if (scan) { scan.actif = false; scan.flux.getTracks().forEach((t) => t.stop()); scan = null; }
     const z = document.getElementById('scan-zone'); if (z) z.innerHTML = z.dataset.mode === 'pointage' ? boutonPointage() : boutonScan();
   }
@@ -2657,7 +2662,12 @@
           if (/^#billet\//.test(location.hash)) history.replaceState(null, '', location.pathname + '#billet');
           if (route() === 'billet') rendre(false);
         })
-        .catch(() => { b.etat = { erreur: true }; if (route() === 'billet') rendre(false); });
+        .catch(() => {
+          b.etat = { erreur: true };
+          // Erreur réseau : le jeton ne reste pas non plus dans l'adresse (la personne rouvre le lien reçu).
+          if (/^#billet\//.test(location.hash)) history.replaceState(null, '', location.pathname + '#billet');
+          if (route() === 'billet') rendre(false);
+        });
     }
     const r = b.etat;
     const corps = !r ? '<p class="vide">Vérification du billet…</p>'
