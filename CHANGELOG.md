@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Revue en 10 zones (19/12) : robustesse avant usage réel
+- Chargement : une panne d'une source (état, actualités, événements) ne bloque plus les autres ; si la liste des événements ne se charge pas, l'appli garde l'état connu (jamais un faux « aucun événement ») et réessaie après 6 s.
+- Accueil des invités : la caméra est toujours coupée si l'on change d'écran pendant son ouverture ; les compteurs et le dernier résultat sont remis à zéro quand on passe d'un événement à un autre.
+- Lien personnel du billet : le jeton est retiré de l'adresse dans tous les cas (billet valide, invalide, annulé ou sans page).
+
 ### « Mon visuel » proposé après l'inscription
 - Juste après l'inscription (soirée, conférence, webinaire), bouton « Créer mon visuel pour mon statut » dans le message de confirmation ; le pass des hackathons propose aussi « Mon visuel » (absent jusqu'ici).
 - Organisation renommée en base : « CMCI Centre Universitaire Belgique » (adresse de la page inchangée).
