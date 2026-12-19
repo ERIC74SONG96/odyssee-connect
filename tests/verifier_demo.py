@@ -690,6 +690,77 @@ def main():
             echecs.append(f"billet retrouvable : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  billet retrouvable : lien personnel → même QR sur un autre appareil ; renvoi par l'organisateur (WhatsApp) → nouveau QR, ancien lien refusé")
+        # Qualité (19/12) : liste paginée + export complet, page introuvable, recherche des organisations, billet annulé
+        erreurs.clear()
+        p7 = page.context.new_page(); p7.on("pageerror", lambda e: erreurs.append(str(e))); p7.route("**/js/config.js*", config_demo)
+        p7.add_init_script("window.ODC_PAGE_DEMO = 1")
+        p7.goto(f"{URL}#accueil"); p7.wait_for_timeout(600)
+        p7.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        p7.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p7.reload(); p7.wait_for_timeout(1500)
+        p7.click("button[data-cle=orgOnglet][data-v=inscrits]"); p7.wait_for_timeout(1200)
+        n1 = p7.locator("article.org-inscrit").count(); plus = p7.locator("button[data-action=org-plus]").count()
+        if plus: p7.click("button[data-action=org-plus]"); p7.wait_for_timeout(1000)
+        n2 = p7.locator("article.org-inscrit").count()
+        with p7.expect_download() as dl:
+            p7.click("button[data-action=org-export]")
+        lignes_csv = len(open(dl.value.path(), encoding="utf-8-sig").read().strip().splitlines()) - 1
+        total = int((p7.locator(".note", has_text="affichées sur").first.inner_text().split("sur")[1].split(".")[0]).strip()) if p7.locator(".note", has_text="affichées sur").count() else n2
+        # Billet annulé par l'organisateur : le pass ne montre plus de QR valable
+        ref_m = p7.evaluate("(JSON.parse(localStorage.getItem('odc_parts')||'[]').find(x => x.prenom === 'Moussa') || {}).reference || ''")
+        p7.goto(f"{URL}#accueil"); p7.wait_for_timeout(300)
+        p7.goto(f"{URL}#zzz-page-inconnue"); p7.wait_for_timeout(800)
+        t_inc = p7.locator("main").inner_text()
+        p7.goto(f"{URL}#accueil"); p7.wait_for_timeout(1000)
+        p7.fill("[data-hub=q]", "CMCI"); p7.wait_for_timeout(500)
+        orgs_q = p7.locator("#hub-orgs-zone a.hub-org").count()
+        p7.fill("[data-hub=q]", "zzzz"); p7.wait_for_timeout(500)
+        orgs_vide = p7.locator("#hub-orgs-zone a.hub-org").count()
+        # Billet annulé par l'organisateur alors qu'il est gardé sur ce téléphone
+        annule_ok = False   # la référence de Moussa doit exister (billet gardé à l'étape précédente)
+        if ref_m:
+            p7.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p7.reload(); p7.wait_for_timeout(1500)
+            p7.click("button[data-cle=orgOnglet][data-v=inscrits]"); p7.wait_for_timeout(1000)
+            p7.fill("form[data-form=org-recherche] [name=q]", ref_m); p7.click("form[data-form=org-recherche] button[type=submit]"); p7.wait_for_timeout(1000)
+            p7.locator("article.org-inscrit", has_text=ref_m).locator("button[data-action=org-annuler-demande]").click(); p7.wait_for_timeout(300)
+            p7.locator("button[data-action=org-annuler]").click(); p7.wait_for_timeout(1000)
+            p7.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); p7.reload(); p7.wait_for_timeout(2000)
+            t_pass = p7.locator("main").inner_text()
+            annule_ok = "annulée par l'organisateur" in t_pass
+        p7.close()
+        if not annule_ok:
+            echecs.append("billet annulé : le pass affiche encore le billet comme valable")
+        if n1 != 1 or not plus or n2 != 2 or lignes_csv != total or total < 2:
+            echecs.append(f"inscrits paginés : 1re page {n1}, bouton {plus}, après « suivantes » {n2}, export {lignes_csv}/{total}")
+        elif "Page introuvable" not in t_inc:
+            echecs.append(f"page inconnue : pas de message ({t_inc[:80]!r})")
+        elif orgs_q < 1 or orgs_vide != 0:
+            echecs.append(f"recherche des organisations : {orgs_q} pour « CMCI », {orgs_vide} pour « zzzz »")
+        elif erreurs:
+            echecs.append(f"qualité : erreur JavaScript : {erreurs[0]}")
+        else:
+            print(f"ok  qualité : inscrits par pages + export complet ({lignes_csv}), page introuvable, recherche des organisations")
+        # Deux recherches identiques dont les réponses arrivent dans l'ordre inverse : la dernière demande gagne
+        erreurs.clear()
+        p8 = page.context.new_page(); p8.on("pageerror", lambda e: erreurs.append(str(e))); p8.route("**/js/config.js*", config_demo)
+        p8.add_init_script("""(() => { let v; Object.defineProperty(window, 'ODC_DATA', { configurable: true,
+          get() { return v; }, set(x) { const c = x.creer; x.creer = (...a) => { const d = c(...a); window.__D = d; return d; }; v = x; } }); })()""")
+        p8.goto(f"{URL}#accueil"); p8.wait_for_timeout(600)
+        p8.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        p8.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p8.reload(); p8.wait_for_timeout(1500)
+        p8.click("button[data-cle=orgOnglet][data-v=inscrits]"); p8.wait_for_timeout(1000)
+        # 1re demande « Moussa » : réponse retardée et FAUSSE (0 résultat) ; 2e demande identique : réponse normale
+        p8.evaluate("""(() => { const vrai = window.__D.orgInscrits; let n = 0;
+          window.__D.orgInscrits = async (...a) => { n += 1; if (n === 1) { await new Promise(r => setTimeout(r, 1500)); return { total: 0, lignes: [] }; } return vrai(...a); }; })()""")
+        p8.fill("form[data-form=org-recherche] [name=q]", "Moussa"); p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(150)
+        p8.fill("form[data-form=org-recherche] [name=q]", "Moussa"); p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(2500)
+        n_res = p8.locator("article.org-inscrit").count()
+        p8.close()
+        if n_res < 1:
+            echecs.append(f"recherche : une réponse ancienne a écrasé la plus récente ({n_res} résultat)")
+        elif erreurs:
+            echecs.append(f"recherche : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  recherche des inscrits : deux recherches identiques répondant dans le désordre → la dernière demande s'affiche")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

@@ -8,6 +8,14 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Qualité « grandes organisations » (19/12)
+- Espace organisateur → Inscrits : liste par pages de 1 000 avec « Afficher les suivantes » et mention « N affichées sur T » ; l'export Excel / CSV récupère toutes les pages (plus de coupure silencieuse à 1 000).
+- Lien Zoom / Meet réservé au responsable et aux administrateurs : le lecteur voit seulement qu'un lien existe (migration `032_visio_reservee_responsables.sql`).
+- Mon pass : un billet annulé par l'organisateur, ou remplacé par un renvoi, n'est plus présenté comme valable (vérification auprès du serveur, sans coordonnées).
+- Accueil : la recherche filtre aussi les organisations ; un lien inconnu affiche « Page introuvable » au lieu de l'accueil.
+- Invitation : si un compte non confirmé existait déjà, l'écran le dit et rappelle que le mot de passe reste le premier choisi.
+- Mon visuel : photos réduites à 1 600 px (téléphones modestes), message clair si l'image ne peut pas être créée.
+
 ### Revue en 10 zones (19/12) : robustesse avant usage réel
 - Chargement : une panne d'une source (état, actualités, événements) ne bloque plus les autres ; si la liste des événements ne se charge pas, l'appli garde l'état connu (jamais un faux « aucun événement ») et réessaie après 6 s.
 - Accueil des invités : la caméra est toujours coupée si l'on change d'écran pendant son ouverture ; les compteurs et le dernier résultat sont remis à zéro quand on passe d'un événement à un autre.

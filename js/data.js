@@ -209,7 +209,8 @@
       monRole: async (evenement) => { const { data } = await sb.auth.getSession(); if (!data.session) return null; return rpc('mon_role_evenement', { p_evenement: evenement }); },
       mesEvenementsOrganisateur: () => rpc('mes_evenements_organisateur'),
       orgTableau: (evenement) => rpc('org_tableau', { p_evenement: evenement }),
-      orgInscrits: (evenement, recherche) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: 0 }),
+      // Par pages de 1 000 (plafond serveur) : l'espace organisateur demande les pages suivantes au besoin.
+      orgInscrits: (evenement, recherche, decalage) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: Math.max(0, decalage || 0) }),
       orgAnnuler: (evenement, ref) => rpc('org_annuler_inscription', { p_evenement: evenement, p_reference: ref }),
       orgRenvoyerBillet: (evenement, ref) => rpc('org_renvoyer_billet', { p_evenement: evenement, p_reference: ref }),
       billetPublic: (ref, jeton) => rpc('billet_public', { p_reference: ref, p_jeton: jeton }),
@@ -875,13 +876,14 @@
           activites: d.activites.filter((a) => a.evenement_id === evenement).sort((x, y) => x.ordre - y.ordre).map((a) => ({ ...a,
             inscrits: somme(ok.filter((x) => x.activite_id === a.id)), presents: somme(ok.filter((x) => x.activite_id === a.id && x.arrivee_le)) })) });
       },
-      orgInscrits: async (evenement, recherche) => {
+      orgInscrits: async (evenement, recherche, decalage) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
         const q = String(recherche || '').trim().toLowerCase(); const qc = chiffres(q);
         const l = d.participations.filter((p) => p.evenement_id === evenement && (!q || [p.reference, p.nom, p.prenom, p.email || ''].some((v) => String(v).toLowerCase().includes(q)) || (qc && chiffres(p.telephone).includes(qc))))
           .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
         const titre = (id) => { const a = d.activites.find((x) => x.id === id); return a ? a.titre : null; };
-        return attendre({ total: l.length, lignes: l.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
+        const page = l.slice(Math.max(0, decalage || 0), Math.max(0, decalage || 0) + (window.ODC_PAGE_DEMO || 1000));
+        return attendre({ total: l.length, lignes: page.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
           email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null })) });
       },
       orgRenvoyerBillet: async (evenement, ref) => {
