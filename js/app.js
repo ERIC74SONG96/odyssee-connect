@@ -1011,11 +1011,15 @@
   // ---------------------------------------------------------------
   // Visuel « Je suis invité ! » / « Je suis invitée ! » (photo traitée uniquement sur l'appareil)
   // ---------------------------------------------------------------
-  const phraseCadre = (e, genre) => (window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type, genre) : (genre === 'f' ? 'JE SUIS INVITÉE !' : 'JE SUIS INVITÉ !'));
+  // Phrase choisie par l'organisateur pour son événement (ex. « JE SERAI LÀ ! ») : remplace la phrase par type
+  // et supprime le choix invité / invitée.
+  const phraseEv = (e) => { const p = String((e && e.cadre_phrase) || '').replace(/\s+/g, ' ').trim(); return p ? p.slice(0, 24).toUpperCase() : ''; };
+  const cadreGenre = (e) => !phraseEv(e) && !!window.ODC_CADRE && window.ODC_CADRE.genree(e.type);
+  const phraseCadre = (e, genre) => phraseEv(e) || (window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type, genre) : (genre === 'f' ? 'JE SUIS INVITÉE !' : 'JE SUIS INVITÉ !'));
   function vueCadre(e) {
     if (!S.cadre || S.cadre.ev !== e.id) S.cadre = { ev: e.id, img: null, zoom: 1, dx: 0, dy: 0, prenom: (S.moi && S.moi.prenom) || '', blob: null, genre: stockage.lire('odc_genre_visuel') === 'f' ? 'f' : 'm' };
     const ph = phraseCadre(e, S.cadre.genre);
-    const choixGenre = window.ODC_CADRE && window.ODC_CADRE.genree(e.type)
+    const choixGenre = cadreGenre(e)
       ? `<div class="grille2" role="radiogroup" aria-label="Accord de la phrase">
           <button class="btn ${S.cadre.genre === 'f' ? 'contour' : 'j'} petit" type="button" role="radio" aria-checked="${S.cadre.genre !== 'f'}" data-action="cadre-genre" data-genre="m">Je suis invité</button>
           <button class="btn ${S.cadre.genre === 'f' ? 'j' : 'contour'} petit" type="button" role="radio" aria-checked="${S.cadre.genre === 'f'}" data-action="cadre-genre" data-genre="f">Je suis invitée</button>
@@ -1043,9 +1047,22 @@
       try { new window.QRCode(div, { text: lienPublicEv(e), width: 240, height: 240, colorDark: '#13241a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); } catch (x) { /* sans QR */ }
       S.cadreQR = { slug: e.slug, el: div.querySelector('canvas') };
     }
+    // Logo de l'événement ou de son organisation : chargé une fois, puis le visuel est redessiné.
+    // Image d'un autre site : demandée en CORS, sinon elle « salirait » le canvas et bloquerait le partage ;
+    // si le site refuse, le visuel se fait simplement sans logo.
+    const logoUrl = /^(https:\/\/|images\/)/.test(e.logo_url || '') ? e.logo_url : '';
+    if (!S.cadreLogo || S.cadreLogo.url !== logoUrl) {
+      S.cadreLogo = { url: logoUrl, img: null };
+      if (logoUrl) {
+        const im = new Image(); const etat = S.cadreLogo;
+        if (/^https:/.test(logoUrl) && new URL(logoUrl).origin !== location.origin) im.crossOrigin = 'anonymous';
+        im.onload = () => { if (S.cadreLogo === etat) { etat.img = im; dessinerCadre(); } };
+        im.src = logoUrl;
+      }
+    }
     window.ODC_CADRE.dessiner(cv, { photo: S.cadre.img, zoom: S.cadre.zoom, dx: S.cadre.dx, dy: S.cadre.dy, titre: e.titre,
       org: e.organisation_nom || "L'Odyssée de l'environnement", date: quand(e), lieu: [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', '),
-      phrase: phraseCadre(e, S.cadre.genre), prenom: S.cadre.prenom, couleur: e.couleur || '#0e6b3c', accent: e.couleur_accent || '#f7c51e', qr: S.cadreQR.el });
+      phrase: phraseCadre(e, S.cadre.genre), prenom: S.cadre.prenom, logo: S.cadreLogo.img, couleur: e.couleur || '#0e6b3c', accent: e.couleur_accent || '#f7c51e', qr: S.cadreQR.el });
     // Image prête d'avance : le partage part tout de suite au toucher (exigence d'iPhone)
     clearTimeout(S.cadreT); S.cadre.blob = null;
     S.cadreT = setTimeout(() => cv.toBlob((b) => { if (S.cadre) S.cadre.blob = b; }, 'image/jpeg', 0.9), 120);
@@ -1281,7 +1298,7 @@
         <b>Faire grandir la communauté</b>
         <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(e.titre)}.</span>
         <button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>
-        ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(window.ODC_CADRE && window.ODC_CADRE.genree(e.type) ? 'Je suis invité / invitée !' : phraseCadre(e))} »</a>` : ''}
+        ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} »</a>` : ''}
         <button class="btn contour" type="button" data-action="partager-ev">Autres applications</button>
         ${off ? `<a class="btn contour" href="${esc(off.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>` : ''}
       </div>

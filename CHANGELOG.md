@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Visuel « Mon visuel » aux couleurs de l'événement (19/12)
+- Nouveau visuel 1080 × 1920 inspiré de l'affiche CMCI : logo de l'organisation en haut, filets dorés, titre en lettres dorées (année seule sur sa ligne), photo dans une couronne dorée et un anneau bleu ciel, bandeau doré, lieu avec épingle, carte QR « Viens avec moi ! ».
+- Phrase du bandeau propre à l'événement (`modules.cadre_phrase`, ex. « JE SERAI LÀ ! » pour la soirée CMCI) : elle remplace la phrase par type et supprime le choix invité / invitée ; les autres événements gardent leur phrase.
+- Migration `035_visuel_evenement.sql` : `evenements_publics` renvoie `logo_url` (événement, sinon organisation) et `cadre_phrase` (seule clé de modules rendue publique, nettoyée, 24 caractères max). Logo d'un autre site chargé en CORS : s'il est refusé, le visuel se fait sans logo (le partage n'est jamais bloqué).
+- Logo CMCI ajouté (`images/logo-cmci.png`, fond transparent).
+
 ### Tableau de bord organisateur (19/12)
 - Onglet « Tableau » de l'espace organisateur : taux de présence, personnes inscrites sur 7 jours, histogramme des personnes inscrites par jour (nombre d'inscriptions au survol) (30 derniers jours, jours vides compris), arrivées à l'entrée heure par heure (pic), part des inscriptions avec consentement enregistré.
 - « Rapport pour les partenaires » : page imprimable / PDF aux couleurs de l'événement, chiffres agrégés uniquement (aucune donnée personnelle) — pour les sponsors et bailleurs.
