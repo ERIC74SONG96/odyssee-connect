@@ -934,9 +934,10 @@
     const ev = S.evContext; if (!ev) return;
     try {
       const r = await D.pointerBillet(String(texte || ''), ev.id, tel4);
+      if (S.ptEv !== ev.id) return;   // on a changé d'événement pendant la vérification
       S.ptDernier = r;
       if (navigator.vibrate) { try { navigator.vibrate(r.resultat === 'accepte' ? 150 : [90, 60, 90, 60, 250]); } catch (e) { /* sans vibreur */ } }
-      try { S.ptResume = await D.pointageResume(ev.id); } catch (e) { /* compteurs plus tard */ }
+      try { const res = await D.pointageResume(ev.id); if (S.ptEv === ev.id) S.ptResume = res; } catch (e) { /* compteurs plus tard */ }
     } catch (e) { S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' }; }
     const z = document.getElementById('pt-res'); if (z) z.innerHTML = resultatPointage();
     const c = document.getElementById('pt-compteurs'); if (c) c.innerHTML = compteursPointage();
@@ -975,8 +976,9 @@
     if (S.ptEv !== e.id) { S.ptEv = e.id; S.ptResume = null; S.ptDernier = null; S.ptRefus = null; S.ptCharge = false; }
     if (!S.ptResume && !S.ptCharge) {
       S.ptCharge = true;
-      D.pointageResume(e.id).then((r) => { S.ptResume = r; S.ptRefus = null; }).catch((x) => { S.ptRefus = x.message || 'Accès refusé'; })
-        .finally(() => { S.ptCharge = false; if (ongletEv() === 'pointage') rendre(false); });
+      const evId = e.id;   // une réponse tardive d'un autre événement est ignorée
+      D.pointageResume(evId).then((r) => { if (S.ptEv === evId) { S.ptResume = r; S.ptRefus = null; } }).catch((x) => { if (S.ptEv === evId) S.ptRefus = x.message || 'Accès refusé'; })
+        .finally(() => { if (S.ptEv === evId) { S.ptCharge = false; if (ongletEv() === 'pointage') rendre(false); } });
     }
     if (S.ptRefus) {
       return `${entete('Accueil des invités', retourEv(e), e.titre)}
