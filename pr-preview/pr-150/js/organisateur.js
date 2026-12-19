@@ -46,8 +46,11 @@ window.ODC_ORGANISATEUR = function (x) {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
       if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
       if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) {
-        const q = o.q; const r = await D.orgInscrits(o.evId, q);
-        if (S.org === o && o.q === q) o.inscrits = r;   // une recherche plus ancienne qui répond en retard n'écrase pas la nouvelle
+        // Numéro de requête : seule la DERNIÈRE demande de liste peut s'afficher, même si deux recherches
+        // identiques se suivent et répondent dans le désordre.
+        const n = o.reqInscrits = (o.reqInscrits || 0) + 1; const q = o.q;
+        const r = await D.orgInscrits(o.evId, q);
+        if (S.org === o && o.reqInscrits === n) o.inscrits = r;
       }
       o.erreur = null;
     } catch (err) { o.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
@@ -276,8 +279,8 @@ window.ODC_ORGANISATEUR = function (x) {
   async function chargerSuite(o) {
     const l = o.inscrits; if (!l) return 'change';
     if (l.lignes.length >= l.total) return 'fini';
-    const q = o.q; const r = await D.orgInscrits(o.evId, q, l.lignes.length);
-    if (S.org !== o || o.q !== q || o.inscrits !== l) return 'change';
+    const q = o.q; const n = o.reqInscrits; const r = await D.orgInscrits(o.evId, q, l.lignes.length);
+    if (S.org !== o || o.q !== q || o.inscrits !== l || o.reqInscrits !== n) return 'change';
     const nouvelles = r.lignes || [];
     l.lignes = l.lignes.concat(nouvelles); l.total = r.total;
     if (l.lignes.length >= l.total) return 'fini';
