@@ -45,7 +45,10 @@ window.ODC_ORGANISATEUR = function (x) {
     try {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
       if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
-      if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) o.inscrits = await D.orgInscrits(o.evId, o.q);
+      if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) {
+        const q = o.q; const r = await D.orgInscrits(o.evId, q);
+        if (S.org === o && o.q === q) o.inscrits = r;   // une recherche plus ancienne qui répond en retard n'écrase pas la nouvelle
+      }
       o.erreur = null;
     } catch (err) { o.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
     if (S.evOnglet === 'organisateur') rendre(false);
@@ -269,19 +272,27 @@ window.ODC_ORGANISATEUR = function (x) {
 
   // ---------- Export CSV (Excel) ----------
   // Pages suivantes de la liste (plafond serveur : 1 000 par appel). Ignoré si la recherche a changé entre-temps.
+  // Renvoie 'fini' (tout est chargé), 'suite' (il reste des pages) ou 'change' (recherche ou espace changés entre-temps).
   async function chargerSuite(o) {
-    const l = o.inscrits; if (!l || l.lignes.length >= l.total) return true;
+    const l = o.inscrits; if (!l) return 'change';
+    if (l.lignes.length >= l.total) return 'fini';
     const q = o.q; const r = await D.orgInscrits(o.evId, q, l.lignes.length);
-    if (S.org !== o || o.q !== q || o.inscrits !== l) return false;
-    l.lignes = l.lignes.concat(r.lignes || []); l.total = r.total;
-    return !(r.lignes || []).length || l.lignes.length >= l.total;
+    if (S.org !== o || o.q !== q || o.inscrits !== l) return 'change';
+    const nouvelles = r.lignes || [];
+    l.lignes = l.lignes.concat(nouvelles); l.total = r.total;
+    if (l.lignes.length >= l.total) return 'fini';
+    return nouvelles.length ? 'suite' : 'change';   // page vide alors qu'il en manque : liste modifiée pendant le chargement
   }
   async function exporter(o) {
     if (o.exportEnCours) return;
     o.exportEnCours = true; rendre(false);
-    try { for (let i = 0; i < 100; i++) if (await chargerSuite(o)) break; }
+    // Toutes les pages, sans plafond arbitraire ; on n'exporte JAMAIS une liste incomplète ou d'une autre recherche.
+    let etatExport;
+    try { do { etatExport = await chargerSuite(o); } while (etatExport === 'suite'); }
     catch (err) { o.exportEnCours = false; toast(err.utilisateur ? err.message : 'Export impossible : vérifiez votre réseau et réessayez.'); rendre(false); return; }
     o.exportEnCours = false;
+    const complet = o.inscrits && o.inscrits.lignes.length >= o.inscrits.total;
+    if (etatExport !== 'fini' || !complet) { toast("Export annulé : la liste a changé pendant le téléchargement. Relancez l'export."); rendre(false); return; }
     const l = (o.inscrits && o.inscrits.lignes) || [];
     // Protection contre l'injection de formules dans Excel : préfixer = + - @
     const cel = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
