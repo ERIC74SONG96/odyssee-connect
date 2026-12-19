@@ -761,6 +761,45 @@ def main():
             echecs.append(f"recherche : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  recherche des inscrits : deux recherches identiques répondant dans le désordre → la dernière demande s'affiche")
+        # Tableau de bord (034) : taux de présence, courbe par jour, arrivées par heure, rapport sans données personnelles
+        erreurs.clear()
+        p9 = page.context.new_page(); p9.on("pageerror", lambda e: erreurs.append(str(e))); p9.route("**/js/config.js*", config_demo)
+        p9.add_init_script("""(() => { let v; Object.defineProperty(window, 'ODC_DATA', { configurable: true,
+          get() { return v; }, set(x) { const c = x.creer; x.creer = (...a) => { const d = c(...a); window.__D = d; return d; }; v = x; } }); })()""")
+        p9.goto(f"{URL}#accueil"); p9.wait_for_timeout(600)
+        prenoms = p9.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true;
+          const ev = d.evenements.find(e => e.slug === 'cmci-nouvel-an-2027');
+          const ps = d.participations.filter(p => p.evenement_id === ev.id && p.statut !== 'annule');
+          const j = new Date(); j.setHours(12, 0, 0, 0); const avant = new Date(j); avant.setDate(avant.getDate() - 3);
+          const arr = new Date(); arr.setHours(10, 15, 0, 0);
+          if (ps[0]) { ps[0].created_at = avant.toISOString(); ps[0].arrivee_le = arr.toISOString(); }
+          localStorage.setItem('odc_demo_v1', JSON.stringify(d));
+          return ps.map(p => [p.prenom, p.telephone]); })()""")
+        p9.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p9.reload(); p9.wait_for_timeout(1800)
+        t_tab = p9.locator("main").inner_text()
+        rapport_txt = ""
+        if p9.locator("button[data-action=org-rapport]").count():
+            with p9.context.expect_page() as pop:
+                p9.click("button[data-action=org-rapport]")
+            r = pop.value; r.wait_for_load_state(); rapport_txt = r.locator("body").inner_text(); r.close()
+        # Statistiques en panne : le tableau reste affiché, sans la section
+        p9.evaluate("(() => { window.__D.orgStatistiques = async () => { throw new Error('panne'); }; })()")
+        p9.click("button[data-action=org-actualiser]"); p9.wait_for_timeout(1500)
+        t_panne = p9.locator("main").inner_text()
+        p9.close()
+        fuite = [x for pr in prenoms for x in pr if x and x in rapport_txt]
+        if "taux de présence" not in t_tab or "Inscriptions par jour" not in t_tab or "pic à 10 h" not in t_tab:
+            echecs.append(f"tableau de bord : section incomplète ({t_tab[200:1200]!r} / {prenoms})")
+        elif "Chiffres agrégés uniquement" not in rapport_txt or "taux de présence" not in rapport_txt:
+            echecs.append(f"rapport partenaires : contenu absent ({rapport_txt[:200]!r})")
+        elif fuite:
+            echecs.append(f"rapport partenaires : donnée personnelle exposée ({fuite[:2]})")
+        elif "personnes inscrites" not in t_panne or "taux de présence" in t_panne:
+            echecs.append("tableau de bord : une panne des statistiques casse le tableau")
+        elif erreurs:
+            echecs.append(f"tableau de bord : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  tableau de bord : taux de présence, courbe par jour, arrivées par heure, rapport partenaires sans donnée personnelle ; panne des statistiques sans effet sur le tableau")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

@@ -45,6 +45,12 @@ window.ODC_ORGANISATEUR = function (x) {
     try {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
       if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
+      // Statistiques : jamais bloquantes (si elles échouent, le tableau s'affiche sans la section).
+      if (quoi !== 'inscrits' && D.orgStatistiques) {
+        const n = o.reqStats = (o.reqStats || 0) + 1;
+        const st = await D.orgStatistiques(o.evId).catch(() => null);
+        if (S.org === o && o.reqStats === n) o.stats = st;
+      }
       if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) {
         // Numéro de requête : seule la DERNIÈRE demande de liste peut s'afficher, même si deux recherches
         // identiques se suivent et répondent dans le désordre.
@@ -112,6 +118,7 @@ window.ODC_ORGANISATEUR = function (x) {
         ${places ? `<div class="stat"><b>${esc(Math.max(0, places - (tot.personnes || 0)))}</b><span>places restantes sur ${esc(places)}</span></div>` : ''}
         ${tot.annulees ? `<div class="stat"><b>${esc(tot.annulees)}</b><span>annulées</span></div>` : ''}
       </div>
+      ${statistiques(S.org && S.org.stats, t)}
       ${acts.length ? `<div class="carte pile" style="gap:8px"><b>Par activité</b>
         ${acts.map((a) => `<div class="org-ligne"><span>${esc(a.titre)}${a.publie ? '' : ' <em class="note">(brouillon)</em>'}</span><span class="note">${a.places ? esc(a.inscrits) + ' / ' + esc(pl(a.places, 'place')) : esc(pl(a.inscrits, 'inscrit'))} · ${esc(pl(a.presents, 'présent'))}</span></div>`).join('')}
       </div>` : ''}
@@ -121,6 +128,109 @@ window.ODC_ORGANISATEUR = function (x) {
         <button class="btn contour" type="button" data-action="org-actualiser">Actualiser les chiffres</button>
         <button class="btn contour" type="button" data-action="org-deconnexion">Se déconnecter</button>
       </div>`;
+  }
+
+  // ---------- Tableau de bord : courbes et rapport partenaires ----------
+  // Uniquement des chiffres agrégés (org_statistiques, 034) : rien de personnel.
+  const jourCle = (d) => d.toLocaleDateString('sv-SE');   // AAAA-MM-JJ local
+  const fmtJour = (cle, long) => { try { const [a, m, j] = cle.split('-').map(Number); return new Date(a, m - 1, j).toLocaleDateString('fr-FR', long ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short' }); } catch (e) { return cle; } };
+  const pct = (a, b) => (b > 0 ? Math.round((100 * a) / b) : 0);
+
+  // Série continue de jours (les jours sans inscription valent 0), au plus 30 jours jusqu'à aujourd'hui.
+  function serieJours(parJour) {
+    if (!parJour || !parJour.length) return [];
+    const map = {}; parJour.forEach((x) => { map[x.jour] = Number(x.personnes) || 0; });
+    const fin = new Date(); fin.setHours(12, 0, 0, 0);
+    const premier = parJour[0].jour.split('-').map(Number); const debut = new Date(premier[0], premier[1] - 1, premier[2], 12);
+    const limite = new Date(fin); limite.setDate(limite.getDate() - 29);
+    const d = debut < limite ? limite : debut; const out = [];
+    for (let i = 0; d <= fin && i < 31; i += 1) { const k = jourCle(d); out.push({ cle: k, n: map[k] || 0 }); d.setDate(d.getDate() + 1); }
+    return out;
+  }
+
+  // Histogramme SVG accessible (titre lisible par les lecteurs d'écran, valeurs au survol).
+  function barres(points, legende, etiquette) {
+    if (!points.length) return '';
+    const max = Math.max(1, ...points.map((p) => p.n)); const W = 300; const H = 96; const pas = W / points.length; const l = Math.max(2, Math.min(pas * 0.72, 26));
+    const rects = points.map((p, i) => {
+      const h = p.n ? Math.max(3, (p.n / max) * (H - 4)) : 1.5;
+      return `<rect x="${(i * pas + (pas - l) / 2).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${l.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${p.n ? 'var(--vert)' : 'var(--ligne)'}"><title>${esc(etiquette(p))} : ${esc(p.n)}</title></rect>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="${esc(legende)}" style="display:block">${rects}</svg>
+      <div class="org-ligne note" style="font-size:12px"><span>${esc(etiquette(points[0]))}</span>${points.length > 1 ? `<span>${esc(etiquette(points[points.length - 1]))}</span>` : ''}</div>`;
+  }
+
+  // Jour d'arrivées le plus récent : courbe heure par heure, de la première à la dernière heure pointée.
+  function arriveesDuJour(arr) {
+    if (!arr || !arr.length) return null;
+    const jour = arr.reduce((m, x) => (x.jour > m ? x.jour : m), arr[0].jour);
+    const duJour = arr.filter((x) => x.jour === jour); const map = {}; duJour.forEach((x) => { map[x.heure] = Number(x.personnes) || 0; });
+    const hs = duJour.map((x) => Number(x.heure)); const h0 = Math.min(...hs); const h1 = Math.max(...hs);
+    const points = []; for (let h = h0; h <= h1; h += 1) points.push({ h, n: map[h] || 0 });
+    const pic = points.reduce((m, p) => (p.n > m.n ? p : m), points[0]);
+    return { jour, points, pic, total: points.reduce((a, p) => a + p.n, 0) };
+  }
+
+  function statistiques(st, t) {
+    if (!st || !st.totaux) return '';
+    const tot = st.totaux; const pers = Number(tot.personnes) || 0; const pres = Number(tot.presents) || 0;
+    const serie = serieJours(st.par_jour || []); const arr = arriveesDuJour(st.arrivees_par_heure || []);
+    const meilleur = serie.reduce((m, p) => (p.n > m.n ? p : m), { n: 0 });
+    const sept = serie.slice(-7).reduce((a, p) => a + p.n, 0);
+    const bloc = [];
+    bloc.push(`<div class="stats">
+        <div class="stat"><b>${esc(pct(pres, pers))} %</b><span>taux de présence (${esc(pres)} / ${esc(pers)})</span></div>
+        <div class="stat"><b>${esc(sept)}</b><span>personnes inscrites ces 7 derniers jours</span></div>
+      </div>`);
+    if (serie.length > 1) {
+      bloc.push(`<div class="carte pile" style="gap:6px"><b>Inscriptions par jour</b>
+        <span class="note">${serie.length} derniers jours${meilleur.n ? ` · meilleur jour : ${esc(fmtJour(meilleur.cle))} (${esc(pl(meilleur.n, 'personne'))})` : ''}</span>
+        ${barres(serie, 'Personnes inscrites par jour', (p) => fmtJour(p.cle))}</div>`);
+    }
+    if (arr) {
+      bloc.push(`<div class="carte pile" style="gap:6px"><b>Arrivées à l'entrée</b>
+        <span class="note">${esc(fmtJour(arr.jour, true))} · ${esc(pl(arr.total, 'personne'))} · pic à ${esc(arr.pic.h)} h (${esc(arr.pic.n)})</span>
+        ${barres(arr.points, "Personnes arrivées par heure", (p) => p.h + ' h')}</div>`);
+    }
+    const ins = Number(tot.inscriptions) || 0;
+    if (ins) bloc.push(`<p class="note">Consentement enregistré pour ${esc(tot.consentements || 0)} inscription${ins > 1 ? 's' : ''} sur ${esc(ins)} (trace tenue depuis le 19 décembre 2026) · ${esc(tot.avec_email || 0)} avec adresse e-mail.</p>`);
+    bloc.push('<button class="btn contour" type="button" data-action="org-rapport">Rapport pour les partenaires (PDF)</button>');
+    return bloc.join('');
+  }
+
+  // Rapport imprimable (ou enregistrable en PDF) : chiffres seulement, aucune donnée personnelle.
+  function rapport(o) {
+    const t = o.tableau; const st = o.stats; if (!t || !st) return;
+    const e = t.evenement || {}; const tot = st.totaux || {}; const pers = Number(tot.personnes) || 0; const pres = Number(tot.presents) || 0;
+    const serie = serieJours(st.par_jour || []); const arr = arriveesDuJour(st.arrivees_par_heure || []);
+    const acts = (t.activites || []).filter((a) => a.publie);
+    const ligne = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
+    const coul = /^#[0-9a-f]{6}$/i.test(e.couleur || '') ? e.couleur : '#0b4d2c';
+    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Rapport · ${esc(e.titre || '')}</title>
+<style>body{font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#13241a;max-width:720px;margin:32px auto;padding:0 20px}
+h1{font-size:24px;margin:0 0 4px;color:${coul}}h2{font-size:16px;margin:28px 0 8px;color:${coul}}.doux{color:#4a5a50}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #dde7df}td{text-align:right;font-variant-numeric:tabular-nums}
+.k{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.k div{border:1px solid #dde7df;border-radius:12px;padding:12px}.k b{display:block;font-size:26px;color:${coul}}
+svg rect{fill:${coul}}button{margin-top:24px;padding:10px 18px;border-radius:10px;border:0;background:${coul};color:#fff;font-weight:700;cursor:pointer}
+footer{margin-top:32px;font-size:12px;color:#4a5a50}.org-ligne{display:flex;justify-content:space-between;margin-top:4px}.note{color:#4a5a50}@media print{button{display:none}body{margin:0 auto}}</style></head><body>
+<h1>${esc(e.titre || 'Événement')}</h1>
+<div class="doux">${esc(e.organisation || '')}${e.date_texte ? ' · ' + esc(e.date_texte) : e.date_debut ? ' · ' + esc(fmtDate(e.date_debut)) : ''}${e.lieu ? ' · ' + esc(e.lieu) : ''}</div>
+<div class="k"><div><b>${esc(pers)}</b>personnes inscrites</div><div><b>${esc(pres)}</b>${enLigne(t) ? 'connectées' : 'présentes'}</div><div><b>${esc(pct(pres, pers))} %</b>taux de présence</div></div>
+<h2>Chiffres clés</h2><table>
+${ligne('Inscriptions (hors annulations)', tot.inscriptions || 0)}${ligne('Annulations', tot.annulees || 0)}
+${e.places ? ligne('Capacité', e.places) + ligne('Taux de remplissage', pct(pers, e.places) + ' %') : ''}
+${tot.premiere ? ligne('Première inscription', fmtDate(tot.premiere)) : ''}${tot.derniere ? ligne('Dernière inscription', fmtDate(tot.derniere)) : ''}
+</table>
+${serie.length > 1 ? `<h2>Inscriptions par jour</h2>${barres(serie, 'Personnes inscrites par jour', (p) => fmtJour(p.cle)).replace(/var\(--vert\)/g, '${coul}').replace(/var\(--ligne\)/g, '#dde7df')}` : ''}
+${arr ? `<h2>Arrivées à l'entrée · ${esc(fmtJour(arr.jour, true))}</h2><p class="doux">Pic à ${esc(arr.pic.h)} h (${esc(pl(arr.pic.n, 'personne'))}).</p>${barres(arr.points, 'Personnes arrivées par heure', (p) => p.h + ' h').replace(/var\(--vert\)/g, '${coul}').replace(/var\(--ligne\)/g, '#dde7df')}` : ''}
+${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `${a.inscrits} inscrit${a.inscrits > 1 ? 's' : ''} · ${a.presents} présent${a.presents > 1 ? 's' : ''}`)).join('')}</table>` : ''}
+<footer>Rapport généré le ${esc(new Date().toLocaleString('fr-FR'))} avec Odyssée Event-Connect. Chiffres agrégés uniquement : aucune donnée personnelle des participants.</footer>
+<button type="button" onclick="window.print()">Imprimer ou enregistrer en PDF</button>
+</body></html>`;
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const w = window.open(url, '_blank');
+    if (!w) toast('Autorisez les fenêtres pour ce site afin d\'ouvrir le rapport.');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   // ---------- Inscrits ----------
@@ -316,9 +426,10 @@ window.ODC_ORGANISATEUR = function (x) {
     const t = o.tableau;
     const act = async (fn) => { try { await fn(); o.confirme = null; await charger(o, 'tout'); } catch (err) { o.erreur = err.utilisateur ? err.message : 'Action impossible pour le moment.'; rendre(false); } };
     switch (a) {
-      case 'org-actualiser': o.erreur = null; o.tableau = null; o.inscrits = null; rendre(false); charger(o, 'tout'); return true;
+      case 'org-actualiser': o.erreur = null; o.tableau = null; o.inscrits = null; o.stats = null; rendre(false); charger(o, 'tout'); return true;
       case 'org-deconnexion': Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; S.staff = false; rendre(false); }); return true;
       case 'org-export': exporter(o); return true;
+      case 'org-rapport': rapport(o); return true;
       case 'org-plus':
         if (o.plusEnCours) return true;
         o.plusEnCours = true; rendre(false);
