@@ -137,14 +137,15 @@ window.ODC_ORGANISATEUR = function (x) {
   const pct = (a, b) => (b > 0 ? Math.round((100 * a) / b) : 0);
 
   // Série continue de jours (les jours sans inscription valent 0), au plus 30 jours jusqu'à aujourd'hui.
+  // n = PERSONNES inscrites ce jour-là (une inscription peut compter plusieurs personnes) ; ins = nombre d'inscriptions.
   function serieJours(parJour) {
     if (!parJour || !parJour.length) return [];
-    const map = {}; parJour.forEach((x) => { map[x.jour] = Number(x.personnes) || 0; });
+    const map = {}; const ins = {}; parJour.forEach((x) => { map[x.jour] = Number(x.personnes) || 0; ins[x.jour] = Number(x.inscriptions) || 0; });
     const fin = new Date(); fin.setHours(12, 0, 0, 0);
     const premier = parJour[0].jour.split('-').map(Number); const debut = new Date(premier[0], premier[1] - 1, premier[2], 12);
     const limite = new Date(fin); limite.setDate(limite.getDate() - 29);
     const d = debut < limite ? limite : debut; const out = [];
-    for (let i = 0; d <= fin && i < 31; i += 1) { const k = jourCle(d); out.push({ cle: k, n: map[k] || 0 }); d.setDate(d.getDate() + 1); }
+    for (let i = 0; d <= fin && i < 31; i += 1) { const k = jourCle(d); out.push({ cle: k, n: map[k] || 0, ins: ins[k] || 0 }); d.setDate(d.getDate() + 1); }
     return out;
   }
 
@@ -154,7 +155,7 @@ window.ODC_ORGANISATEUR = function (x) {
     const max = Math.max(1, ...points.map((p) => p.n)); const W = 300; const H = 96; const pas = W / points.length; const l = Math.max(2, Math.min(pas * 0.72, 26));
     const rects = points.map((p, i) => {
       const h = p.n ? Math.max(3, (p.n / max) * (H - 4)) : 1.5;
-      return `<rect x="${(i * pas + (pas - l) / 2).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${l.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${p.n ? 'var(--vert)' : 'var(--ligne)'}"><title>${esc(etiquette(p))} : ${esc(p.n)}</title></rect>`;
+      return `<rect x="${(i * pas + (pas - l) / 2).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${l.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${p.n ? 'var(--vert)' : 'var(--ligne)'}"><title>${esc(etiquette(p))} : ${esc(p.n)}${p.ins !== undefined ? ` (${esc(pl(p.ins, 'inscription'))})` : ''}</title></rect>`;
     }).join('');
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="${esc(legende)}" style="display:block">${rects}</svg>
       <div class="org-ligne note" style="font-size:12px"><span>${esc(etiquette(points[0]))}</span>${points.length > 1 ? `<span>${esc(etiquette(points[points.length - 1]))}</span>` : ''}</div>`;
@@ -183,7 +184,7 @@ window.ODC_ORGANISATEUR = function (x) {
         <div class="stat"><b>${esc(sept)}</b><span>personnes inscrites ces 7 derniers jours</span></div>
       </div>`);
     if (serie.length > 1) {
-      bloc.push(`<div class="carte pile" style="gap:6px"><b>Inscriptions par jour</b>
+      bloc.push(`<div class="carte pile" style="gap:6px"><b>Personnes inscrites par jour</b>
         <span class="note">${serie.length} derniers jours${meilleur.n ? ` · meilleur jour : ${esc(fmtJour(meilleur.cle))} (${esc(pl(meilleur.n, 'personne'))})` : ''}</span>
         ${barres(serie, 'Personnes inscrites par jour', (p) => fmtJour(p.cle))}</div>`);
     }
@@ -221,7 +222,7 @@ ${ligne('Inscriptions (hors annulations)', tot.inscriptions || 0)}${ligne('Annul
 ${e.places ? ligne('Capacité', e.places) + ligne('Taux de remplissage', pct(pers, e.places) + ' %') : ''}
 ${tot.premiere ? ligne('Première inscription', fmtDate(tot.premiere)) : ''}${tot.derniere ? ligne('Dernière inscription', fmtDate(tot.derniere)) : ''}
 </table>
-${serie.length > 1 ? `<h2>Inscriptions par jour</h2>${barres(serie, 'Personnes inscrites par jour', (p) => fmtJour(p.cle)).replace(/var\(--vert\)/g, '${coul}').replace(/var\(--ligne\)/g, '#dde7df')}` : ''}
+${serie.length > 1 ? `<h2>Personnes inscrites par jour</h2>${barres(serie, 'Personnes inscrites par jour', (p) => fmtJour(p.cle)).replace(/var\(--vert\)/g, '${coul}').replace(/var\(--ligne\)/g, '#dde7df')}` : ''}
 ${arr ? `<h2>Arrivées à l'entrée · ${esc(fmtJour(arr.jour, true))}</h2><p class="doux">Pic à ${esc(arr.pic.h)} h (${esc(pl(arr.pic.n, 'personne'))}).</p>${barres(arr.points, 'Personnes arrivées par heure', (p) => p.h + ' h').replace(/var\(--vert\)/g, '${coul}').replace(/var\(--ligne\)/g, '#dde7df')}` : ''}
 ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `${a.inscrits} inscrit${a.inscrits > 1 ? 's' : ''} · ${a.presents} présent${a.presents > 1 ? 's' : ''}`)).join('')}</table>` : ''}
 <footer>Rapport généré le ${esc(new Date().toLocaleString('fr-FR'))} avec Odyssée Event-Connect. Chiffres agrégés uniquement : aucune donnée personnelle des participants.</footer>

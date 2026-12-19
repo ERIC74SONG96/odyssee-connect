@@ -788,7 +788,7 @@ def main():
         t_panne = p9.locator("main").inner_text()
         p9.close()
         fuite = [x for pr in prenoms for x in pr if x and x in rapport_txt]
-        if "taux de présence" not in t_tab or "Inscriptions par jour" not in t_tab or "pic à 10 h" not in t_tab:
+        if "taux de présence" not in t_tab or "Personnes inscrites par jour" not in t_tab or "pic à 10 h" not in t_tab:
             echecs.append(f"tableau de bord : section incomplète ({t_tab[200:1200]!r} / {prenoms})")
         elif "Chiffres agrégés uniquement" not in rapport_txt or "taux de présence" not in rapport_txt:
             echecs.append(f"rapport partenaires : contenu absent ({rapport_txt[:200]!r})")
