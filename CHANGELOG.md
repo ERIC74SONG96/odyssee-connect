@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Tableau de bord organisateur (19/12)
+- Onglet « Tableau » de l'espace organisateur : taux de présence, personnes inscrites sur 7 jours, histogramme des personnes inscrites par jour (nombre d'inscriptions au survol) (30 derniers jours, jours vides compris), arrivées à l'entrée heure par heure (pic), part des inscriptions avec consentement enregistré.
+- « Rapport pour les partenaires » : page imprimable / PDF aux couleurs de l'événement, chiffres agrégés uniquement (aucune donnée personnelle) — pour les sponsors et bailleurs.
+- Nouvelle fonction serveur `org_statistiques` (migration `034_statistiques_organisateur.sql`) : mêmes rôles que `org_tableau` (responsable, administrateur, lecteur, équipe Odyssée ; refusée à l'accueil et aux visiteurs), jours et heures dans le fuseau de l'organisateur (vérifié par le serveur, Bruxelles par défaut). Une panne de cette fonction n'empêche jamais l'affichage du tableau.
+
 ### Trace du consentement des inscrits (19/12)
 - La date du consentement (case obligatoire du formulaire) est enregistrée avec chaque inscription (colonne `participations.consentement_le`). Non bloquant pour les versions de l'appli encore en cache. Migration `033_consentement_trace.sql` ; corps de `creer_participation` identique à la production (empreinte vérifiée) hormis cette trace.
 
