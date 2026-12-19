@@ -172,8 +172,16 @@
 
   async function chargerEtat() {
     try {
-      const [etat, ann, evs] = await Promise.all([D.etatPublic(), D.annonces().catch(() => S.annonces), D.evenements().catch(() => S.evs || [])]);
-      S.etat = etat; S.annonces = ann || []; S.evs = evs || [];
+      // Chaque source est indépendante : une panne de l'une ne bloque plus les autres. Si la liste des événements
+      // ne se charge pas, on garde l'état précédent (jamais un faux « aucun événement ») et on réessaie.
+      const [etat, ann, evs] = await Promise.all([
+        D.etatPublic().catch(() => S.etat),
+        D.annonces().catch(() => S.annonces),
+        D.evenements().then((x) => x || [], () => null)
+      ]);
+      S.etat = etat; S.annonces = ann || [];
+      if (evs) S.evs = evs;
+      else { clearTimeout(S.relanceEvs); S.relanceEvs = setTimeout(chargerEtat, 6000); }
       const v = route();
       if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement', 'espace', 'organisation'].includes(v)) rendre(false);
     } catch (e) { /* hors ligne : les écrans affichent sans chiffres */ }
@@ -859,12 +867,16 @@
     const video = zone.querySelector('video');
     try {
       const flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      // Enregistré tout de suite : si l'écran change ou si la suite échoue, arreterScan() peut toujours couper la caméra.
+      scan = { flux, actif: false };
+      if (!zone.isConnected) { arreterScan(); return; }
       video.srcObject = flux; await video.play();
       let detecteur = null;
       if ('BarcodeDetector' in window) { try { detecteur = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detecteur = null; } }
       if (!detecteur && !window.jsQR) await chargerScript('js/vendor/jsQR.js');
       const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      scan = { flux, actif: true };
+      if (!scan || scan.flux !== flux || !zone.isConnected) { if (!scan || scan.flux === flux) { flux.getTracks().forEach((t) => t.stop()); scan = null; } return; }
+      scan.actif = true;
       const boucle = async () => {
         if (!scan || !scan.actif) return;
         let texte = null;
@@ -955,6 +967,7 @@
           ${lienOubliMdp()}
         </div>`;
     }
+    if (S.ptEv !== e.id) { S.ptEv = e.id; S.ptResume = null; S.ptDernier = null; S.ptRefus = null; S.ptCharge = false; }
     if (!S.ptResume && !S.ptCharge) {
       S.ptCharge = true;
       D.pointageResume(e.id).then((r) => { S.ptResume = r; S.ptRefus = null; }).catch((x) => { S.ptRefus = x.message || 'Accès refusé'; })
@@ -2640,6 +2653,8 @@
             // Adresse propre (le jeton ne reste pas dans l'historique) : on ouvre le pass de l'événement.
             if (r.evenement.slug) { history.replaceState(null, '', location.pathname + '#event/' + encodeURIComponent(r.evenement.slug) + '/pass'); rendre(true); return; }
           }
+          // Billet invalide, annulé ou sans page : le jeton ne reste pas non plus dans l'adresse ni l'historique.
+          if (/^#billet\//.test(location.hash)) history.replaceState(null, '', location.pathname + '#billet');
           if (route() === 'billet') rendre(false);
         })
         .catch(() => { b.etat = { erreur: true }; if (route() === 'billet') rendre(false); });
