@@ -172,8 +172,16 @@
 
   async function chargerEtat() {
     try {
-      const [etat, ann, evs] = await Promise.all([D.etatPublic(), D.annonces().catch(() => S.annonces), D.evenements().catch(() => S.evs || [])]);
-      S.etat = etat; S.annonces = ann || []; S.evs = evs || [];
+      // Chaque source est indépendante : une panne de l'une ne bloque plus les autres. Si la liste des événements
+      // ne se charge pas, on garde l'état précédent (jamais un faux « aucun événement ») et on réessaie.
+      const [etat, ann, evs] = await Promise.all([
+        D.etatPublic().catch(() => S.etat),
+        D.annonces().catch(() => S.annonces),
+        D.evenements().then((x) => x || [], () => null)
+      ]);
+      S.etat = etat; S.annonces = ann || [];
+      if (evs) S.evs = evs;
+      else { clearTimeout(S.relanceEvs); S.relanceEvs = setTimeout(chargerEtat, 6000); }
       const v = route();
       if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement', 'espace', 'organisation'].includes(v)) rendre(false);
     } catch (e) { /* hors ligne : les écrans affichent sans chiffres */ }
@@ -847,7 +855,7 @@
   // ---------------------------------------------------------------
   // Scan des QR codes (retrait des dossards)
   // ---------------------------------------------------------------
-  let scan = null;
+  let scan = null; let scanGen = 0;
   function chargerScript(src) {
     return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
   }
@@ -857,14 +865,21 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { zone.innerHTML = `<div class="info r">${I.info}<span>Caméra indisponible sur cet appareil. Tapez la référence ou le numéro.</span></div>`; return; }
     zone.innerHTML = `<div class="scanner"><video playsinline muted></video><span class="cadre"></span></div><button class="btn contour petit" data-action="scan-stop">Arrêter la caméra</button>`;
     const video = zone.querySelector('video');
+    // Chaque tentative a son numéro : une ouverture de caméra plus ancienne, qui répond en retard, ne peut jamais
+    // prendre la place (ni couper) le scanner ouvert après elle ; elle coupe seulement son propre flux.
+    const gen = ++scanGen; let flux = null;
+    const perime = () => gen !== scanGen || !zone.isConnected;
     try {
-      const flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      if (perime()) { flux.getTracks().forEach((t) => t.stop()); return; }
+      scan = { flux, actif: false, gen };
       video.srcObject = flux; await video.play();
       let detecteur = null;
       if ('BarcodeDetector' in window) { try { detecteur = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detecteur = null; } }
       if (!detecteur && !window.jsQR) await chargerScript('js/vendor/jsQR.js');
       const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      scan = { flux, actif: true };
+      if (perime() || !scan || scan.flux !== flux) { flux.getTracks().forEach((t) => t.stop()); if (scan && scan.flux === flux) scan = null; return; }
+      scan.actif = true;
       const boucle = async () => {
         if (!scan || !scan.actif) return;
         let texte = null;
@@ -880,12 +895,14 @@
       };
       boucle();
     } catch (e) {
+      if (gen !== scanGen) { if (flux) flux.getTracks().forEach((t) => t.stop()); return; }   // tentative dépassée : rien d'autre à toucher
       arreterScan();
       const z = document.getElementById('scan-zone');
       if (z) z.innerHTML = `<div class="info r">${I.info}<span>La caméra n'a pas pu s'ouvrir (autorisation refusée ou non disponible ici). Tapez la référence ou le numéro.</span></div>`;
     }
   }
   function arreterScan() {
+    scanGen++;   // annule toute ouverture de caméra encore en attente
     if (scan) { scan.actif = false; scan.flux.getTracks().forEach((t) => t.stop()); scan = null; }
     const z = document.getElementById('scan-zone'); if (z) z.innerHTML = z.dataset.mode === 'pointage' ? boutonPointage() : boutonScan();
   }
@@ -917,10 +934,15 @@
     const ev = S.evContext; if (!ev) return;
     try {
       const r = await D.pointerBillet(String(texte || ''), ev.id, tel4);
+      if (S.ptEv !== ev.id) return;   // on a changé d'événement pendant la vérification
       S.ptDernier = r;
       if (navigator.vibrate) { try { navigator.vibrate(r.resultat === 'accepte' ? 150 : [90, 60, 90, 60, 250]); } catch (e) { /* sans vibreur */ } }
-      try { S.ptResume = await D.pointageResume(ev.id); } catch (e) { /* compteurs plus tard */ }
-    } catch (e) { S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' }; }
+      try { const res = await D.pointageResume(ev.id); if (S.ptEv === ev.id) S.ptResume = res; } catch (e) { /* compteurs plus tard */ }
+    } catch (e) {
+      if (S.ptEv !== ev.id) return;   // erreur tardive d'un autre événement : rien à afficher ici
+      S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' };
+    }
+    if (S.ptEv !== ev.id) return;
     const z = document.getElementById('pt-res'); if (z) z.innerHTML = resultatPointage();
     const c = document.getElementById('pt-compteurs'); if (c) c.innerHTML = compteursPointage();
     clearTimeout(S.ptRelance);
@@ -955,10 +977,12 @@
           ${lienOubliMdp()}
         </div>`;
     }
+    if (S.ptEv !== e.id) { S.ptEv = e.id; S.ptResume = null; S.ptDernier = null; S.ptRefus = null; S.ptCharge = false; }
     if (!S.ptResume && !S.ptCharge) {
       S.ptCharge = true;
-      D.pointageResume(e.id).then((r) => { S.ptResume = r; S.ptRefus = null; }).catch((x) => { S.ptRefus = x.message || 'Accès refusé'; })
-        .finally(() => { S.ptCharge = false; if (ongletEv() === 'pointage') rendre(false); });
+      const evId = e.id;   // une réponse tardive d'un autre événement est ignorée
+      D.pointageResume(evId).then((r) => { if (S.ptEv === evId) { S.ptResume = r; S.ptRefus = null; } }).catch((x) => { if (S.ptEv === evId) S.ptRefus = x.message || 'Accès refusé'; })
+        .finally(() => { if (S.ptEv === evId) { S.ptCharge = false; if (ongletEv() === 'pointage') rendre(false); } });
     }
     if (S.ptRefus) {
       return `${entete('Accueil des invités', retourEv(e), e.titre)}
@@ -2640,9 +2664,16 @@
             // Adresse propre (le jeton ne reste pas dans l'historique) : on ouvre le pass de l'événement.
             if (r.evenement.slug) { history.replaceState(null, '', location.pathname + '#event/' + encodeURIComponent(r.evenement.slug) + '/pass'); rendre(true); return; }
           }
+          // Billet invalide, annulé ou sans page : le jeton ne reste pas non plus dans l'adresse ni l'historique.
+          if (/^#billet\//.test(location.hash)) history.replaceState(null, '', location.pathname + '#billet');
           if (route() === 'billet') rendre(false);
         })
-        .catch(() => { b.etat = { erreur: true }; if (route() === 'billet') rendre(false); });
+        .catch(() => {
+          b.etat = { erreur: true };
+          // Erreur réseau : le jeton ne reste pas non plus dans l'adresse (la personne rouvre le lien reçu).
+          if (/^#billet\//.test(location.hash)) history.replaceState(null, '', location.pathname + '#billet');
+          if (route() === 'billet') rendre(false);
+        });
     }
     const r = b.etat;
     const corps = !r ? '<p class="vide">Vérification du billet…</p>'

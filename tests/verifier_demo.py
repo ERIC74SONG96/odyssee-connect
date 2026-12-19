@@ -672,6 +672,7 @@ def main():
         p5.evaluate("localStorage.removeItem('odc_parts')"); p5.goto(f"{URL}#accueil"); p5.reload(); p5.wait_for_timeout(1000)
         p5.goto(lien1); p5.wait_for_timeout(1800)
         ancien = p5.locator("main").inner_text()
+        ancien_url_propre = "#billet/" not in p5.url
         p5.goto(f"{URL}#accueil"); p5.wait_for_timeout(500); p5.goto(lien2); p5.wait_for_timeout(1800)
         qr3 = p5.get_attribute(".qr-pass", "data-qr") or ""
         p5.close()
@@ -681,7 +682,7 @@ def main():
             echecs.append(f"billet retrouvable : le lien ne remet pas le même QR sur l'appareil ({qr2[:20]!r}) ou l'adresse garde le jeton ({url_propre})")
         elif "#billet/" not in lien2 or lien2 == lien1 or "wa.me/32470999055" not in (wa or ""):
             echecs.append(f"billet retrouvable : renvoi par l'organisateur incorrect ({lien2[:60]!r}, {wa[:60] if wa else wa!r})")
-        elif "pas valable" not in ancien:
+        elif "pas valable" not in ancien or not ancien_url_propre:
             echecs.append(f"billet retrouvable : l'ancien lien marche encore ({ancien[:160]!r})")
         elif not qr3.startswith("ODC|B|") or qr3 == qr1:
             echecs.append(f"billet retrouvable : le nouveau lien n'affiche pas le nouveau QR ({qr3[:20]!r})")
