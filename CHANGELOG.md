@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Trace du consentement des inscrits (19/12)
+- La date du consentement (case obligatoire du formulaire) est enregistrée avec chaque inscription (colonne `participations.consentement_le`). Non bloquant pour les versions de l'appli encore en cache. Migration `033_consentement_trace.sql` ; corps de `creer_participation` identique à la production (empreinte vérifiée) hormis cette trace.
+
 ### Qualité « grandes organisations » (19/12)
 - Espace organisateur → Inscrits : liste par pages de 1 000 avec « Afficher les suivantes » et mention « N affichées sur T » ; l'export Excel / CSV récupère toutes les pages (plus de coupure silencieuse à 1 000).
 - Lien Zoom / Meet réservé au responsable et aux administrateurs : le lecteur voit seulement qu'un lien existe (migration `032_visio_reservee_responsables.sql`).

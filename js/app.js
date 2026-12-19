@@ -3335,7 +3335,8 @@
       } else if (type === 'participation') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         const e = S.evs.find((x) => x.id === S.evSel);
-        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message };
+        // consentement : la case est obligatoire dans le formulaire ; le serveur en garde la date (033).
+        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message, consentement: !!v.consentement };
         let ref, jeton = null;
         if (D.creerBillet) { const b = await D.creerBillet(champs); ref = b.reference; jeton = b.jeton; } else ref = await D.creerParticipation(champs);
         const n = Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
