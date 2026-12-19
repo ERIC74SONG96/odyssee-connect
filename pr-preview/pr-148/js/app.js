@@ -938,7 +938,11 @@
       S.ptDernier = r;
       if (navigator.vibrate) { try { navigator.vibrate(r.resultat === 'accepte' ? 150 : [90, 60, 90, 60, 250]); } catch (e) { /* sans vibreur */ } }
       try { const res = await D.pointageResume(ev.id); if (S.ptEv === ev.id) S.ptResume = res; } catch (e) { /* compteurs plus tard */ }
-    } catch (e) { S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' }; }
+    } catch (e) {
+      if (S.ptEv !== ev.id) return;   // erreur tardive d'un autre événement : rien à afficher ici
+      S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' };
+    }
+    if (S.ptEv !== ev.id) return;
     const z = document.getElementById('pt-res'); if (z) z.innerHTML = resultatPointage();
     const c = document.getElementById('pt-compteurs'); if (c) c.innerHTML = compteursPointage();
     clearTimeout(S.ptRelance);
