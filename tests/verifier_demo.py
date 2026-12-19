@@ -739,6 +739,28 @@ def main():
             echecs.append(f"qualité : erreur JavaScript : {erreurs[0]}")
         else:
             print(f"ok  qualité : inscrits par pages + export complet ({lignes_csv}), page introuvable, recherche des organisations")
+        # Deux recherches identiques dont les réponses arrivent dans l'ordre inverse : la dernière demande gagne
+        erreurs.clear()
+        p8 = page.context.new_page(); p8.on("pageerror", lambda e: erreurs.append(str(e))); p8.route("**/js/config.js*", config_demo)
+        p8.add_init_script("""(() => { let v; Object.defineProperty(window, 'ODC_DATA', { configurable: true,
+          get() { return v; }, set(x) { const c = x.creer; x.creer = (...a) => { const d = c(...a); window.__D = d; return d; }; v = x; } }); })()""")
+        p8.goto(f"{URL}#accueil"); p8.wait_for_timeout(600)
+        p8.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        p8.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p8.reload(); p8.wait_for_timeout(1500)
+        p8.click("button[data-cle=orgOnglet][data-v=inscrits]"); p8.wait_for_timeout(1000)
+        # 1re demande « Moussa » : réponse retardée et FAUSSE (0 résultat) ; 2e demande identique : réponse normale
+        p8.evaluate("""(() => { const vrai = window.__D.orgInscrits; let n = 0;
+          window.__D.orgInscrits = async (...a) => { n += 1; if (n === 1) { await new Promise(r => setTimeout(r, 1500)); return { total: 0, lignes: [] }; } return vrai(...a); }; })()""")
+        p8.fill("form[data-form=org-recherche] [name=q]", "Moussa"); p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(150)
+        p8.fill("form[data-form=org-recherche] [name=q]", "Moussa"); p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(2500)
+        n_res = p8.locator("article.org-inscrit").count()
+        p8.close()
+        if n_res < 1:
+            echecs.append(f"recherche : une réponse ancienne a écrasé la plus récente ({n_res} résultat)")
+        elif erreurs:
+            echecs.append(f"recherche : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  recherche des inscrits : deux recherches identiques répondant dans le désordre → la dernière demande s'affiche")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
