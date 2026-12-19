@@ -12,6 +12,8 @@
  */
 window.ODC_ORGANISATEUR = function (x) {
   const { S, D, esc, entete, segments, rendre, lienOnglet, retourEv } = x;
+  const toast = x.toast || ((m) => { o0Erreur(m); });
+  function o0Erreur(m) { if (S.org) { S.org.erreur = m; rendre(false); } }
 
   const TYPES_ACT = [['webinaire', 'Webinaire'], ['atelier', 'Atelier'], ['conference', 'Conférence'], ['hackathon', 'Hackathon'],
     ['concours', 'Concours'], ['billetterie', 'Billetterie'], ['autre', 'Autre']];
@@ -29,7 +31,7 @@ window.ODC_ORGANISATEUR = function (x) {
         <b>Lien de connexion du webinaire</b>
         ${peutEcrire() ? `<label class="champ">Lien Zoom, Google Meet ou Teams<input name="lien" type="url" inputmode="url" maxlength="500" value="${esc(lien || '')}" placeholder="https://…"></label>
           <p class="erreur" role="alert"></p><button class="btn petit" type="submit" style="align-self:flex-start">Enregistrer le lien</button>`
-        : `<span class="note">${lien ? esc(lien) : 'Pas encore de lien.'}</span>`}
+        : `<span class="note">${lien ? esc(lien) : o.visio && o.visio.lien_masque ? 'Lien ajouté par l\'organisateur (visible par le responsable et les administrateurs).' : 'Pas encore de lien.'}</span>`}
         <span class="note">Seules les personnes inscrites le reçoivent, via le bouton « Rejoindre le webinaire » (jusqu'à la fin de l'événement). Chaque connexion compte comme présence.</span>
       </form>`;
   }
@@ -43,7 +45,13 @@ window.ODC_ORGANISATEUR = function (x) {
     try {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
       if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
-      if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) o.inscrits = await D.orgInscrits(o.evId, o.q);
+      if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) {
+        // Numéro de requête : seule la DERNIÈRE demande de liste peut s'afficher, même si deux recherches
+        // identiques se suivent et répondent dans le désordre.
+        const n = o.reqInscrits = (o.reqInscrits || 0) + 1; const q = o.q;
+        const r = await D.orgInscrits(o.evId, q);
+        if (S.org === o && o.reqInscrits === n) o.inscrits = r;
+      }
       o.erreur = null;
     } catch (err) { o.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
     if (S.evOnglet === 'organisateur') rendre(false);
@@ -127,8 +135,9 @@ window.ODC_ORGANISATEUR = function (x) {
     return `${recherche}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="note">${esc(l.total)} inscription${l.total > 1 ? 's' : ''}${o.q ? ' trouvée' + (l.total > 1 ? 's' : '') : ''}</span>
-        ${lignes.length ? '<button class="btn contour petit" type="button" data-action="org-export">Exporter (Excel / CSV)</button>' : ''}
+        ${lignes.length ? `<button class="btn contour petit" type="button" data-action="org-export"${o.exportEnCours ? ' disabled' : ''}>${o.exportEnCours ? 'Export en cours…' : 'Exporter (Excel / CSV)'}</button>` : ''}
       </div>
+      ${lignes.length < l.total ? `<p class="note" style="margin:0">${esc(lignes.length)} affichées sur ${esc(l.total)}. L'export contient toutes les inscriptions.</p>` : ''}
       ${lignes.length ? lignes.map((p) => {
         const st = p.statut === 'annule' ? 'annule' : p.arrivee_le ? 'present' : 'inscrit';
         return `<article class="carte pile org-inscrit" style="gap:4px">
@@ -145,6 +154,7 @@ window.ODC_ORGANISATEUR = function (x) {
           ${peutEcrire() && p.statut !== 'annule' ? renvoi(o, p) : ''}
         </article>`;
       }).join('') : '<p class="vide">Aucune inscription pour le moment.</p>'}
+      ${lignes.length && lignes.length < l.total ? `<button class="btn contour" type="button" data-action="org-plus"${o.plusEnCours ? ' disabled' : ''}>${o.plusEnCours ? 'Chargement…' : 'Afficher les suivantes'}</button>` : ''}
       <p class="note">Ces données ne servent qu'à l'organisation de l'événement. Chaque consultation est enregistrée.</p>`;
   }
 
@@ -264,7 +274,28 @@ window.ODC_ORGANISATEUR = function (x) {
   }
 
   // ---------- Export CSV (Excel) ----------
-  function exporter(o) {
+  // Pages suivantes de la liste (plafond serveur : 1 000 par appel). Ignoré si la recherche a changé entre-temps.
+  // Renvoie 'fini' (tout est chargé), 'suite' (il reste des pages) ou 'change' (recherche ou espace changés entre-temps).
+  async function chargerSuite(o) {
+    const l = o.inscrits; if (!l) return 'change';
+    if (l.lignes.length >= l.total) return 'fini';
+    const q = o.q; const n = o.reqInscrits; const r = await D.orgInscrits(o.evId, q, l.lignes.length);
+    if (S.org !== o || o.q !== q || o.inscrits !== l || o.reqInscrits !== n) return 'change';
+    const nouvelles = r.lignes || [];
+    l.lignes = l.lignes.concat(nouvelles); l.total = r.total;
+    if (l.lignes.length >= l.total) return 'fini';
+    return nouvelles.length ? 'suite' : 'change';   // page vide alors qu'il en manque : liste modifiée pendant le chargement
+  }
+  async function exporter(o) {
+    if (o.exportEnCours) return;
+    o.exportEnCours = true; rendre(false);
+    // Toutes les pages, sans plafond arbitraire ; on n'exporte JAMAIS une liste incomplète ou d'une autre recherche.
+    let etatExport;
+    try { do { etatExport = await chargerSuite(o); } while (etatExport === 'suite'); }
+    catch (err) { o.exportEnCours = false; toast(err.utilisateur ? err.message : 'Export impossible : vérifiez votre réseau et réessayez.'); rendre(false); return; }
+    o.exportEnCours = false;
+    const complet = o.inscrits && o.inscrits.lignes.length >= o.inscrits.total;
+    if (etatExport !== 'fini' || !complet) { toast("Export annulé : la liste a changé pendant le téléchargement. Relancez l'export."); rendre(false); return; }
     const l = (o.inscrits && o.inscrits.lignes) || [];
     // Protection contre l'injection de formules dans Excel : préfixer = + - @
     const cel = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
@@ -276,6 +307,7 @@ window.ODC_ORGANISATEUR = function (x) {
     const a = document.createElement('a'); a.href = url;
     a.download = 'inscrits-' + (S.evContext && S.evContext.slug ? S.evContext.slug : 'evenement') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    rendre(false);
   }
 
   // Retourne true si l'action a été traitée ici.
@@ -287,6 +319,12 @@ window.ODC_ORGANISATEUR = function (x) {
       case 'org-actualiser': o.erreur = null; o.tableau = null; o.inscrits = null; rendre(false); charger(o, 'tout'); return true;
       case 'org-deconnexion': Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; S.staff = false; rendre(false); }); return true;
       case 'org-export': exporter(o); return true;
+      case 'org-plus':
+        if (o.plusEnCours) return true;
+        o.plusEnCours = true; rendre(false);
+        chargerSuite(o).catch((err) => toast(err.utilisateur ? err.message : 'Chargement impossible : vérifiez votre réseau.'))
+          .finally(() => { o.plusEnCours = false; if (S.org === o) rendre(false); });
+        return true;
       case 'org-annuler-demande': case 'org-supprimer-demande': o.confirme = b.dataset.ref || b.dataset.id; rendre(false); return true;
       case 'org-annuler-non': o.confirme = null; rendre(false); return true;
       case 'org-annuler': act(() => D.orgAnnuler(o.evId, b.dataset.ref)); return true;
