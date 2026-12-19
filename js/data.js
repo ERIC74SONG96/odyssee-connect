@@ -297,7 +297,7 @@
       description: "Au programme : louanges, adorations et actions de grâce ; buffet offert ; cadeaux, ambiance et surprises.\n\nDress code : bleu nuit, bleu ciel, blanc et or.\n\nEntrée gratuite. Inscrivez-vous (vous pouvez inscrire votre famille) : votre pass QR sera scanné à l'arrivée.\n\nContact : +32 466 14 31 24 / +32 485 07 94 39",
       date_debut: '2026-12-31', date_fin: '2026-12-31', date_texte: 'Jeudi 31 décembre 2026 · à partir de 20 h', lieu: 'Neerwindenstraat 53, 3400 Landen', ville: 'Landen',
       inscription: 'participation', lien: null, places: null, publie: true, slug: 'cmci-nouvel-an-2027', couleur: null, couleur_accent: null, hero: null,
-      organisation_id: 'org-cmci', modules: {}, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/cmci-nouvel-an-2027.jpg' };
+      organisation_id: 'org-cmci', modules: {}, cadre_phrase: 'JE SERAI LÀ !', logo_url: 'images/logo-cmci.png', dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/cmci-nouvel-an-2027.jpg' };
   }
   // Soirée entre amis – Spéciale Noël (organisateur particulier, affiche fournie)
   function exempleNoel() {
@@ -770,6 +770,7 @@
         const org = (e) => d.organisations.find((o) => o.id === e.organisation_id && o.statut === 'active');
         return attendre(d.evenements.filter((e) => e.publie && (!e.organisation_id || org(e))).map((e) => ({ ...e,
           couleur: e.couleur || (org(e) && org(e).couleur) || null, couleur_accent: e.couleur_accent || (org(e) && org(e).couleur_accent) || null,
+          logo_url: e.logo_url || (org(e) && org(e).logo_url) || null, cadre_phrase: e.cadre_phrase || null,
           organisation_slug: org(e) ? org(e).slug : null, organisation_nom: org(e) ? org(e).nom : null, mini_app: !!(e.modules && e.modules.mini_app), inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
           .sort((a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999')));
       },
