@@ -34,6 +34,8 @@
   const finBilletsDemo = (e) => { const t = e ? finBillets(e) : null; return t !== null && Date.now() >= t; };
   const telValide = (t) => { const n = chiffres(t).length; return n >= 8 && n <= 15; };
 
+  // Fuseau horaire du navigateur (« Europe/Brussels », « Africa/Douala »…) ; le serveur le revérifie.
+  const fuseauLocal = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Brussels'; } catch (e) { return 'Europe/Brussels'; } };
   function erreur(message) { const e = new Error(message); e.utilisateur = true; return e; }
 
   // ------------------------------------------------------------------
@@ -209,6 +211,8 @@
       monRole: async (evenement) => { const { data } = await sb.auth.getSession(); if (!data.session) return null; return rpc('mon_role_evenement', { p_evenement: evenement }); },
       mesEvenementsOrganisateur: () => rpc('mes_evenements_organisateur'),
       orgTableau: (evenement) => rpc('org_tableau', { p_evenement: evenement }),
+      // Chiffres agrégés seulement (aucune donnée personnelle) ; jours et heures dans le fuseau de l'organisateur.
+      orgStatistiques: (evenement) => rpc('org_statistiques', { p_evenement: evenement, p_fuseau: fuseauLocal() }),
       // Par pages de 1 000 (plafond serveur) : l'espace organisateur demande les pages suivantes au besoin.
       orgInscrits: (evenement, recherche, decalage) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: Math.max(0, decalage || 0) }),
       orgAnnuler: (evenement, ref) => rpc('org_annuler_inscription', { p_evenement: evenement, p_reference: ref }),
@@ -875,6 +879,27 @@
             dernieres_24h: ok.filter((x) => Date.now() - new Date(x.created_at) < 864e5).length },
           activites: d.activites.filter((a) => a.evenement_id === evenement).sort((x, y) => x.ordre - y.ordre).map((a) => ({ ...a,
             inscrits: somme(ok.filter((x) => x.activite_id === a.id)), presents: somme(ok.filter((x) => x.activite_id === a.id && x.arrivee_le)) })) });
+      },
+      orgStatistiques: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const ps = d.participations.filter((x) => x.evenement_id === evenement); const ok = ps.filter((x) => x.statut !== 'annule');
+        const jourLocal = (v) => new Date(v).toLocaleDateString('sv-SE');   // AAAA-MM-JJ, fuseau du navigateur
+        const parJour = {}; const parHeure = {};
+        ok.filter((x) => Date.now() - new Date(x.created_at) < 90 * 864e5).forEach((x) => {
+          const j = jourLocal(x.created_at); const c = parJour[j] || (parJour[j] = { jour: j, inscriptions: 0, personnes: 0 }); c.inscriptions += 1; c.personnes += x.personnes;
+        });
+        ok.filter((x) => x.arrivee_le).forEach((x) => {
+          const j = jourLocal(x.arrivee_le); const h = new Date(x.arrivee_le).getHours(); const k = j + ' ' + h;
+          const c = parHeure[k] || (parHeure[k] = { jour: j, heure: h, personnes: 0 }); c.personnes += x.personnes;
+        });
+        const somme = (l) => l.reduce((a, x) => a + x.personnes, 0);
+        const dates = ok.map((x) => x.created_at).sort();
+        return attendre({ role: 'owner', fuseau: fuseauLocal(),
+          par_jour: Object.values(parJour).sort((x, y) => (x.jour < y.jour ? -1 : 1)),
+          arrivees_par_heure: Object.values(parHeure).sort((x, y) => (x.jour + String(x.heure).padStart(2, '0') < y.jour + String(y.heure).padStart(2, '0') ? -1 : 1)),
+          totaux: { inscriptions: ok.length, personnes: somme(ok), presents: somme(ok.filter((x) => x.arrivee_le)), annulees: ps.length - ok.length,
+            avec_email: ok.filter((x) => x.email).length, consentements: ok.filter((x) => x.consentement_le).length,
+            premiere: dates[0] || null, derniere: dates[dates.length - 1] || null } });
       },
       orgInscrits: async (evenement, recherche, decalage) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
