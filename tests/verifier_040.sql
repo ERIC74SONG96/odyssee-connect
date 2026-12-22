@@ -33,5 +33,12 @@ do $t$ begin
   begin insert into public.reglements_course (version, actif) values ('10km-2027-v9', true); raise exception 'ÉCHEC : deux versions actives';
   exception when unique_violation then null; end;
 end $t$;
+-- Relance de la migration après publication d'une nouvelle version : aucune erreur, la nouvelle reste la seule active
+update public.reglements_course set actif = false where version = '10km-2027-v1';
+insert into public.reglements_course (version, actif) values ('10km-2027-v2', true);
+\i supabase/migrations/040_reglement_course.sql
+do $t$ begin
+  if (select string_agg(version, ',') from public.reglements_course where actif) <> '10km-2027-v2' then raise exception 'ÉCHEC : relance a changé la version active'; end if;
+end $t$;
 rollback;
 \echo 'verifier_040 : OK (règlement exigé, version et date tracées, renvoi idempotent)'

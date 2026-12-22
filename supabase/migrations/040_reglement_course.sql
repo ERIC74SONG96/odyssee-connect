@@ -18,7 +18,10 @@ create table if not exists public.reglements_course (
 create unique index if not exists reglements_course_un_actif on public.reglements_course (actif) where actif;
 alter table public.reglements_course enable row level security;
 revoke all on table public.reglements_course from public, anon, authenticated;
-insert into public.reglements_course (version, actif) values ('10km-2027-v1', true) on conflict (version) do nothing;
+-- Amorçage seulement si la table est vide : une relance après publication d'une nouvelle version
+-- ne doit ni réactiver l'ancienne ni heurter l'index « une seule active ».
+insert into public.reglements_course (version, actif)
+select '10km-2027-v1', true where not exists (select 1 from public.reglements_course);
 
 do $$ begin
   if not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
