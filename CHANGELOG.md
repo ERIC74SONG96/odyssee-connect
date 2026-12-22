@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Mon pass : anciennes inscriptions sans QR (22/12)
+- Une inscription gardée sur le téléphone mais créée avant les billets QR (donc invérifiable et non scannable) n'est plus présentée comme « Vous êtes inscrit » : elle est signalée comme non valable, le formulaire d'inscription est proposé.
+- Bouton « Retirer de ce téléphone » sur les billets qui ne sont plus valables (annulés, remplacés, anciens). Un billet valable ne peut pas être retiré par erreur.
+- Aucune migration. Cache de l'application : odc-v55.
+
 ### Course : fausses déclarations de paiement (22/12)
 - Une déclaration de paiement non validée ne tient sa place que 72 heures ; ensuite la place est remise en vente (la déclaration reste visible et validable par l'équipe si le paiement est réel).
 - Au plus 3 déclarations par numéro de téléphone sur 24 heures ; coupe-circuit à 100 nouvelles déclarations par heure pour tout le site.
