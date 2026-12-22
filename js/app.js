@@ -1266,8 +1266,10 @@
   }
   // État réel des billets gardés sur ce téléphone (annulé par l'organisateur, remplacé par un renvoi) :
   // vérifié une fois par session auprès du serveur, sans révéler de coordonnées (billet_public).
-  const etatBillet = (p) => (S.billetEtat || {})[p.reference];
-  const billetValableIci = (p) => !['annule', 'remplace'].includes(etatBillet(p));
+  // Sans jeton (inscription d'avant les billets QR, migration 021) : rien ne permet de la vérifier ni de la scanner.
+  const etatBillet = (p) => (!p.jeton && D.creerBillet ? 'ancien' : (S.billetEtat || {})[p.reference]);
+  const BILLET_INVALIDE = ['annule', 'remplace', 'ancien'];
+  const billetValableIci = (p) => !BILLET_INVALIDE.includes(etatBillet(p));
   function verifierBillets(e) {
     if (!D.billetPublic) return;
     S.billetEtat = S.billetEtat || {};
@@ -1283,7 +1285,10 @@
     return `<div class="carte pile" style="gap:6px"><b>${esc(x.titre || 'Inscription')} · <span class="ref">${esc(x.reference)}</span></b>
       <div class="info j">${I.info}<span>${etatBillet(x) === 'annule'
         ? "Cette inscription a été annulée par l'organisateur : ce billet n'est plus valable."
-        : "Ce billet a été remplacé par un nouveau : ouvrez le lien le plus récent envoyé par l'organisateur."}</span></div></div>`;
+        : etatBillet(x) === 'ancien'
+        ? "Ancienne inscription sans QR code : elle ne permet pas d'entrer. Inscrivez-vous à nouveau ci-dessous, ou demandez un billet à l'organisateur."
+        : "Ce billet a été remplacé par un nouveau : ouvrez le lien le plus récent envoyé par l'organisateur."}</span></div>
+      <button class="lien" type="button" data-action="oublier-billet" data-ref="${esc(x.reference)}">Retirer de ce téléphone</button></div>`;
   }
   function passVisio(x, e) {
     return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
@@ -1526,7 +1531,7 @@
                   <span class="note">Le QR code officiel (celui que l'équipe scanne au retrait du dossard) s'affiche dans « Mon dossard » une fois le paiement confirmé.</span></div>
                   <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
-              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => etatBillet(x) === 'annule' || etatBillet(x) === 'remplace' ? billetPlusValable(x)
+              : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => !billetValableIci(x) ? billetPlusValable(x)
                   : (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e))) + (x.jeton && !billetExpire(e) ? garderBillet(x, e) : '')).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
                 ${deja && !fini && e.slug ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Partagez l'affiche et votre visuel sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
                   <div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div></div>` : ''}`}
@@ -2939,6 +2944,11 @@
     else if (a === 'don-autre') { const vals = garderForm(); S.choix.don = S.choix.don && !C.dons.includes(S.choix.don) ? S.choix.don : 10000; rendre(false); restaurer(vals); }
     else if (a === 'op') { const f = vue.querySelector('form[data-form="declarer"]'); const tx = f ? f.elements.tx.value : ''; S.op = b.dataset.op; rendre(false); const g = vue.querySelector('form[data-form="declarer"]'); if (g) g.elements.tx.value = tx; }
     else if (a === 'oublier') { retirerMoi(); rendre(true); }
+    else if (a === 'oublier-billet') {
+      // Seulement un billet qui n'est plus valable (annulé, remplacé, ancien) : un billet valable ne se retire pas par erreur.
+      const x = S.parts.find((p) => p.reference === b.dataset.ref);
+      if (x && !billetValableIci(x)) { S.parts = S.parts.filter((p) => p !== x); stockage.ecrire('odc_parts', S.parts); toast('Retiré de ce téléphone'); rendre(false); }
+    }
     else if (a === 'ajout') { S.recherche = true; rendre(true); }
     else if (a === 'annuler-recherche') { S.recherche = false; rendre(true); }
     else if (a === 'choisir-moi') { const m = S.mes.find((x) => x.reference === b.dataset.ref); if (m) { S.moi = m; S.consult = null; rendre(false); } }
