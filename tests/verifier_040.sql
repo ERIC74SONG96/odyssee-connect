@@ -36,9 +36,12 @@ end $t$;
 -- Relance de la migration après publication d'une nouvelle version : aucune erreur, la nouvelle reste la seule active
 update public.reglements_course set actif = false where version = '10km-2027-v1';
 insert into public.reglements_course (version, actif) values ('10km-2027-v2', true);
+-- La ligne v1 disparaît : c'est le cas où l'ancien « on conflict (version) do nothing » heurtait l'index « une seule active »
+delete from public.reglements_course where version = '10km-2027-v1';
 \i supabase/migrations/040_reglement_course.sql
 do $t$ begin
   if (select string_agg(version, ',') from public.reglements_course where actif) <> '10km-2027-v2' then raise exception 'ÉCHEC : relance a changé la version active'; end if;
+  if exists (select 1 from public.reglements_course where version = '10km-2027-v1') then raise exception 'ÉCHEC : relance a recréé la v1'; end if;
 end $t$;
 rollback;
 \echo 'verifier_040 : OK (règlement exigé, version et date tracées, renvoi idempotent)'
