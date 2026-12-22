@@ -878,6 +878,25 @@ def main():
             echecs.append(f"MFA : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  double authentification : fenêtre de code, code vérifié puis action relancée une fois ; « Annuler » n'exécute rien")
+        # Ancienne inscription sans QR (avant les billets) : jamais présentée comme « inscrit », retirable du téléphone
+        erreurs = []
+        p12 = page.context.new_page(); p12.on("pageerror", lambda e: erreurs.append(str(e))); p12.route("**/js/config.js*", config_demo)
+        p12.goto(f"{URL}#accueil"); p12.wait_for_timeout(800)
+        p12.evaluate("""localStorage.setItem('odc_parts', JSON.stringify([{ reference: 'PAR-OLD001', jeton: null, personnes: 1, prenom: 'Ancien', evenement_id: 'ev-cmci-2027', titre: 'Soirée du Nouvel An 2027' }]))""")
+        p12.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); p12.reload(); p12.wait_for_timeout(1500)
+        t_avant = p12.inner_text('main')
+        formulaire = p12.is_visible('form[data-form=participation]')
+        p12.click('[data-action=oublier-billet][data-ref=PAR-OLD001]'); p12.wait_for_timeout(700)
+        apres = p12.evaluate("(() => ({ parts: JSON.parse(localStorage.getItem('odc_parts') || '[]').length, texte: document.querySelector('main').innerText }))()")
+        p12.close()
+        if "Vous êtes inscrit" in t_avant or "Ancienne inscription sans QR code" not in t_avant or not formulaire:
+            echecs.append("Ancienne inscription sans QR : présentée comme valable ou formulaire absent")
+        elif apres["parts"] != 0 or "PAR-OLD001" in apres["texte"]:
+            echecs.append(f"Ancienne inscription : « Retirer de ce téléphone » sans effet ({apres['parts']})")
+        elif erreurs:
+            echecs.append(f"Ancienne inscription : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  ancienne inscription sans QR : signalée comme non valable (pas « inscrit »), formulaire proposé, retirable du téléphone")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
