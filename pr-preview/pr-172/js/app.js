@@ -1270,15 +1270,19 @@
   const etatBillet = (p) => (!p.jeton && D.creerBillet ? 'ancien' : (S.billetEtat || {})[p.reference]);
   const BILLET_INVALIDE = ['annule', 'remplace', 'ancien'];
   const billetValableIci = (p) => !BILLET_INVALIDE.includes(etatBillet(p));
+  // e : un événement (ses billets) ; sans e : tous les billets du téléphone (page « Mes inscriptions »).
   function verifierBillets(e) {
     if (!D.billetPublic) return;
     S.billetEtat = S.billetEtat || {};
-    S.parts.filter((p) => p.evenement_id === e.id && p.jeton && S.billetEtat[p.reference] === undefined).forEach((p) => {
+    S.parts.filter((p) => (!e || p.evenement_id === e.id) && p.jeton && S.billetEtat[p.reference] === undefined).forEach((p) => {
       S.billetEtat[p.reference] = 'verification';
       Promise.resolve(D.billetPublic(p.reference, p.jeton))
         .then((r) => { S.billetEtat[p.reference] = !r ? 'inconnu' : !r.valide ? 'remplace' : r.annule ? 'annule' : 'ok'; })
         .catch(() => { S.billetEtat[p.reference] = 'inconnu'; })   // hors ligne : on garde le billet affiché, le scan fait foi
-        .then(() => { if (['annule', 'remplace'].includes(S.billetEtat[p.reference]) && S.evContext && S.evContext.id === e.id) rendre(false); });
+        .then(() => {
+          if (!e) { if (route() === 'inscriptions') rendre(false); }   // la liste affichait « vérification… »
+          else if (['annule', 'remplace'].includes(S.billetEtat[p.reference]) && S.evContext && S.evContext.id === e.id) rendre(false);
+        });
     });
   }
   function billetPlusValable(x) {
@@ -1825,9 +1829,12 @@
     const course = evs.find((e) => e.inscription === 'course20km' && e.slug);
     const ligne = (href, titre, ref, note) => `<a class="carte ev lien-carte" href="${esc(href)}"><span class="ev-vignette ev-motif" style="background:var(--vert);color:var(--jaune)">${I.dossard}</span>
         <span class="pile" style="gap:2px;flex:1;text-align:left"><b>${esc(titre)}</b><span class="note">${esc(ref)}${note ? ' · ' + esc(note) : ''}</span></span><span class="chevron">›</span></a>`;
+    verifierBillets(null);   // état réel de chaque billet (annulé, remplacé) : tant qu'il n'est pas connu, on ne le dit pas valable
+    const enCours = (p) => p.jeton && D.billetPublic && ['verification', undefined].includes((S.billetEtat || {})[p.reference]);
     const billets = S.parts.map((p) => {
       const e = evDe(p.evenement_id);
-      return ligne(e && e.slug ? lienOnglet(e, 'pass') : '#evenements', (e && e.titre) || p.titre || 'Événement', p.reference, billetValableIci(p) ? '' : 'plus valable');
+      const note = !billetValableIci(p) ? 'plus valable' : enCours(p) ? 'vérification…' : '';
+      return ligne(e && e.slug ? lienOnglet(e, 'pass') : '#evenements', (e && e.titre) || p.titre || 'Événement', p.reference, note);
     });
     const coureurs = S.mes.map((m) => ligne(course ? lienOnglet(course, 'pass') : '#dossard', (course && course.titre) || 'Course', m.reference, m.prenom || ''));
     const cands = S.cands.map((c) => `<div class="carte ev"><span class="ev-vignette ev-motif" style="background:var(--vert);color:var(--jaune)">${I.feuille}</span>
