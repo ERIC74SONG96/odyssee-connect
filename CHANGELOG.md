@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Course : acceptation du règlement tracée (23/12)
+- Migration 040 : l'inscription à la course exige l'acceptation du règlement (case « J'accepte le règlement… et je certifie être apte ») et enregistre sa date et sa version (`reglement_accepte_le`, `reglement_version`). Une ancienne version de l'appli reçoit « Rechargez la page ».
+- Enveloppe autour de `creer_inscription` (cœur d'origine inchangé, sans droits) ; un renvoi après coupure réseau ne réécrit pas la première acceptation.
+- Cache de l'application : odc-v57.
+
 ### Retrait des dossards : une seule remise, traçable (23/12)
 - Migration 039 : `marquer_retrait` verrouille l'inscription ; une seconde remise du même dossard est refusée (« Dossard déjà remis le … à … »), l'agent et l'heure sont enregistrés (`retire_par`, journal `journal_retraits`, fermé au public).
 - Annuler une remise (correction d'erreur) exige la double authentification récente ; la remise elle-même reste rapide pour l'accueil.

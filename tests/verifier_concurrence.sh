@@ -58,7 +58,7 @@ for i in $(seq 1 20); do
   lancer "ins$i" "set role anon; select reference from public.creer_inscription(jsonb_build_object(
       'nom','Concurrence','prenom','P$i','telephone','+2376991$(printf '%05d' "$i")','email','c$i@exemple.cm','sexe','F',
       'distance','5','categorie','etudiant','urgence_nom','U','urgence_tel','+237699200000','consentement',true,
-      'consentement_version','2026-11-25','date_naissance','1990-01-01','cle_envoi',gen_random_uuid()))"
+      'consentement_version','2026-11-25','reglement',true,'reglement_version','10km-2027-v1','date_naissance','1990-01-01','cle_envoi',gen_random_uuid()))"
 done
 wait
 ok=$(reussis ins); motifs ins "Complet"
@@ -94,7 +94,7 @@ for i in $(seq 21 25); do
   lancer "der$i" "set role anon; select reference from public.creer_inscription(jsonb_build_object(
       'nom','Concurrence','prenom','P$i','telephone','+2376991$(printf '%05d' "$i")','email','c$i@exemple.cm','sexe','F',
       'distance','5','categorie','etudiant','urgence_nom','U','urgence_tel','+237699200000','consentement',true,
-      'consentement_version','2026-11-25','date_naissance','1990-01-01','cle_envoi',gen_random_uuid()))"
+      'consentement_version','2026-11-25','reglement',true,'reglement_version','10km-2027-v1','date_naissance','1990-01-01','cle_envoi',gen_random_uuid()))"
 done
 wait
 gagnants=$(( $(reussis tard) + $(reussis der) )); [ -n "${ODC_DEBUG:-}" ] && { echo "tard=$(reussis tard) der=$(reussis der)"; cat "$dossier"/tard.err; }
@@ -113,7 +113,7 @@ for k in 1 2 3 4 5; do
   ref_k=$(q -c "set role anon; select reference from public.creer_inscription(jsonb_build_object(
       'nom','Concurrence','prenom','Q$k','telephone','+23769920000$k','email','q$k@exemple.cm','sexe','M',
       'distance','10','categorie','etudiant','urgence_nom','U','urgence_tel','+237699200000','consentement',true,
-      'consentement_version','2026-11-25','date_naissance','1991-01-01','cle_envoi',gen_random_uuid()))" | tail -1)
+      'consentement_version','2026-11-25','reglement',true,'reglement_version','10km-2027-v1','date_naissance','1991-01-01','cle_envoi',gen_random_uuid()))" | tail -1)
   id_k=$(q -c "select id from public.inscriptions where reference = '$ref_k'")
   lancer "ann$k" "set role authenticated; set request.jwt.uid = '00000000-0000-0000-0000-00000000c0c0'; set request.jwt.aal = 'aal2'; select public.annuler_inscription('$id_k')"
   lancer "dec$k" "set role anon; select public.declarer_paiement('$ref_k', '+23769920000$k', 'mtn', 'CONC-TX-4-$k')"
