@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### « Mon visuel » : on voit tout de suite où mettre sa photo (22/12)
+- Retour de Gédéon : sur téléphone, les boutons photo étaient sous l'aperçu, hors de l'écran ; on ne voyait pas où cliquer.
+- Étape « 1. Ajoutez votre photo » au-dessus de l'aperçu, boutons « Selfie » / « Mes photos » mis en avant (jaunes) tant qu'il n'y a pas de photo.
+- Gros bouton rond « Touchez ici pour ajouter votre photo » au centre du rond de l'aperçu (élément de la page, jamais dans l'image partagée), qui pulse doucement et disparaît dès qu'une photo est choisie.
+- « 2. Ajustez puis partagez » pour la suite. SW odc-v51.
+
 ### Visuel fidèle à l'affiche CMCI (22/12)
 - Comparaison point par point avec l'affiche de référence, puis corrections :
   - **Titre** en Playfair Display italique doré (police de l'affiche), avec un vrai relief doré « métallique » (reflet, liseré, ombre) ; l'année « 2027 » en Playfair droit, chiffres alignés.

@@ -1028,11 +1028,16 @@
       <div class="pad pile">
         <p class="note" style="margin:0">Créez votre image « ${esc(ph)} » pour votre statut WhatsApp. <b>Votre photo reste sur votre téléphone</b> : elle n'est envoyée nulle part.</p>
         ${choixGenre}
-        <div class="cadre-apercu"><canvas id="cadre-canvas" width="1080" height="1920" role="img" aria-label="Aperçu de votre visuel « ${esc(ph)} »"></canvas></div>
+        <b class="cadre-etape">1. Ajoutez votre photo</b>
         <div class="grille2">
-          <label class="btn clair fichier">${I.appareil} Selfie<input type="file" accept="image/*" capture="user" data-cadre-photo hidden></label>
-          <label class="btn clair fichier">${I.image} Galerie<input type="file" accept="image/*" data-cadre-photo hidden></label>
+          <label class="btn ${S.cadre.img ? 'clair' : 'j'} fichier">${I.appareil} Selfie<input type="file" accept="image/*" capture="user" data-cadre-photo hidden></label>
+          <label class="btn ${S.cadre.img ? 'clair' : 'j'} fichier">${I.image} Mes photos<input type="file" accept="image/*" data-cadre-photo hidden></label>
         </div>
+        <div class="cadre-apercu${S.cadre.img ? ' avec-photo' : ''}">
+          <canvas id="cadre-canvas" width="1080" height="1920" role="img" aria-label="Aperçu de votre visuel « ${esc(ph)} »"></canvas>
+          <label class="cadre-ajout">${I.image}<span>Touchez ici pour<br>ajouter votre photo</span><input type="file" accept="image/*" data-cadre-photo hidden></label>
+        </div>
+        <b class="cadre-etape">2. Ajustez puis partagez</b>
         <label class="champ">Zoom<input type="range" min="1" max="3" step="0.01" value="${esc(S.cadre.zoom)}" data-cadre="zoom"></label>
         <span class="note" style="margin:0">Faites glisser la photo dans l'aperçu pour la placer.</span>
         <label class="champ">Votre prénom <small>facultatif</small><input maxlength="40" data-cadre="prenom" value="${esc(S.cadre.prenom)}"></label>
@@ -3187,7 +3192,10 @@
           c.width = Math.round((im.naturalWidth || im.width) * k); c.height = Math.round((im.naturalHeight || im.height) * k);
           try { c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); src = c; } catch (e) { src = im; }
         }
-        S.cadre.img = src; S.cadre.zoom = 1; S.cadre.dx = 0; S.cadre.dy = 0; const z = vue.querySelector('[data-cadre=zoom]'); if (z) z.value = 1; dessinerCadre();
+        S.cadre.img = src; S.cadre.zoom = 1; S.cadre.dx = 0; S.cadre.dy = 0; const z = vue.querySelector('[data-cadre=zoom]'); if (z) z.value = 1;
+        const ap = vue.querySelector('.cadre-apercu'); if (ap) ap.classList.add('avec-photo');
+        vue.querySelectorAll('label.fichier.j').forEach((l) => { l.classList.remove('j'); l.classList.add('clair'); });
+        dessinerCadre();
       };
       im.onerror = () => { URL.revokeObjectURL(url); toast('Image illisible : essayez une autre photo (JPEG ou PNG).'); }; im.src = url; t.value = '';
       return;
