@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Double authentification obligatoire pour les actions sensibles de l'équipe (22/12)
+- Valider / refuser un paiement, annuler une inscription, valider / annuler un don, changer le statut d'une commande, modifier le Fonds, effacer les coordonnées : exigent maintenant un membre de l'équipe **et** un code de double authentification présenté depuis moins de 15 minutes — la même règle qu'Odyris (l'appli n'est plus un contournement).
+- Migration `037_mfa_actions_equipe.sql` : chaque fonction est renommée `_<nom>_coeur` (corps inchangé, plus appelable par les comptes) et remplacée par une enveloppe de même nom et même signature qui vérifie puis délègue. Relançable.
+- Appli : si le serveur demande le code, une fenêtre « Double authentification » s'ouvre, le code est vérifié auprès de Supabase et l'action est relancée une fois ; « Annuler » n'exécute rien.
+- Les membres de l'équipe sans double authentification doivent l'activer dans Odyris avant de pouvoir faire ces actions. SW odc-v54.
+
 ### Numéro de contact en bas du visuel (22/12)
 - Demande de Gédéon : au moins un numéro de téléphone en bas du visuel. Bandeau « Contact : +32 466 14 31 24 / +32 485 07 94 39 » (fond bleu nuit, liseré doré, combiné téléphonique doré), comme sur l'affiche officielle de la soirée ; la carte QR remonte un peu et se resserre pour lui faire place.
 - Contact propre à l'événement : `modules.cadre_contact` (seulement chiffres, espaces, + / . - ( ), 48 caractères max, au moins 6 chiffres). Sans contact, le visuel reste comme avant.

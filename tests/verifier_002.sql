@@ -64,7 +64,7 @@ reset role;
 
 -- 10. Un compte connecté qui n'est pas de l'équipe est refusé
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000aa';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000aa'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin
   begin
     perform public.anonymiser_inscriptions();

@@ -25,7 +25,7 @@ do $t$ begin
 end $t$;
 reset role;
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000bb';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000bb'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin
   begin perform public.refuser_paiement((select id from public.inscriptions where nom = 'Six'), 'Introuvable');
     raise exception 'ÉCHEC : un non-staff a refusé un paiement';
@@ -36,7 +36,7 @@ reset role;
 
 -- 2. L'équipe refuse avec un motif : en attente, identifiant effacé, nouveau délai complet, place gardée
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000ee';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000ee'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin
   begin perform public.refuser_paiement((select id from public.inscriptions where nom = 'Six'), ' ');
     raise exception 'ÉCHEC : refus sans motif accepté';
@@ -75,7 +75,7 @@ reset role;
 
 -- 4. On ne refuse qu'un paiement déclaré (pas une inscription payée ni en attente)
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000ee';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000ee'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$
 declare i uuid := (select id from public.inscriptions where nom = 'Six');
 begin
