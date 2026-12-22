@@ -164,6 +164,8 @@
       inscriptions: () => toutLire('inscriptions'),
       dons: () => toutLire('dons'),
       commandes: () => toutLire('commandes'),
+      // Code de double authentification présenté à la demande (actions sensibles, migration 037).
+      confirmerMfa: (code) => confirmerMfa(code),
       validerPaiement: (id) => rpc('valider_paiement', { p_id: id }),
       refuserPaiement: (id, motif) => rpc('refuser_paiement', { p_id: id, p_motif: motif }),
       anonymiserInscriptions: () => rpc('anonymiser_inscriptions', {}),
@@ -671,6 +673,7 @@
         }
         ecrire(); return attendre(n);
       },
+      confirmerMfa: async () => attendre(true),   // démo : pas de vrai second facteur
       validerPaiement: async (id) => {
         exigerStaff(); const d = lire(); const i = trouve(d.inscriptions, id);
         if (i.statut === 'paye') return i.dossard;
