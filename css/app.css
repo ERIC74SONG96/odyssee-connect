@@ -602,7 +602,17 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 .btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
 .btn.wa:hover{background:#178f47}
 .lien-equipe{display:block;text-align:center;font-size:13px;color:var(--doux);margin:4px 0 0}
-.cadre-apercu{display:flex;justify-content:center}
+.cadre-apercu{display:flex;justify-content:center;position:relative}
+.cadre-etape{font-size:16px;margin-top:4px}
+/* Bouton bien visible au centre du rond de la photo tant qu'aucune photo n'est choisie (HTML : il n'apparaît jamais dans l'image partagée) */
+.cadre-ajout{position:absolute;left:50%;top:49.5%;transform:translate(-50%,-50%);width:min(40vw,154px);aspect-ratio:1;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer;
+  background:rgba(255,255,255,.94);color:#0b2a6b;font-weight:800;font-size:13px;line-height:1.2;box-shadow:0 0 0 4px rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.35);
+  animation:cadre-pouls 1.8s ease-in-out infinite}
+.cadre-ajout svg{width:34px;height:34px}
+.cadre-apercu.avec-photo .cadre-ajout{display:none}
+@keyframes cadre-pouls{0%,100%{box-shadow:0 0 0 4px rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 12px rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.35)}}
+@media (prefers-reduced-motion:reduce){.cadre-ajout{animation:none}}
 .cadre-apercu canvas{width:min(78vw,300px);height:auto;aspect-ratio:9/16;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);touch-action:none;cursor:grab}
 .grand-scan{min-height:64px;font-size:18px}
 .pt-res{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:18px;border-radius:16px;color:#fff;font-size:17px}
