@@ -20,7 +20,9 @@ create or replace function public.marquer_retrait(p_id uuid, p_retire boolean)
 returns void language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v public.inscriptions%rowtype;
 begin
-  if coalesce(p_retire, false) then perform public._exiger_staff(); else perform public._exiger_staff_mfa(); end if;
+  perform public._exiger_staff();                       -- un non-membre de l'équipe est refusé avant tout
+  if p_retire is null then raise exception 'Action de retrait invalide'; end if;   -- ni remise ni annulation implicite
+  if not p_retire then perform public._exiger_staff_mfa(); end if;                 -- annulation : double authentification récente
   select * into v from public.inscriptions where id = p_id for update;
   if not found or v.statut <> 'paye' then raise exception 'Le dossard n''est remis qu''après paiement validé'; end if;
   if p_retire then

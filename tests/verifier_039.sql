@@ -28,11 +28,15 @@ do $t$ begin
   begin perform public.marquer_retrait('00000000-0000-0000-0000-00000000039b', false); raise exception 'ÉCHEC : annulation d''un dossard non remis';
   exception when raise_exception then if sqlerrm not like '%pas été remis%' then raise exception 'ÉCHEC : message inattendu : %', sqlerrm; end if; end;
   perform public.marquer_retrait('00000000-0000-0000-0000-00000000039b', true);
+  -- 7. Valeur vide (NULL) : refusée, sans rien changer (ni annulation implicite)
+  begin perform public.marquer_retrait('00000000-0000-0000-0000-00000000039b', null); raise exception 'ÉCHEC : NULL accepté';
+  exception when raise_exception then if sqlerrm <> 'Action de retrait invalide' then raise exception 'ÉCHEC : message inattendu : %', sqlerrm; end if; end;
 end $t$;
 reset role;
 do $t$ begin
   if (select retire_par from public.inscriptions where id = '00000000-0000-0000-0000-00000000039b') is distinct from '00000000-0000-0000-0000-0000000039a1'::uuid
     then raise exception 'ÉCHEC : agent non enregistré'; end if;
+  if not (select retire from public.inscriptions where id = '00000000-0000-0000-0000-00000000039b') then raise exception 'ÉCHEC : NULL a modifié le retrait'; end if;
   if (select string_agg(action, ',' order by id) from public.journal_retraits where inscription_id = '00000000-0000-0000-0000-00000000039b') <> 'remis,annule,remis'
     then raise exception 'ÉCHEC : journal incomplet'; end if;
   if has_table_privilege('authenticated', 'public.journal_retraits', 'select') then raise exception 'ÉCHEC : journal lisible'; end if;
