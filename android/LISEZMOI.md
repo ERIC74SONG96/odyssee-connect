@@ -5,7 +5,7 @@ en plein écran, sans barre d'adresse. Le code reste celui du site : chaque mise
 est aussitôt dans l'appli, sans republier sur Play.
 
 - Configuration : `twa-manifest.json` (identifiant `org.odysseeenv.eventconnect`, définitif après le premier envoi sur Play).
-- Construction : GitHub Actions → « Appli Android » → *Run workflow* (numéro de version +1 à chaque envoi).
+- Construction : GitHub Actions → « Appli Android » → *Run workflow* sur la branche **main** (numéro de version +1 à chaque envoi).
 - Résultat : `app-release-bundle.aab` (à importer dans la Play Console) et `app-release-signed.apk` (essai).
 - Clé d'importation : **jamais dans ce dépôt (public)**. Elle est dans les secrets GitHub
   `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`, et l'ASBL en garde une copie hors ligne.

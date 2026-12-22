@@ -1,6 +1,6 @@
 # Appli Android (Google Play) : Trusted Web Activity générée par Bubblewrap à partir de
 # android/twa-manifest.json. L'appli ouvre https://inscription.odyssee-env.com en plein écran.
-# Lancement manuel uniquement (Actions → « Appli Android » → Run workflow).
+# Lancement manuel uniquement, depuis main (Actions → « Appli Android » → Run workflow, branche main).
 #
 # Secrets nécessaires (Settings → Secrets and variables → Actions), jamais dans le dépôt (public) :
 #   ANDROID_KEYSTORE_BASE64   : la clé d'importation (odyssee-upload.jks) encodée en base64
@@ -28,6 +28,10 @@ concurrency:
 jobs:
   construire:
     name: Construire l'appli Android
+    # Les secrets de signature ne sont accessibles que depuis main (branche protégée, PR revues)
+    # et via l'environnement « production » (même protection que le dépôt LWS).
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
