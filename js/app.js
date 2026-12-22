@@ -1042,6 +1042,8 @@
   }
   function dessinerCadre() {
     const cv = document.getElementById('cadre-canvas'); const e = S.evContext; if (!cv || !e || !window.ODC_CADRE || !S.cadre) return;
+    // Polices du visuel (Playfair Display, Inter) : chargées une fois, puis le visuel est redessiné avec elles.
+    if (!S.policesCadre && window.ODC_CADRE.polices) { S.policesCadre = true; window.ODC_CADRE.polices(() => dessinerCadre()); }
     if (!S.cadreQR || S.cadreQR.slug !== e.slug) {
       const div = document.createElement('div');
       try { new window.QRCode(div, { text: lienPublicEv(e), width: 240, height: 240, colorDark: '#13241a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); } catch (x) { /* sans QR */ }
