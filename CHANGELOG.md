@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Nom de l'application sur le visuel (22/12)
+- Carte QR du visuel : « Scanne le code pour t'inscrire sur **Odyssée Event-Connect** » (nom exact de l'application, demande de Gédéon). SW odc-v52.
+
 ### « Mon visuel » : on voit tout de suite où mettre sa photo (22/12)
 - Retour de Gédéon : sur téléphone, les boutons photo étaient sous l'aperçu, hors de l'écran ; on ne voyait pas où cliquer.
 - Étape « 1. Ajoutez votre photo » au-dessus de l'aperçu, boutons « Selfie » / « Mes photos » mis en avant (jaunes) tant qu'il n'y a pas de photo.

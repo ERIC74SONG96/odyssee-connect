@@ -281,7 +281,7 @@
     ctx.font = `800 52px ${TEXTE}`; ctx.fillText('Viens avec moi !', 312, py + 92);
     ctx.font = `500 34px ${TEXTE}`; ctx.fillStyle = '#56606c';
     ctx.fillText('Scanne le code pour t’inscrire', 312, py + 146);
-    ctx.fillText('sur Odyssée Connect', 312, py + 190);
+    ctx.fillText('sur Odyssée Event-Connect', 312, py + 190);
     ctx.textAlign = 'center';
     return canvas;
   }
