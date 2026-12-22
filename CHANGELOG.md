@@ -8,6 +8,15 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Visuel fidèle à l'affiche CMCI (22/12)
+- Comparaison point par point avec l'affiche de référence, puis corrections :
+  - **Titre** en Playfair Display italique doré (police de l'affiche), avec un vrai relief doré « métallique » (reflet, liseré, ombre) ; l'année « 2027 » en Playfair droit, chiffres alignés.
+  - **Textes** en Inter (même rendu sur tous les téléphones) ; or « champagne » plus doux, comme sur l'affiche.
+  - **Fond** : grandes vagues satinées bleu clair ; filets dorés d'angle (doubles équerres, diagonales, arcs) sans traverser le titre ; éclats lumineux à fines raies sur la couronne et dans les angles ; petites étoiles et points dorés.
+  - **Photo** : plus de bord sombre entre la photo et le liseré doré ; couronne dorée + anneau bleu ciel lumineux, placée comme sur l'affiche.
+  - **Bandeau** doré métallique (bords plus sombres, centre éclairé, double liseré) ; **épingle** de lieu au trait ; carte QR avec apostrophe typographique.
+- Polices locales (`fonts/`, licence SIL OFL) mises en cache par l'appli et ajoutées aux dépôts (LWS et sites de test). SW odc-v50.
+
 ### Visuel « Mon visuel » aux couleurs de l'événement (19/12)
 - Nouveau visuel 1080 × 1920 inspiré de l'affiche CMCI : logo de l'organisation en haut, filets dorés, titre en lettres dorées (année seule sur sa ligne), photo dans une couronne dorée et un anneau bleu ciel, bandeau doré, lieu avec épingle, carte QR « Viens avec moi ! ».
 - Phrase du bandeau propre à l'événement (`modules.cadre_phrase`, ex. « JE SERAI LÀ ! » pour la soirée CMCI) : elle remplace la phrase par type et supprime le choix invité / invitée ; les autres événements gardent leur phrase.
