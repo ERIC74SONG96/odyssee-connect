@@ -439,6 +439,8 @@
       creerInscription: async (f) => {
         const d = lire();
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(f.cle_envoi || ''))) throw erreur("Version de l'appli trop ancienne. Rechargez la page.");
+        if (f.reglement_version !== '10km-2027-v1') throw erreur("Version de l'appli trop ancienne. Rechargez la page.");   // règlement en vigueur (040)
+        if (f.reglement !== true) throw erreur("L'acceptation du règlement de la course est obligatoire");
         const dist = C.distances.find((x) => x.id === f.distance);
         if (!dist) throw erreur('Distance invalide');
         if (!['etudiant', 'travailleur'].includes(f.categorie)) throw erreur('Catégorie invalide');
