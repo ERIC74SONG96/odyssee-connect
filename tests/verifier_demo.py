@@ -294,7 +294,9 @@ def main():
         page.goto(f"{URL}#event/cmci-nouvel-an-2027/cadre"); page.wait_for_timeout(900)
         page.locator("input[data-cadre-photo]").nth(1).set_input_files("images/hero-accueil.webp"); page.wait_for_timeout(700)
         cadre_ok = page.evaluate("(() => { const c = document.getElementById('cadre-canvas'); return c && c.width === 1080 && c.height === 1920; })()")
-        # Choix « Je suis invité / Je suis invitée » : mémorisé, reflété sur les boutons
+        # Choix « Je suis invité / Je suis invitée » : mémorisé, reflété sur les boutons (soirée sans phrase propre ;
+        # la soirée CMCI a sa phrase « JE SERAI LÀ ! », testée plus bas)
+        page.goto(f"{URL}#event/soiree-noel-amis-2026/cadre"); page.wait_for_timeout(900)
         page.click("button[data-action=cadre-genre][data-genre=f]"); page.wait_for_timeout(500)
         genre_ok = page.get_attribute("button[data-action=cadre-genre][data-genre=f]", "aria-checked") == "true" and page.evaluate("localStorage.getItem('odc_genre_visuel')") == '"f"'
         page.click("button[data-action=cadre-genre][data-genre=m]"); page.wait_for_timeout(400)
@@ -800,6 +802,29 @@ def main():
             echecs.append(f"tableau de bord : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  tableau de bord : taux de présence, courbe par jour, arrivées par heure, rapport partenaires sans donnée personnelle ; panne des statistiques sans effet sur le tableau")
+        # Visuel CMCI (035) : phrase de l'organisateur « JE SERAI LÀ ! », pas de choix invité / invitée, logo dessiné, image exportable
+        erreurs.clear()
+        p10 = page.context.new_page(); p10.on("pageerror", lambda e: erreurs.append(str(e))); p10.route("**/js/config.js*", config_demo)
+        p10.goto(f"{URL}#event/cmci-nouvel-an-2027/cadre"); p10.wait_for_timeout(2500)
+        t_cadre = p10.locator("main").inner_text(); genre_cmci = p10.locator("button[data-action=cadre-genre]").count()
+        exportable = p10.evaluate("""(() => { try { return document.getElementById('cadre-canvas').toDataURL('image/jpeg', 0.5).length > 10000; } catch (e) { return 'tainted: ' + e.message; } })()""")
+        logo_px = p10.evaluate("""(() => { const c = document.getElementById('cadre-canvas').getContext('2d'); const d = c.getImageData(470, 40, 140, 100).data;
+          let or = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] > 110 && d[i + 2] < 120) or++; return or; })()""")
+        p10.goto(f"{URL}#event/soiree-noel-amis-2026/cadre"); p10.wait_for_timeout(1500)
+        genre_autre = p10.locator("button[data-action=cadre-genre]").count()
+        p10.close()
+        if "JE SERAI LÀ !" not in t_cadre or genre_cmci:
+            echecs.append(f"visuel CMCI : phrase ou choix de genre incorrects ({genre_cmci} boutons, {t_cadre[:120]!r})")
+        elif exportable is not True:
+            echecs.append(f"visuel CMCI : image non exportable ({exportable})")
+        elif logo_px < 200:
+            echecs.append(f"visuel CMCI : logo absent en haut du visuel ({logo_px} pixels dorés)")
+        elif genre_autre != 2:
+            echecs.append(f"visuel : les autres soirées perdent le choix invité / invitée ({genre_autre})")
+        elif erreurs:
+            echecs.append(f"visuel CMCI : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  visuel CMCI : « JE SERAI LÀ ! », logo, image exportable ; les autres soirées gardent invité / invitée")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
