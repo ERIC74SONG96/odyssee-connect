@@ -34,9 +34,19 @@ do $$ begin
 end $$;
 revoke all on function public._declarer_paiement_coeur(text, text, text, text) from public, anon, authenticated;
 
+-- Journal des déclarations acceptées : le plafond horaire compte les déclarations REÇUES,
+-- même si l'équipe les a déjà validées ou refusées (une redéclaration compte comme une nouvelle).
+create table if not exists public.journal_declarations_paiement (
+  id bigint generated always as identity primary key,
+  declare_at timestamptz not null default now()
+);
+create index if not exists journal_declarations_paiement_date on public.journal_declarations_paiement (declare_at);
+alter table public.journal_declarations_paiement enable row level security;
+revoke all on table public.journal_declarations_paiement from public, anon, authenticated;
+
 create or replace function public.declarer_paiement(p_reference text, p_telephone text, p_operateur text, p_transaction text)
 returns text language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare v_tel text := public._chiffres(p_telephone);
+declare v_tel text := public._chiffres(p_telephone); v_res text;
 begin
   -- Un seul contrôle à la fois par numéro (deux envois simultanés ne contournent pas la limite)
   perform pg_advisory_xact_lock(hashtext('declaration-tel-' || coalesce(v_tel, '')));
@@ -50,11 +60,15 @@ begin
          and i.reference <> upper(btrim(coalesce(p_reference, '')))) >= 3 then
     raise exception 'Trop de paiements déclarés avec ce numéro aujourd''hui. Attendez la vérification de l''équipe ou contactez l''organisation.';
   end if;
-  if (select count(*) from public.inscriptions i
-       where i.statut = 'paiement_declare' and i.paiement_declare_at > now() - interval '1 hour') >= 100 then
+  if (select count(*) from public.journal_declarations_paiement j
+       where j.declare_at > now() - interval '1 hour') >= 100 then
     raise exception 'Beaucoup de paiements sont en cours de vérification : réessayez dans une heure ou contactez l''organisation.';
   end if;
-  return public._declarer_paiement_coeur(p_reference, p_telephone, p_operateur, p_transaction);
+  v_res := public._declarer_paiement_coeur(p_reference, p_telephone, p_operateur, p_transaction);
+  -- Comptée seulement si le cœur l'a acceptée (sinon l'exception annule tout)
+  insert into public.journal_declarations_paiement default values;
+  delete from public.journal_declarations_paiement where declare_at < now() - interval '2 days';
+  return v_res;
 end $$;
 revoke all on function public.declarer_paiement(text, text, text, text) from public;
 grant execute on function public.declarer_paiement(text, text, text, text) to anon, authenticated;
