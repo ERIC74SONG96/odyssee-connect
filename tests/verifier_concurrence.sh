@@ -115,7 +115,7 @@ for k in 1 2 3 4 5; do
       'distance','10','categorie','etudiant','urgence_nom','U','urgence_tel','+237699200000','consentement',true,
       'consentement_version','2026-11-25','date_naissance','1991-01-01','cle_envoi',gen_random_uuid()))" | tail -1)
   id_k=$(q -c "select id from public.inscriptions where reference = '$ref_k'")
-  lancer "ann$k" "set role authenticated; set request.jwt.uid = '00000000-0000-0000-0000-00000000c0c0'; select public.annuler_inscription('$id_k')"
+  lancer "ann$k" "set role authenticated; set request.jwt.uid = '00000000-0000-0000-0000-00000000c0c0'; set request.jwt.aal = 'aal2'; select public.annuler_inscription('$id_k')"
   lancer "dec$k" "set role anon; select public.declarer_paiement('$ref_k', '+23769920000$k', 'mtn', 'CONC-TX-4-$k')"
 done
 wait
