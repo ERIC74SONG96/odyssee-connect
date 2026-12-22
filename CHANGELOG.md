@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Publication plus rapide (22/12)
+- Vérifications : plus de seconde passe sur develop (doublon qui pouvait bloquer la PR de publication) ; un nouvel envoi sur une PR annule la passe précédente ; limite de durée par étape (un test bloqué échoue au lieu de bloquer).
+- Fusion automatique activée sur le dépôt : une PR fusionne d'elle-même dès que les vérifications obligatoires sont vertes.
+
 ### Mon pass : anciennes inscriptions sans QR (22/12)
 - Une inscription gardée sur le téléphone mais créée avant les billets QR (donc invérifiable et non scannable) n'est plus présentée comme « Vous êtes inscrit » : elle est signalée comme non valable, le formulaire d'inscription est proposé.
 - Bouton « Retirer de ce téléphone » sur les billets qui ne sont plus valables (annulés, remplacés, anciens). Un billet valable ne peut pas être retiré par erreur.
