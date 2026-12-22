@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Appli Android pour Google Play (22/12)
+- Configuration Bubblewrap (`android/twa-manifest.json`, identifiant `org.odysseeenv.eventconnect`) : l'appli Android affiche le site en plein écran (Trusted Web Activity).
+- Workflow manuel « Appli Android » : construit le .aab (Play) et le .apk (essai) ; la clé d'importation vient des secrets GitHub, jamais du dépôt public.
+- `/.well-known/assetlinks.json` déployé sur LWS (lien site ↔ appli), servi en JSON.
+- Aucune migration, rien ne change dans l'appli web.
+
 ### Profil général (22/12)
 - Le profil n'est plus celui du 10 KM : plus de « Coureur – 10 KM », ni « Mon dossard » / « Mes résultats » dans le menu. Ces pages restent dans l'événement 10 KM.
 - Nouvelle page « Mes inscriptions » : toutes les inscriptions gardées sur le téléphone (course, billets de tous les événements, candidatures) ; chaque ligne ouvre le pass dans son événement.
