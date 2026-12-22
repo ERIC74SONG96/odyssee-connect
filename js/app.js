@@ -3192,7 +3192,11 @@
       try {
         if (a === 'valider') { const n = await avecMfa(() => D.validerPaiement(b.dataset.id)); toast(`Paiement validé · dossard ${n}`); }
         if (a === 'annuler') { await avecMfa(() => D.annulerInscription(b.dataset.id)); toast('Inscription annulée'); }
-        if (a === 'retrait') { await D.retrait(b.dataset.id, b.dataset.v === '1'); toast(b.dataset.v === '1' ? 'Dossard remis' : 'Retrait annulé'); }
+        if (a === 'retrait') {
+          // Remise : rapide (agent d'accueil). Annulation d'une remise : correction sensible → double authentification.
+          if (b.dataset.v === '1') { await D.retrait(b.dataset.id, true); toast('Dossard remis'); }
+          else { await avecMfa(() => D.retrait(b.dataset.id, false)); toast('Retrait annulé'); }
+        }
         if (a === 'valider-don') { await avecMfa(() => D.validerDon(b.dataset.id)); toast('Don validé et ajouté au Fonds'); }
         if (a === 'annuler-don') { await avecMfa(() => D.annulerDon(b.dataset.id)); toast('Don annulé'); }
         await admCharger();
