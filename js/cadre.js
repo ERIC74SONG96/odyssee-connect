@@ -129,8 +129,26 @@
     return t;
   }
 
+  // Bandeau « Contact : +32 … / +32 … » : fond bleu nuit, liseré doré, combiné téléphonique doré
+  function contact(ctx, texte, y, fond, or) {
+    const h = 72, x = 120, w = L - 240;
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,10,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
+    rondRect(ctx, x, y, w, h, h / 2); ctx.fillStyle = rgb(assombrir(fond, 0.6), 0.96); ctx.fill(); ctx.restore();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = orMetal(ctx, y, y + h, or); rondRect(ctx, x, y, w, h, h / 2); ctx.stroke();
+    // combiné téléphonique (tracé 24 × 24 de l'icône « phone » de Feather, licence MIT), rempli d'or
+    if (typeof Path2D !== 'undefined') {
+      ctx.save(); ctx.translate(x + 30, y + h / 2 - 21); ctx.scale(1.75, 1.75);
+      ctx.fillStyle = rgb(eclaircir(or, 0.25));
+      ctx.fill(new Path2D('M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z'));
+      ctx.restore();
+    }
+    ctx.fillStyle = '#ffffff';
+    const t = ajuster(ctx, texte, (n) => `600 ${n}px ${TEXTE}`, 34, 22, w - 130);
+    ctx.font = `600 ${t}px ${TEXTE}`; ctx.textBaseline = 'middle'; ctx.fillText(texte, x + 92 + (w - 92) / 2 - 20, y + h / 2 + 1); ctx.textBaseline = 'alphabetic';
+  }
+
   /* o : { photo (Image|null), zoom (≥1), dx, dy (décalage en px du visuel), logo (Image|null),
-           titre, org, date, lieu, phrase, prenom, couleur, accent, qr (canvas|img|null), lien } */
+           titre, org, date, lieu, phrase, prenom, contact (texte|vide), couleur, accent, qr (canvas|img|null), lien } */
   function dessiner(canvas, o) {
     canvas.width = L; canvas.height = H;
     const ctx = canvas.getContext('2d');
@@ -258,31 +276,37 @@
     ajuster(ctx, texteBandeau, (t) => `800 ${t}px ${TEXTE}`, 78, 40, bw - 230);
     ctx.textBaseline = 'middle'; ctx.fillStyle = rgb(assombrir(fond, 0.5)); ctx.fillText(texteBandeau, L / 2, by + 4); ctx.textBaseline = 'alphabetic';
 
-    // 9. Prénom (facultatif), lieu avec épingle, filet
-    y = by + bh / 2 + 50;
+    // 9. Prénom (facultatif), lieu avec épingle, filet (plus serrés quand un contact doit tenir en bas)
+    const avecContact = !!String(o.contact || '').trim();
+    y = by + bh / 2 + (avecContact ? 44 : 50);
     if (o.prenom) {
       ctx.fillStyle = '#ffffff'; ctx.font = `700 48px ${TITRE}`;
-      ctx.fillText(String(o.prenom).slice(0, 40), L / 2, y); y += 34;
+      ctx.fillText(String(o.prenom).slice(0, 40), L / 2, y); y += avecContact ? 30 : 34;
     }
     if (o.lieu) {
       epingle(ctx, L / 2, y + 12, or);
       ctx.fillStyle = '#ffffff'; ctx.font = `500 ${ajuster(ctx, String(o.lieu), (t) => `500 ${t}px ${TEXTE}`, 40, 28, 920)}px ${TEXTE}`;
-      lignes(ctx, o.lieu, 940, 1).forEach((l) => ctx.fillText(l, L / 2, y + 104));
-      y += 104;
+      const dl = avecContact ? (o.prenom ? 92 : 96) : 104;
+      lignes(ctx, o.lieu, 940, 1).forEach((l) => ctx.fillText(l, L / 2, y + dl));
+      y += dl;
     }
-    ctx.fillStyle = rgb(eclaircir(or, 0.15), 0.95); ctx.fillRect(L / 2 - 195, Math.min(y + 30, 1606), 390, 3);
+    ctx.fillStyle = rgb(eclaircir(or, 0.15), 0.95); ctx.fillRect(L / 2 - 195, Math.min(y + (avecContact ? 20 : 30), avecContact ? 1572 : 1606), 390, 3);
 
     // 10. Pied : carte blanche avec QR vers l'événement
-    const py = 1640, ph = 220;
+    // Avec un contact : carte un peu plus haute et plus compacte, bandeau « Contact » dessous (comme l'affiche).
+    const py = avecContact ? 1590 : 1640, ph = avecContact ? 196 : 220, k = ph / 220;
     ctx.save(); ctx.shadowColor = 'rgba(0,0,10,0.4)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 6;
     rondRect(ctx, 70, py, L - 140, ph, 34); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.restore();
-    if (o.qr) { try { ctx.drawImage(o.qr, 100, py + 22, 176, 176); } catch (e) { /* QR indisponible */ } }
+    const qr = 176 * k;
+    if (o.qr) { try { ctx.drawImage(o.qr, 100, py + (ph - qr) / 2, qr, qr); } catch (e) { /* QR indisponible */ } }
+    const tx = 100 + qr + 36;
     ctx.textAlign = 'left'; ctx.fillStyle = rgb(assombrir(fond, 0.55));
-    ctx.font = `800 52px ${TEXTE}`; ctx.fillText('Viens avec moi !', 312, py + 92);
-    ctx.font = `500 34px ${TEXTE}`; ctx.fillStyle = '#56606c';
-    ctx.fillText('Scanne le code pour t’inscrire', 312, py + 146);
-    ctx.fillText('sur Odyssée Connect', 312, py + 190);
+    ctx.font = `800 ${Math.round(52 * k)}px ${TEXTE}`; ctx.fillText('Viens avec moi !', tx, py + 92 * k);
+    ctx.font = `500 ${Math.round(34 * k)}px ${TEXTE}`; ctx.fillStyle = '#56606c';
+    ctx.fillText('Scanne le code pour t’inscrire', tx, py + 146 * k);
+    ctx.fillText('sur Odyssée Event-Connect', tx, py + 190 * k);
     ctx.textAlign = 'center';
+    if (avecContact) contact(ctx, String(o.contact).trim().slice(0, 60), 1808, fond, or);
     return canvas;
   }
 

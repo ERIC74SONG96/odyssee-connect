@@ -1014,6 +1014,12 @@
   // Phrase choisie par l'organisateur pour son événement (ex. « JE SERAI LÀ ! ») : remplace la phrase par type
   // et supprime le choix invité / invitée.
   const phraseEv = (e) => { const p = String((e && e.cadre_phrase) || '').replace(/\s+/g, ' ').trim(); return p ? p.slice(0, 24).toUpperCase() : ''; };
+  // Contact affiché en bas du visuel (ex. « Contact : +32 466 14 31 24 / +32 485 07 94 39 ») : seulement chiffres,
+  // espaces, +, /, ., -, () ; préfixé de « Contact : » s'il ne l'est pas déjà.
+  const contactCadre = (e) => {
+    const c = String((e && e.cadre_contact) || '').replace(/[^0-9+\s/.()\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
+    return /\d{6}/.test(c.replace(/\D/g, '')) ? 'Contact : ' + c : '';
+  };
   const cadreGenre = (e) => !phraseEv(e) && !!window.ODC_CADRE && window.ODC_CADRE.genree(e.type);
   const phraseCadre = (e, genre) => phraseEv(e) || (window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type, genre) : (genre === 'f' ? 'JE SUIS INVITÉE !' : 'JE SUIS INVITÉ !'));
   function vueCadre(e) {
@@ -1069,7 +1075,7 @@
     }
     window.ODC_CADRE.dessiner(cv, { photo: S.cadre.img, zoom: S.cadre.zoom, dx: S.cadre.dx, dy: S.cadre.dy, titre: e.titre,
       org: e.organisation_nom || "L'Odyssée de l'environnement", date: quand(e), lieu: [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', '),
-      phrase: phraseCadre(e, S.cadre.genre), prenom: S.cadre.prenom, logo: S.cadreLogo.img, couleur: e.couleur || '#0e6b3c', accent: e.couleur_accent || '#f7c51e', qr: S.cadreQR.el });
+      phrase: phraseCadre(e, S.cadre.genre), prenom: S.cadre.prenom, logo: S.cadreLogo.img, contact: contactCadre(e), couleur: e.couleur || '#0e6b3c', accent: e.couleur_accent || '#f7c51e', qr: S.cadreQR.el });
     // Image prête d'avance : le partage part tout de suite au toucher (exigence d'iPhone)
     clearTimeout(S.cadreT); S.cadre.blob = null;
     S.cadreT = setTimeout(() => cv.toBlob((b) => { if (S.cadre) S.cadre.blob = b; }, 'image/jpeg', 0.9), 120);
