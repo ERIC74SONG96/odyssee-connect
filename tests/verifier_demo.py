@@ -807,6 +807,12 @@ def main():
         p10 = page.context.new_page(); p10.on("pageerror", lambda e: erreurs.append(str(e))); p10.route("**/js/config.js*", config_demo)
         p10.goto(f"{URL}#event/cmci-nouvel-an-2027/cadre"); p10.wait_for_timeout(2500)
         t_cadre = p10.locator("main").inner_text(); genre_cmci = p10.locator("button[data-action=cadre-genre]").count()
+        # Bouton « Touchez ici pour ajouter votre photo » au centre du rond : visible sans photo, disparaît après
+        ajout_avant = p10.is_visible(".cadre-ajout")
+        with p10.expect_file_chooser() as fc:
+            p10.click(".cadre-ajout")
+        fc.value.set_files("images/hero-accueil.webp"); p10.wait_for_timeout(1200)
+        ajout_apres = p10.is_visible(".cadre-ajout")
         exportable = p10.evaluate("""(() => { try { return document.getElementById('cadre-canvas').toDataURL('image/jpeg', 0.5).length > 10000; } catch (e) { return 'tainted: ' + e.message; } })()""")
         logo_px = p10.evaluate("""(() => { const c = document.getElementById('cadre-canvas').getContext('2d'); const d = c.getImageData(470, 40, 140, 100).data;
           let or = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] > 110 && d[i + 2] < 120) or++; return or; })()""")
@@ -817,6 +823,8 @@ def main():
         p10.close()
         if "JE SERAI LÀ !" not in t_cadre or genre_cmci:
             echecs.append(f"visuel CMCI : phrase ou choix de genre incorrects ({genre_cmci} boutons, {t_cadre[:120]!r})")
+        elif not ajout_avant or ajout_apres:
+            echecs.append(f"visuel : bouton « ajouter votre photo » mal affiché (avant={ajout_avant}, après={ajout_apres})")
         elif not polices_ok:
             echecs.append("visuel CMCI : polices Playfair Display / Inter non chargées")
         elif exportable is not True:
@@ -828,7 +836,7 @@ def main():
         elif erreurs:
             echecs.append(f"visuel CMCI : erreur JavaScript : {erreurs[0]}")
         else:
-            print("ok  visuel CMCI : « JE SERAI LÀ ! », logo, polices de l'affiche, image exportable ; les autres soirées gardent invité / invitée")
+            print("ok  visuel CMCI : « JE SERAI LÀ ! », bouton photo au centre, logo, polices de l'affiche, image exportable ; les autres soirées gardent invité / invitée")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
