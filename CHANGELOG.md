@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Retrait des dossards : une seule remise, traçable (23/12)
+- Migration 039 : `marquer_retrait` verrouille l'inscription ; une seconde remise du même dossard est refusée (« Dossard déjà remis le … à … »), l'agent et l'heure sont enregistrés (`retire_par`, journal `journal_retraits`, fermé au public).
+- Annuler une remise (correction d'erreur) exige la double authentification récente ; la remise elle-même reste rapide pour l'accueil.
+- Tests : `verifier_039.sql` et `verifier_039_concurrence.sh` (3 remises simultanées → 1 acceptée ; échoue sans le verrou).
+
 ### Appli Android pour Google Play (22/12)
 - Configuration Bubblewrap (`android/twa-manifest.json`, identifiant `org.odysseeenv.eventconnect`) : l'appli Android affiche le site en plein écran (Trusted Web Activity).
 - Workflow manuel « Appli Android » : construit le .aab (Play) et le .apk (essai) ; la clé d'importation vient des secrets GitHub, jamais du dépôt public.

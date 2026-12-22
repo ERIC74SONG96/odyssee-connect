@@ -706,6 +706,11 @@
       retrait: async (id, oui) => {
         exigerStaff(); const i = trouve(lire().inscriptions, id);
         if (i.statut !== 'paye') throw erreur("Le dossard n'est remis qu'après paiement validé");
+        if (oui && i.retire) {
+          const t = new Date(i.retire_at);
+          throw erreur(`Dossard déjà remis le ${t.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`);
+        }
+        if (!oui && !i.retire) throw erreur("Ce dossard n'a pas été remis");
         i.retire = !!oui; i.retire_at = oui ? new Date().toISOString() : null; ecrire(); return attendre();
       },
       validerDon: async (id) => {
