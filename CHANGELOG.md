@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Course : fausses déclarations de paiement (22/12)
+- Une déclaration de paiement non validée ne tient sa place que 72 heures ; ensuite la place est remise en vente (la déclaration reste visible et validable par l'équipe si le paiement est réel).
+- Au plus 3 déclarations par numéro de téléphone sur 24 heures ; coupe-circuit à 100 nouvelles déclarations par heure pour tout le site.
+- Migration `038_declarations_paiement.sql` : `_places_prises` redéfinie ; `declarer_paiement` enveloppée (corps d'origine renommé `_declarer_paiement_coeur`, plus appelable). Relançable.
+
 ### Double authentification obligatoire pour les actions sensibles de l'équipe (22/12)
 - Valider / refuser un paiement, annuler une inscription, valider / annuler un don, changer le statut d'une commande, modifier le Fonds, effacer les coordonnées : exigent maintenant un membre de l'équipe **et** un code de double authentification présenté depuis moins de 15 minutes — la même règle qu'Odyris (l'appli n'est plus un contournement).
 - Migration `037_mfa_actions_equipe.sql` : chaque fonction est renommée `_<nom>_coeur` (corps inchangé, plus appelable par les comptes) et remplacée par une enveloppe de même nom et même signature qui vérifie puis délègue. Relançable.
