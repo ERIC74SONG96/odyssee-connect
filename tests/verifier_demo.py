@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 URL = "http://localhost:8765/index.html"
 ECRANS = ["accueil", "services", "course", "inscription", "parcours", "resultats", "evenements",
           "actions", "impact", "communaute", "carte", "fil", "fonds", "don", "boutique",
-          "formations", "profil", "benevoles", "actualites", "admin", "event/demo-journees-innovation", "event/demo-journees-innovation/organisateur", "event/cmci-nouvel-an-2027/organisateur"]
+          "formations", "profil", "inscriptions", "benevoles", "actualites", "admin", "event/demo-journees-innovation", "event/demo-journees-innovation/organisateur", "event/cmci-nouvel-an-2027/organisateur"]
 
 def main():
     echecs = []
@@ -897,6 +897,25 @@ def main():
             echecs.append(f"Ancienne inscription : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  ancienne inscription sans QR : signalée comme non valable (pas « inscrit »), formulaire proposé, retirable du téléphone")
+        # Profil général : rien de propre au 10 KM ; « Mes inscriptions » liste tous les événements et ouvre le pass dans l'événement
+        erreurs = []
+        p13 = page.context.new_page(); p13.on("pageerror", lambda e: erreurs.append(str(e))); p13.route("**/js/config.js*", config_demo)
+        p13.goto(f"{URL}#accueil"); p13.wait_for_timeout(800)
+        p13.evaluate("""(() => { localStorage.setItem('odc_parts', JSON.stringify([{ reference: 'PAR-PRO001', jeton: 'a'.repeat(64), personnes: 1, prenom: 'Awa', evenement_id: 'ev-cmci-2027', titre: 'Soirée du Nouvel An 2027' }]));
+          localStorage.setItem('odc_mes', JSON.stringify([{ reference: 'ODY-PRO001', telephone: '+237690000001', prenom: 'Awa' }])); })()""")
+        p13.goto(f"{URL}#profil"); p13.reload(); p13.wait_for_timeout(1200)
+        t_profil = p13.inner_text('main'); menu = p13.eval_on_selector_all('.menu-profil a', "l => l.map(a => a.getAttribute('href'))")
+        p13.click('.menu-profil a[href="#inscriptions"]'); p13.wait_for_timeout(900)
+        t_liste = p13.inner_text('main'); liens = p13.eval_on_selector_all('main a.carte', "l => l.map(a => a.getAttribute('href'))")
+        p13.close()
+        if "Coureur –" in t_profil or "#dossard" in menu or "#resultats" in menu or "#inscriptions" not in menu:
+            echecs.append(f"Profil : encore propre au 10 KM ({menu})")
+        elif "PAR-PRO001" not in t_liste or "ODY-PRO001" not in t_liste or "#event/cmci-nouvel-an-2027/pass" not in liens:
+            echecs.append(f"Mes inscriptions : liste incomplète ({liens})")
+        elif erreurs:
+            echecs.append(f"Profil : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  profil général (pas de dossard / 10 KM) ; « Mes inscriptions » liste course et billets, chaque ligne ouvre le pass dans son événement")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
