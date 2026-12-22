@@ -16,6 +16,8 @@
   const dateFr = (d, h) => { try { return new Date(d).toLocaleDateString('fr-FR', h ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
   // Version du texte de consentement affiché à l'inscription (enregistrée avec chaque inscription)
   const CONSENTEMENT_VERSION = '2026-11-25';
+  // Version du règlement de la course acceptée à l'inscription (gardée par le serveur, migration 040)
+  const REGLEMENT_VERSION = '10km-2027-v1';
   const dateLimiteEffacement = () => { const j = new Date(C.evenement.depart); j.setMonth(j.getMonth() + 3); return j.toISOString().slice(0, 10); };
   // Mineur le jour de la course ? (accord parental obligatoire)
   // Âge minimum de 10 ans apprécié le jour de la course
@@ -3365,7 +3367,8 @@
           nom: P.nom, prenom: P.prenom, telephone: P.telephone, email: P.email, date_naissance: P.date_naissance, sexe: P.sexe,
           distance: S.choix.distance, categorie: S.choix.categorie, urgence_nom: P.urgence_nom, urgence_tel: P.urgence_tel, consentement: true,
           consentement_parental: v.consentement_parental === 'on', consentement_version: CONSENTEMENT_VERSION, don,
-          taille_tshirt: S.choix.taille, cle_envoi: cleEnvoi()
+          taille_tshirt: S.choix.taille, cle_envoi: cleEnvoi(),
+          reglement: v.reglement === 'on', reglement_version: REGLEMENT_VERSION
         });
         S.cleEnvoi = null; cleSession.effacer();
         ajouterMoi({ reference: r.reference, telephone: P.telephone, prenom: P.prenom });

@@ -21,7 +21,7 @@ create temp table t9 (k text primary key, v text);
 grant select on t9 to anon, authenticated;
 do $t$ declare r text;
 begin
-  select reference into r from public.creer_inscription('{"nom":"Neuf","prenom":"Test","telephone":"+237699711001","email":"n9@exemple.cm","sexe":"M","distance":"3","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699711002","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1990-03-03"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  select reference into r from public.creer_inscription('{"nom":"Neuf","prenom":"Test","telephone":"+237699711001","email":"n9@exemple.cm","sexe":"M","distance":"3","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699711002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1990-03-03"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
   insert into t9 values ('ins', r);
 end $t$;
 do $t$ declare r text;

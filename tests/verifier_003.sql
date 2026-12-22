@@ -13,7 +13,7 @@ end $t$;
 -- 1. Fermées : refus, même pour un formulaire valide
 set local role anon;
 do $t$
-declare base jsonb := '{"nom":"Abena","prenom":"Marie","telephone":"+237699100001","email":"m@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699100002","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1995-03-01"}';
+declare base jsonb := '{"nom":"Abena","prenom":"Marie","telephone":"+237699100001","email":"m@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699100002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1995-03-01"}';
 begin
   begin
     perform public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid()));
@@ -76,7 +76,7 @@ reset role;
 set local role anon;
 do $t$
 declare
-  base jsonb := '{"nom":"Abena","prenom":"Marie","telephone":"+237699100001","email":"m@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699100002","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1995-03-01"}';
+  base jsonb := '{"nom":"Abena","prenom":"Marie","telephone":"+237699100001","email":"m@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699100002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1995-03-01"}';
   k uuid := gen_random_uuid();
   r1 text; r2 text; r_paul text;
 begin
@@ -143,7 +143,7 @@ reset role;
 set local role anon;
 do $t$ begin
   begin
-    perform public.creer_inscription('{"nom":"Nkodo","prenom":"Jean","telephone":"+237699100006","email":"j@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699100007","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1988-08-08"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
+    perform public.creer_inscription('{"nom":"Nkodo","prenom":"Jean","telephone":"+237699100006","email":"j@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699100007","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1988-08-08"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
     raise exception 'ÉCHEC : inscription acceptée après suspension';
   exception when others then
     if sqlerrm like 'ÉCHEC%' then raise; end if;
