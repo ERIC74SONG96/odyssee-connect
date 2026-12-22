@@ -810,11 +810,15 @@ def main():
         exportable = p10.evaluate("""(() => { try { return document.getElementById('cadre-canvas').toDataURL('image/jpeg', 0.5).length > 10000; } catch (e) { return 'tainted: ' + e.message; } })()""")
         logo_px = p10.evaluate("""(() => { const c = document.getElementById('cadre-canvas').getContext('2d'); const d = c.getImageData(470, 40, 140, 100).data;
           let or = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] > 110 && d[i + 2] < 120) or++; return or; })()""")
+        polices_ok = p10.evaluate("""(async () => { await document.fonts.ready; return ['italic 700 40px "ODC Playfair"', '700 40px "ODC Playfair"', '800 40px "ODC Inter"', '500 40px "ODC Inter"']
+          .every(f => document.fonts.check(f) && [...document.fonts].some(x => x.status === 'loaded' && f.includes(x.family.replace(/"/g, '')))); })()""")
         p10.goto(f"{URL}#event/soiree-noel-amis-2026/cadre"); p10.wait_for_timeout(1500)
         genre_autre = p10.locator("button[data-action=cadre-genre]").count()
         p10.close()
         if "JE SERAI LÀ !" not in t_cadre or genre_cmci:
             echecs.append(f"visuel CMCI : phrase ou choix de genre incorrects ({genre_cmci} boutons, {t_cadre[:120]!r})")
+        elif not polices_ok:
+            echecs.append("visuel CMCI : polices Playfair Display / Inter non chargées")
         elif exportable is not True:
             echecs.append(f"visuel CMCI : image non exportable ({exportable})")
         elif logo_px < 200:
@@ -824,7 +828,7 @@ def main():
         elif erreurs:
             echecs.append(f"visuel CMCI : erreur JavaScript : {erreurs[0]}")
         else:
-            print("ok  visuel CMCI : « JE SERAI LÀ ! », logo, image exportable ; les autres soirées gardent invité / invitée")
+            print("ok  visuel CMCI : « JE SERAI LÀ ! », logo, polices de l'affiche, image exportable ; les autres soirées gardent invité / invitée")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
