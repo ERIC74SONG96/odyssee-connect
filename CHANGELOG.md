@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Numéro de contact en bas du visuel (22/12)
+- Demande de Gédéon : au moins un numéro de téléphone en bas du visuel. Bandeau « Contact : +32 466 14 31 24 / +32 485 07 94 39 » (fond bleu nuit, liseré doré, combiné téléphonique doré), comme sur l'affiche officielle de la soirée ; la carte QR remonte un peu et se resserre pour lui faire place.
+- Contact propre à l'événement : `modules.cadre_contact` (seulement chiffres, espaces, + / . - ( ), 48 caractères max, au moins 6 chiffres). Sans contact, le visuel reste comme avant.
+- Migration `036_contact_visuel.sql` : `evenements_publics` renvoie `cadre_contact` ; renseigne les deux numéros de l'affiche pour la soirée CMCI (sans écraser un contact déjà choisi). SW odc-v53.
+
 ### Nom de l'application sur le visuel (22/12)
 - Carte QR du visuel : « Scanne le code pour t'inscrire sur **Odyssée Event-Connect** » (nom exact de l'application, demande de Gédéon). SW odc-v52.
 
