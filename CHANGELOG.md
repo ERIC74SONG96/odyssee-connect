@@ -9,7 +9,7 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
 ### Course : acceptation du règlement tracée (23/12)
-- Migration 040 : l'inscription à la course exige l'acceptation du règlement (case « J'accepte le règlement… et je certifie être apte ») et enregistre sa date et sa version (`reglement_accepte_le`, `reglement_version`). Une ancienne version de l'appli reçoit « Rechargez la page ».
+- Migration 040 : l'inscription à la course exige l'acceptation du règlement (case « J'accepte le règlement… et je certifie être apte ») et enregistre sa date et sa version (`reglement_accepte_le`, `reglement_version`) ; la version doit être celle du règlement en vigueur, fixée côté serveur (`reglements_course`, une seule active). Une ancienne version de l'appli reçoit « Rechargez la page ».
 - Enveloppe autour de `creer_inscription` (cœur d'origine inchangé, sans droits) ; un renvoi après coupure réseau ne réécrit pas la première acceptation.
 - Cache de l'application : odc-v57.
 
