@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 URL = "http://localhost:8765/index.html"
 ECRANS = ["accueil", "services", "course", "inscription", "parcours", "resultats", "evenements",
           "actions", "impact", "communaute", "carte", "fil", "fonds", "don", "boutique",
-          "formations", "profil", "benevoles", "actualites", "admin", "event/demo-journees-innovation", "event/demo-journees-innovation/organisateur", "event/cmci-nouvel-an-2027/organisateur"]
+          "formations", "profil", "inscriptions", "benevoles", "actualites", "admin", "event/demo-journees-innovation", "event/demo-journees-innovation/organisateur", "event/cmci-nouvel-an-2027/organisateur"]
 
 def main():
     echecs = []
@@ -897,6 +897,33 @@ def main():
             echecs.append(f"Ancienne inscription : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  ancienne inscription sans QR : signalée comme non valable (pas « inscrit »), formulaire proposé, retirable du téléphone")
+        # Profil général : rien de propre au 10 KM ; « Mes inscriptions » liste tous les événements et ouvre le pass dans l'événement
+        erreurs = []
+        p13 = page.context.new_page(); p13.on("pageerror", lambda e: erreurs.append(str(e))); p13.route("**/js/config.js*", config_demo)
+        p13.goto(f"{URL}#accueil"); p13.wait_for_timeout(800)
+        p13.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1'));
+          d.participations.push({ id: 'p-pro-1', reference: 'PAR-PRO001', evenement_id: 'ev-cmci-2027', prenom: 'Awa', nom: 'T', telephone: '+32470000001', personnes: 1, statut: 'inscrit', jeton_demo: 'a'.repeat(64), created_at: new Date().toISOString() },
+                                { id: 'p-pro-2', reference: 'PAR-PRO002', evenement_id: 'ev-cmci-2027', prenom: 'Awa', nom: 'T', telephone: '+32470000001', personnes: 1, statut: 'annule', jeton_demo: 'b'.repeat(64), created_at: new Date().toISOString() });
+          localStorage.setItem('odc_demo_v1', JSON.stringify(d));
+          localStorage.setItem('odc_parts', JSON.stringify([{ reference: 'PAR-PRO001', jeton: 'a'.repeat(64), personnes: 1, prenom: 'Awa', evenement_id: 'ev-cmci-2027', titre: 'Soirée du Nouvel An 2027' },
+                                                           { reference: 'PAR-PRO002', jeton: 'b'.repeat(64), personnes: 1, prenom: 'Awa', evenement_id: 'ev-cmci-2027', titre: 'Soirée du Nouvel An 2027' }]));
+          localStorage.setItem('odc_mes', JSON.stringify([{ reference: 'ODY-PRO001', telephone: '+237690000001', prenom: 'Awa' }])); })()""")
+        p13.goto(f"{URL}#profil"); p13.reload(); p13.wait_for_timeout(1200)
+        t_profil = p13.inner_text('main'); menu = p13.eval_on_selector_all('.menu-profil a', "l => l.map(a => a.getAttribute('href'))")
+        p13.click('.menu-profil a[href="#inscriptions"]'); p13.wait_for_timeout(1500)   # sans passer par l'événement
+        t_liste = p13.inner_text('main'); liens = p13.eval_on_selector_all('main a.carte', "l => l.map(a => a.getAttribute('href'))")
+        notes = p13.evaluate("(() => Object.fromEntries([...document.querySelectorAll('main a.carte')].map(a => { const t = a.querySelector('.note').innerText; return [t.split(' · ')[0], t]; })))()")
+        p13.close()
+        if "Coureur –" in t_profil or "#dossard" in menu or "#resultats" in menu or "#inscriptions" not in menu:
+            echecs.append(f"Profil : encore propre au 10 KM ({menu})")
+        elif "PAR-PRO001" not in t_liste or "ODY-PRO001" not in t_liste or "#event/cmci-nouvel-an-2027/pass" not in liens:
+            echecs.append(f"Mes inscriptions : liste incomplète ({liens})")
+        elif "plus valable" not in notes.get("PAR-PRO002", "") or "plus valable" in notes.get("PAR-PRO001", "") or "vérification" in str(notes):
+            echecs.append(f"Mes inscriptions : état des billets non vérifié depuis la liste ({notes})")
+        elif erreurs:
+            echecs.append(f"Profil : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  profil général (pas de dossard / 10 KM) ; « Mes inscriptions » liste course et billets, chaque ligne ouvre le pass dans son événement ; billet annulé signalé sans ouvrir l'événement")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
