@@ -1,15 +1,24 @@
 name: Vérifications
 
+# Les vérifications tournent sur chaque Pull Request (obligatoires pour fusionner) et après chaque
+# fusion dans main. Pas de seconde passe sur develop : le même code vient d'être vérifié dans sa PR,
+# et ce doublon (même commit que la PR de publication) pouvait bloquer la publication.
 on:
   pull_request:
     branches: [main, develop]
   push:
-    branches: [main, develop]
+    branches: [main]
+
+# Un nouvel envoi sur la même PR annule les vérifications devenues inutiles.
+concurrency:
+  group: verifications-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   javascript:
     name: Syntaxe JavaScript
     runs-on: ubuntu-latest
+    timeout-minutes: 10   # un test bloqué échoue au lieu de bloquer la publication
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,6 +31,7 @@ jobs:
   base-de-donnees:
     name: Migrations de la base
     runs-on: ubuntu-latest
+    timeout-minutes: 10   # un test bloqué échoue au lieu de bloquer la publication
     services:
       postgres:
         image: postgres:16
@@ -44,6 +54,7 @@ jobs:
   ecrans:
     name: Écrans en mode démonstration
     runs-on: ubuntu-latest
+    timeout-minutes: 15   # un test bloqué échoue au lieu de bloquer la publication
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
