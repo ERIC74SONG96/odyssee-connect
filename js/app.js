@@ -1270,15 +1270,19 @@
   const etatBillet = (p) => (!p.jeton && D.creerBillet ? 'ancien' : (S.billetEtat || {})[p.reference]);
   const BILLET_INVALIDE = ['annule', 'remplace', 'ancien'];
   const billetValableIci = (p) => !BILLET_INVALIDE.includes(etatBillet(p));
+  // e : un événement (ses billets) ; sans e : tous les billets du téléphone (page « Mes inscriptions »).
   function verifierBillets(e) {
     if (!D.billetPublic) return;
     S.billetEtat = S.billetEtat || {};
-    S.parts.filter((p) => p.evenement_id === e.id && p.jeton && S.billetEtat[p.reference] === undefined).forEach((p) => {
+    S.parts.filter((p) => (!e || p.evenement_id === e.id) && p.jeton && S.billetEtat[p.reference] === undefined).forEach((p) => {
       S.billetEtat[p.reference] = 'verification';
       Promise.resolve(D.billetPublic(p.reference, p.jeton))
         .then((r) => { S.billetEtat[p.reference] = !r ? 'inconnu' : !r.valide ? 'remplace' : r.annule ? 'annule' : 'ok'; })
         .catch(() => { S.billetEtat[p.reference] = 'inconnu'; })   // hors ligne : on garde le billet affiché, le scan fait foi
-        .then(() => { if (['annule', 'remplace'].includes(S.billetEtat[p.reference]) && S.evContext && S.evContext.id === e.id) rendre(false); });
+        .then(() => {
+          if (!e) { if (route() === 'inscriptions') rendre(false); }   // la liste affichait « vérification… »
+          else if (['annule', 'remplace'].includes(S.billetEtat[p.reference]) && S.evContext && S.evContext.id === e.id) rendre(false);
+        });
     });
   }
   function billetPlusValable(x) {
@@ -1777,7 +1781,7 @@
 
   function badgesListe() {
     return [
-      ['Coureur solidaire', 'Inscrit aux 10 KM', S.mes.length > 0],
+      ['Coureur solidaire', 'Inscrit à une course', S.mes.length > 0],
       ['Éco-citoyen', 'A participé à une action', S.parts.length > 0],
       ['Cœur généreux', 'A fait un don au Fonds', !!(S.don && S.don.etape === 'fait')],
       ['Esprit vert', 'A réussi un quiz', Object.values(S.quizFaits).some((q) => q.score / q.total >= 0.7)],
@@ -1789,9 +1793,9 @@
     const prenom = prenomActuel();
     const nom = (S.profil && S.profil.nom) || '';
     const photo = stockage.lire('odc_photo');
-    const course = S.mes[0] ? distance(S.mes[0].distance || S.choix.distance) : null;
+    // Profil général : rien de propre à un événement ici (le dossard, les résultats de la course, etc. sont dans l'événement).
     const items = [
-      ['dossard', 'Mes inscriptions', I.dossard], ['dossard', 'Mon dossard', I.cal], ['resultats', 'Mes résultats', I.graphe],
+      ['inscriptions', 'Mes inscriptions', I.dossard],
       ['badges', 'Mes badges', I.coupe], ['ecoactions', 'Mes éco-actions', I.feuille], ['parametres', 'Paramètres', I.reglages]
     ];
     return `<div class="profil-tete">${entete('Mon profil', 'accueil')}<svg class="profil-vague" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 H390 V18 C300 42 90 42 0 18 Z" fill="#0b4d2c"/></svg></div>
@@ -1799,7 +1803,7 @@
         <label class="avatar2" title="Changer ma photo">${photo ? `<img src="${esc(photo)}" alt="Ma photo">` : `<span>${esc(prenom ? prenom.charAt(0).toUpperCase() : '?')}</span>`}
           <span class="crayon">${I.crayon}</span><input type="file" accept="image/*" data-photo hidden></label>
         <b>${prenom ? esc((nom ? nom + ' ' : '') + prenom) : 'Bienvenue'}</b>
-        <span>${course ? `Coureur – ${esc(course.km.toUpperCase())}` : S.profil ? 'Membre de la communauté Odyssée' : '<a href="#compte">Créer mon compte</a>'}</span>
+        <span>${S.profil || S.mes.length || S.parts.length ? 'Membre de la communauté Odyssée' : '<a href="#compte">Créer mon compte</a>'}</span>
         ${prenom && S.compteEquipe ? '<span class="note">Profil membre gardé sur ce téléphone (inscriptions, badges) : il est distinct de votre compte d\'équipe ci-dessous.</span>' : ''}
       </div>
       <div class="pad" style="padding-top:6px">
@@ -1808,13 +1812,38 @@
           <span class="note">Connecté avec ${esc(S.compteEquipe)}</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="deconnexion-equipe">Se déconnecter</button></div>` : ''}
         ${S.profil || S.moi || S.mes.length ? `<div class="carte pile" id="profil-sortie" style="margin-top:12px;gap:8px"><b>Quitter mon compte sur ce téléphone</b>
-          <span class="note">Votre compte est gardé sur ce téléphone. En le quittant, votre profil, vos inscriptions et vos badges sont effacés de cet appareil ; vous pourrez retrouver une inscription aux 10 KM avec sa référence et votre téléphone (« Se connecter »).</span>
+          <span class="note">Votre compte est gardé sur ce téléphone. En le quittant, votre profil, vos inscriptions et vos badges sont effacés de cet appareil. Gardez d'abord le lien de chaque billet (« Garder mon billet » dans l'événement) ; une inscription à la course se retrouve avec sa référence et votre téléphone.</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="effacer-local">Se déconnecter de ce téléphone</button></div>` : ''}
         ${(C.contact && (C.contact.email || C.contact.telephone)) ? `<div class="carte" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
           <b>Nous contacter</b>
           ${C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
           ${C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
         </div>` : ''}
+      </div>`;
+  };
+
+  // Toutes mes inscriptions, tous événements confondus. Chaque ligne ouvre le pass DANS son événement.
+  V.inscriptions = () => {
+    const evs = S.evs || [];
+    const evDe = (id) => evs.find((e) => e.id === id);
+    const course = evs.find((e) => e.inscription === 'course20km' && e.slug);
+    const ligne = (href, titre, ref, note) => `<a class="carte ev lien-carte" href="${esc(href)}"><span class="ev-vignette ev-motif" style="background:var(--vert);color:var(--jaune)">${I.dossard}</span>
+        <span class="pile" style="gap:2px;flex:1;text-align:left"><b>${esc(titre)}</b><span class="note">${esc(ref)}${note ? ' · ' + esc(note) : ''}</span></span><span class="chevron">›</span></a>`;
+    verifierBillets(null);   // état réel de chaque billet (annulé, remplacé) : tant qu'il n'est pas connu, on ne le dit pas valable
+    const enCours = (p) => p.jeton && D.billetPublic && ['verification', undefined].includes((S.billetEtat || {})[p.reference]);
+    const billets = S.parts.map((p) => {
+      const e = evDe(p.evenement_id);
+      const note = !billetValableIci(p) ? 'plus valable' : enCours(p) ? 'vérification…' : '';
+      return ligne(e && e.slug ? lienOnglet(e, 'pass') : '#evenements', (e && e.titre) || p.titre || 'Événement', p.reference, note);
+    });
+    const coureurs = S.mes.map((m) => ligne(course ? lienOnglet(course, 'pass') : '#dossard', (course && course.titre) || 'Course', m.reference, m.prenom || ''));
+    const cands = S.cands.map((c) => `<div class="carte ev"><span class="ev-vignette ev-motif" style="background:var(--vert);color:var(--jaune)">${I.feuille}</span>
+        <span class="pile" style="gap:2px;flex:1"><b>Candidature${c.type ? ' · ' + esc(c.type) : ''}</b><span class="note">${esc(c.reference || '')}</span></span></div>`);
+    const tout = coureurs.concat(billets, cands);
+    return `${entete('Mes inscriptions', 'profil')}
+      <div class="pad pile">
+        ${tout.length ? tout.join('') : '<p class="vide">Aucune inscription sur ce téléphone pour le moment.</p>'}
+        <a class="btn" href="#evenements">Voir les événements</a>
       </div>`;
   };
 
@@ -2842,13 +2871,13 @@
     if (!enEv) document.querySelectorAll('.tabs a').forEach((a) => {
       const groupes = { accueil: ['accueil', 'services', 'actualites', 'partenaires', 'formations', 'contenu', 'boutique', 'produits', 'fonds', 'don'],
         evenements: ['evenements', 'course', 'inscription', 'paiement', 'confirmation', 'parcours', 'resultats', 'carte'], actions: ['actions', 'impact'],
-        communaute: ['communaute', 'benevoles', 'ambassadeurs', 'projet', 'groupes', 'partenariat', 'fil', 'publier'], profil: ['profil', 'dossard', 'admin', 'compte', 'connexion', 'badges', 'ecoactions', 'parametres'] };
+        communaute: ['communaute', 'benevoles', 'ambassadeurs', 'projet', 'groupes', 'partenariat', 'fil', 'publier'], profil: ['profil', 'inscriptions', 'dossard', 'admin', 'compte', 'connexion', 'badges', 'ecoactions', 'parametres'] };
       const t = a.dataset.tab; let actif = (groupes[t] || []).includes(r);
       if (r === 'espace') actif = t === 'evenements';
       if (r === 'evenement') { const e = S.evs && S.evs.find((x) => x.id === S.evSel); actif = t === (e && e.rubrique === 'action' ? 'actions' : 'evenements'); }
       if (actif) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', espace: S.evContext ? S.evContext.titre : 'Espace', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo', motdepasse: 'Mot de passe', 'motdepasse-oubli': 'Mot de passe oublié' };
+    const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', espace: S.evContext ? S.evContext.titre : 'Espace', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', inscriptions: 'Mes inscriptions', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte', fil: "Fil d'actualité", publier: 'Publier une photo', motdepasse: 'Mot de passe', 'motdepasse-oubli': 'Mot de passe oublié' };
     document.title = enEv ? S.evContext.titre + ' · Odyssée Event-Connect' : (titres[r] ? titres[r] + ' · ' : '') + 'Odyssée Event-Connect';
     if (haut) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); }
     apresRendu(r);

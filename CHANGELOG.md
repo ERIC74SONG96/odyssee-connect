@@ -8,6 +8,15 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Profil général (22/12)
+- Le profil n'est plus celui du 10 KM : plus de « Coureur – 10 KM », ni « Mon dossard » / « Mes résultats » dans le menu. Ces pages restent dans l'événement 10 KM.
+- Nouvelle page « Mes inscriptions » : toutes les inscriptions gardées sur le téléphone (course, billets de tous les événements, candidatures) ; chaque ligne ouvre le pass dans son événement.
+- Aucune migration. Cache de l'application : odc-v56.
+
+### Publication plus rapide (22/12)
+- Vérifications : plus de seconde passe sur develop (doublon qui pouvait bloquer la PR de publication) ; un nouvel envoi sur une PR annule la passe précédente ; limite de durée par étape (un test bloqué échoue au lieu de bloquer).
+- Fusion automatique activée sur le dépôt : une PR fusionne d'elle-même dès que les vérifications obligatoires sont vertes.
+
 ### Mon pass : anciennes inscriptions sans QR (22/12)
 - Une inscription gardée sur le téléphone mais créée avant les billets QR (donc invérifiable et non scannable) n'est plus présentée comme « Vous êtes inscrit » : elle est signalée comme non valable, le formulaire d'inscription est proposé.
 - Bouton « Retirer de ce téléphone » sur les billets qui ne sont plus valables (annulés, remplacés, anciens). Un billet valable ne peut pas être retiré par erreur.
