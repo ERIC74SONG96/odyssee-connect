@@ -40,6 +40,9 @@ declare v_tel text := public._chiffres(p_telephone);
 begin
   -- Un seul contrôle à la fois par numéro (deux envois simultanés ne contournent pas la limite)
   perform pg_advisory_xact_lock(hashtext('declaration-tel-' || coalesce(v_tel, '')));
+  -- Puis un verrou commun à toutes les déclarations (toujours dans cet ordre : numéro, puis global),
+  -- tenu jusqu'à la fin de la transaction : deux numéros différents simultanés ne dépassent pas le plafond horaire
+  perform pg_advisory_xact_lock(hashtext('declarations-paiement-global'));
   if (select count(*) from public.inscriptions i
        where public._chiffres(i.telephone) = v_tel
          and i.statut = 'paiement_declare'
