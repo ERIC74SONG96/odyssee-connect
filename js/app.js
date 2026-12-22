@@ -3142,7 +3142,7 @@
     else if (a === 'adm-anonymiser-non') { S.adm.anonConfirm = false; majAdm(); }
     else if (a === 'adm-anonymiser-ok') {
       S.adm.anonConfirm = false;
-      D.anonymiserInscriptions().then((n) => { toast(`Coordonnées effacées pour ${n} inscription(s).`); admCharger(); }).catch((e) => { toast(e.message); majAdm(); });
+      avecMfa(() => D.anonymiserInscriptions()).then((n) => { toast(`Coordonnées effacées pour ${n} inscription(s).`); admCharger(); }).catch((e) => { toast(e.message); majAdm(); });
     }
     else if (a === 'deconnexion') { await D.deconnexion(); S.staff = false; S.adm.ins = []; S.org = null; S.pointeur = undefined; rendre(true); }
     else if (a === 'csv') csv(b.dataset.k);
@@ -3151,11 +3151,11 @@
     else if (['valider', 'annuler', 'retrait', 'valider-don', 'annuler-don'].includes(a)) {
       b.disabled = true;
       try {
-        if (a === 'valider') { const n = await D.validerPaiement(b.dataset.id); toast(`Paiement validé · dossard ${n}`); }
-        if (a === 'annuler') { await D.annulerInscription(b.dataset.id); toast('Inscription annulée'); }
+        if (a === 'valider') { const n = await avecMfa(() => D.validerPaiement(b.dataset.id)); toast(`Paiement validé · dossard ${n}`); }
+        if (a === 'annuler') { await avecMfa(() => D.annulerInscription(b.dataset.id)); toast('Inscription annulée'); }
         if (a === 'retrait') { await D.retrait(b.dataset.id, b.dataset.v === '1'); toast(b.dataset.v === '1' ? 'Dossard remis' : 'Retrait annulé'); }
-        if (a === 'valider-don') { await D.validerDon(b.dataset.id); toast('Don validé et ajouté au Fonds'); }
-        if (a === 'annuler-don') { await D.annulerDon(b.dataset.id); toast('Don annulé'); }
+        if (a === 'valider-don') { await avecMfa(() => D.validerDon(b.dataset.id)); toast('Don validé et ajouté au Fonds'); }
+        if (a === 'annuler-don') { await avecMfa(() => D.annulerDon(b.dataset.id)); toast('Don annulé'); }
         await admCharger();
       } catch (e) { toast(e.message); b.disabled = false; }
     }
@@ -3183,6 +3183,43 @@
       const tot = vue.querySelector('[data-total]'); if (tot) tot.textContent = fcfa(distance(S.choix.distance).tarifs[S.choix.categorie] + S.choix.don);
     }
   });
+
+  // ---------- Double authentification à la volée (actions sensibles de l'équipe, migration 037) ----------
+  // Le serveur refuse l'action si le code n'a pas été présenté depuis 15 minutes : on le demande alors
+  // dans une petite fenêtre, on le vérifie auprès de Supabase, puis on relance la même action une fois.
+  function demanderCodeMfa() {
+    return new Promise((ok) => {
+      const fond = document.createElement('div'); fond.className = 'mfa-fond';
+      fond.innerHTML = `<form class="mfa-boite carte pile" role="dialog" aria-modal="true" aria-labelledby="mfa-titre" novalidate>
+        <b id="mfa-titre">Double authentification</b>
+        <p class="note" style="margin:0">Cette action touche à l'argent ou aux données personnelles : entrez le code de votre application d'authentification (valable 15 minutes).</p>
+        <label class="champ">Code à 6 chiffres<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
+        <p class="erreur" role="alert" hidden></p>
+        <div class="grille2"><button class="btn contour" type="button" data-mfa-non>Annuler</button><button class="btn" type="submit">Confirmer</button></div>
+      </form>`;
+      const fin = (v) => { fond.remove(); document.removeEventListener('keydown', echap); ok(v); };
+      const echap = (e) => { if (e.key === 'Escape') fin(null); };
+      document.addEventListener('keydown', echap);
+      fond.querySelector('[data-mfa-non]').addEventListener('click', () => fin(null));
+      fond.querySelector('form').addEventListener('submit', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const c = fond.querySelector('input').value.replace(/\s/g, '');
+        if (!/^\d{6}$/.test(c)) { const er = fond.querySelector('.erreur'); er.textContent = 'Le code a 6 chiffres.'; er.hidden = false; return; }
+        fin(c);
+      });
+      document.body.appendChild(fond); setTimeout(() => fond.querySelector('input').focus(), 30);
+    });
+  }
+  const estDemandeMfa = (e) => /double authentification|Reconfirmez votre code MFA/i.test(String((e && e.message) || ''));
+  async function avecMfa(action) {
+    try { return await action(); } catch (e) {
+      if (!estDemandeMfa(e) || !D.confirmerMfa) throw e;
+      const code = await demanderCodeMfa();
+      if (!code) throw new Error('Action annulée : le code de double authentification est demandé pour cette action.');
+      await D.confirmerMfa(code);
+      return action();
+    }
+  }
 
   document.addEventListener('change', async (ev) => {
     const t = ev.target;
@@ -3236,7 +3273,7 @@
       try { await D.majBenevole(t.dataset.id, t.value); toast('Statut mis à jour'); await admCharger(); } catch (e) { toast(e.message); }
     }
     if (t.dataset.actionChange === 'statut-commande') {
-      try { await D.majCommande(t.dataset.id, t.value); toast('Statut mis à jour'); await admCharger(); } catch (e) { toast(e.message); }
+      try { await avecMfa(() => D.majCommande(t.dataset.id, t.value)); toast('Statut mis à jour'); await admCharger(); } catch (e) { toast(e.message); }
     }
   });
 
@@ -3406,7 +3443,7 @@
       } else if (type === 'refus') {
         const motif = v.motif === 'autre' ? String(v.autre || '').trim() : v.motif;
         if (!motif || motif.length < 3) return echec('Indiquez le motif du refus.');
-        await D.refuserPaiement(f.dataset.id, motif); S.adm.refus = null;
+        await avecMfa(() => D.refuserPaiement(f.dataset.id, motif)); S.adm.refus = null;
         toast('Paiement refusé · le coureur verra le motif'); await admCharger();
       } else if (type === 'reglages') {
         const quota = parseInt(v.quota, 10);
@@ -3419,7 +3456,7 @@
         toast(e.ouvertes ? `Inscriptions ouvertes · ${e.restantes.toLocaleString('fr-FR')} places restantes` : 'Inscriptions fermées');
         await admCharger();
       } else if (type === 'fonds') {
-        await D.majFonds(Math.max(0, parseInt(v.collecte, 10) || 0), Math.max(0, parseInt(v.donateurs, 10) || 0));
+        await avecMfa(() => D.majFonds(Math.max(0, parseInt(v.collecte, 10) || 0), Math.max(0, parseInt(v.donateurs, 10) || 0)));
         toast('Fonds mis à jour'); await admCharger();
       }
     } catch (e) {

@@ -18,7 +18,7 @@ do $t$ begin
 end $t$;
 reset role;
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000bb';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000bb'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin
   begin perform public.regler_delai_paiement(1); raise exception 'ÉCHEC : un non-staff a changé le délai';
   exception when others then if sqlerrm like 'ÉCHEC%' then raise; end if;
@@ -28,7 +28,7 @@ reset role;
 
 -- 1. L'équipe ouvre avec 2 places
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin perform public.regler_inscriptions(true, 2, null); end $t$;
 reset role;
 
@@ -72,7 +72,7 @@ reset role;
 
 -- 3 bis. Allonger le délai ne fait pas revivre une inscription expirée (pas de dépassement du quota)
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin perform public.regler_delai_paiement(720); end $t$;
 reset role;
 do $t$ begin
@@ -80,7 +80,7 @@ do $t$ begin
     raise exception 'ÉCHEC : allonger le délai a réactivé une inscription expirée'; end if;
 end $t$;
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin perform public.regler_delai_paiement(48); end $t$;
 reset role;
 
@@ -99,7 +99,7 @@ reset role;
 
 -- 5. Une place de plus : « Un » peut déclarer et reprend la place
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin perform public.regler_inscriptions(true, 3, null); end $t$;
 reset role;
 set local role anon;
@@ -120,7 +120,7 @@ end $t$;
 
 -- 6 ter. Une inscription annulée par l'équipe ne peut pas être « redéclarée » payée
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin
   perform public.regler_inscriptions(true, 10, null);
   perform public.annuler_inscription((select id from public.inscriptions where nom = 'Quatre' and prenom = 'Deux'));
@@ -163,7 +163,7 @@ reset role;
 
 -- 6 bis. Une inscription payée (validée par l'équipe) garde sa place pour toujours
 set local role authenticated;
-set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd';
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000000dd'; set local request.jwt.aal = 'aal2';  -- équipe avec double authentification (037)
 do $t$ begin
   perform public.valider_paiement((select id from public.inscriptions where nom = 'Quatre' and prenom = 'Un'));
 end $t$;

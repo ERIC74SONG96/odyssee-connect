@@ -842,6 +842,42 @@ def main():
             echecs.append(f"visuel CMCI : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  visuel CMCI : « JE SERAI LÀ ! », bouton photo au centre, contact, logo, polices de l'affiche, image exportable ; les autres soirées gardent invité / invitée")
+        # Double authentification à la volée (037) : le serveur exige le code → fenêtre, code vérifié, action relancée ; « Annuler » n'exécute rien
+        erreurs.clear()
+        p11 = page.context.new_page(); p11.on("pageerror", lambda e: erreurs.append(str(e))); p11.route("**/js/config.js*", config_demo)
+        p11.add_init_script("""(() => { let v; Object.defineProperty(window, 'ODC_DATA', { configurable: true,
+          get() { return v; }, set(x) { const c = x.creer; x.creer = (...a) => { const d = c(...a); window.__D = d; return d; }; v = x; } }); })()""")
+        p11.goto(f"{URL}#accueil"); p11.wait_for_timeout(500)
+        p11.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()")
+        p11.goto(f"{URL}#admin"); p11.reload(); p11.wait_for_timeout(1800)
+        p11.evaluate("""(() => { const D = window.__D; window.__mfa = { codes: [], appels: 0, frais: false };
+          const vrai = D.majFonds.bind(D);
+          D.confirmerMfa = async (c) => { window.__mfa.codes.push(c); window.__mfa.frais = true; };
+          D.majFonds = async (...a) => { window.__mfa.appels++; if (!window.__mfa.frais) throw new Error('Cette action exige la double authentification (MFA).'); return vrai(...a); }; })()""")
+        p11.click('button[data-action="adm-onglet"][data-k="fonds"]'); p11.wait_for_timeout(500)
+        f11 = p11.locator('form[data-form="fonds"]')
+        f11.locator('[name=collecte]').fill('4321'); f11.locator('button[type=submit]').click(); p11.wait_for_timeout(700)
+        fenetre = p11.is_visible('.mfa-boite')
+        p11.fill('.mfa-boite input[name=code_mfa]', '12'); p11.click('.mfa-boite button[type=submit]'); p11.wait_for_timeout(200)
+        code_court = p11.is_visible('.mfa-boite') and p11.is_visible('.mfa-boite .erreur')
+        p11.fill('.mfa-boite input[name=code_mfa]', '123456'); p11.click('.mfa-boite button[type=submit]'); p11.wait_for_timeout(1500)
+        etat = p11.evaluate("(() => ({ ...window.__mfa, fenetre: !!document.querySelector('.mfa-boite'), collecte: (JSON.parse(localStorage.getItem('odc_demo_v1')).fonds || {}).collecte }))()")
+        # Annuler : rien n'est exécuté, message clair
+        p11.evaluate("(() => { window.__mfa.frais = false; window.__mfa.appels = 0; })()")
+        f11.locator('[name=collecte]').fill('9999'); f11.locator('button[type=submit]').click(); p11.wait_for_timeout(700)
+        p11.click('.mfa-boite [data-mfa-non]'); p11.wait_for_timeout(600)
+        annule = p11.evaluate("(() => ({ appels: window.__mfa.appels, fenetre: !!document.querySelector('.mfa-boite'), collecte: (JSON.parse(localStorage.getItem('odc_demo_v1')).fonds || {}).collecte, texte: document.body.innerText }))()")
+        p11.close()
+        if not fenetre or not code_court:
+            echecs.append(f"MFA : fenêtre absente ou code court accepté (fenêtre={fenetre}, contrôle={code_court})")
+        elif etat["codes"] != ["123456"] or etat["appels"] != 2 or etat["fenetre"] or etat["collecte"] != 4321:
+            echecs.append(f"MFA : code non vérifié ou action non relancée ({etat})")
+        elif annule["appels"] != 1 or annule["fenetre"] or annule["collecte"] != 4321 or "Action annulée" not in annule["texte"]:
+            echecs.append(f"MFA : « Annuler » mal géré ({ {k: annule[k] for k in ('appels', 'fenetre', 'collecte')} })")
+        elif erreurs:
+            echecs.append(f"MFA : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  double authentification : fenêtre de code, code vérifié puis action relancée une fois ; « Annuler » n'exécute rien")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
