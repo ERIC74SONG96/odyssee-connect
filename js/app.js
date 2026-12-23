@@ -168,6 +168,13 @@
       stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
     } catch (e) { /* hors ligne : on garde ce qui est sur l'appareil */ }
   }
+  // Même session pour l'équipe et le compte personnel : toute déconnexion passe par ici.
+  function oublierCompteLocal() {
+    S.cpt = null;
+    S.parts = S.parts.filter((p) => !p.compte); S.mes = S.mes.filter((m) => !m.compte); S.moi = S.mes[0] || null; S.billetEtat = {};
+    stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
+  }
+  window.ODC_OUBLIER_COMPTE = oublierCompteLocal;   // utilisé par l'espace organisateur (js/organisateur.js)
   async function quitterCompte() {
     try { await D.compteDeconnexion(); } catch (e) { /* déjà déconnecté */ }
     S.cpt = null; S.compteEquipe = null; S.staff = false;
@@ -3026,7 +3033,8 @@
     const h = location.hash.replace('#', '');
     // Lien d'invitation d'équipe (?invitation=…), y compris au retour de l'e-mail de confirmation.
     if (h === 'rejoindre' || (window.ODC_INVITATION && (!h || /access_token=|error_code=|type=/.test(h)))) { S.evContext = null; S.evOnglet = null; return 'rejoindre'; }
-    if (MDP && MDP.actif(h)) { S.evContext = null; S.evOnglet = null; return 'motdepasse'; }   // retour d'un lien d'invitation
+    if (MDP && MDP.actif(h)) { S.evContext = null; S.evOnglet = null; return 'motdepasse'; }
+    if (/(^|&)type=(signup|email_change|email)(&|$)/.test(h) || (/access_token=/.test(h) && !window.ODC_INVITATION)) { S.evContext = null; S.evOnglet = null; return 'profil'; }   // retour d'un lien d'invitation
     if (!h && !stockage.lire('odc_vu')) return 'bienvenue';
     // Lien personnel d'un billet : #billet/<référence>/<jeton> (à garder par la personne, ouvrable sur n'importe quel appareil).
     if (h.indexOf('billet/') === 0) {
@@ -3315,6 +3323,7 @@
     }
     else if (a === 'deconnexion-equipe') {
       try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ }
+      oublierCompteLocal();
       Object.assign(S, { staff: false, org: null, pointeur: undefined, compteEquipe: null, cre: null }); S.adm.ins = [];
       if (S.rej) Object.assign(S.rej, { compte: null, erreur: null, mauvaisCompte: false, mode: 'creer' });   // invitation : on repart du formulaire
       toast('Vous êtes déconnecté de l’espace de l’équipe'); rendre(false);
@@ -3366,7 +3375,7 @@
     }
     else if (a === 'scan') demarrerScan();
     else if (a === 'scan-pt') { clearTimeout(S.ptRelance); demarrerScan(surPointage); }
-    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
+    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); oublierCompteLocal(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
     else if (a === 'part-autre') { S.partFaite = null; rendre(false); }
     else if (a === 'partager-wa') {
       const e = S.evContext; if (!e || !e.slug) return;
@@ -3434,7 +3443,7 @@
       S.adm.anonConfirm = false;
       avecMfa(() => D.anonymiserInscriptions()).then((n) => { toast(`Coordonnées effacées pour ${n} inscription(s).`); admCharger(); }).catch((e) => { toast(e.message); majAdm(); });
     }
-    else if (a === 'deconnexion') { await D.deconnexion(); S.staff = false; S.adm.ins = []; S.org = null; S.pointeur = undefined; rendre(true); }
+    else if (a === 'deconnexion') { await D.deconnexion(); oublierCompteLocal(); S.staff = false; S.adm.ins = []; S.org = null; S.pointeur = undefined; rendre(true); }
     else if (a === 'csv') csv(b.dataset.k);
     else if (a === 'reessayer-liste' && ['groupes', 'contenus', 'impact'].includes(b.dataset.cle)) { const k = b.dataset.cle; S[k + 'Err'] = null; S[k + 'Charge'] = false; rendre(false); }
     else if (a === 'recharger-confirmation') { S.consult = null; rendre(false); }
@@ -3801,6 +3810,20 @@
     rendre(false);
     if (route() === 'admin' && S.staff) admCharger();
     if (route() === 'profil') majCompteEquipe();
+    if (D.surSession && !S.sessionSuivie) {
+      S.sessionSuivie = true;
+      D.surSession(async (ev) => {
+        if (ev === 'SIGNED_OUT') { if (S.cpt) { oublierCompteLocal(); rendre(false); } return; }
+        const avant = S.cpt;
+        if (avant && Date.now() - (S.cptLu || 0) < 30000) return;   // SIGNED_IN répété (retour sur l'onglet) : pas de relecture
+        S.cptLu = Date.now();
+        await lireCompte();
+        if (S.cpt && !S.cpt.profil && S.profil && S.profil.prenom && S.profil.nom) { try { await D.enregistrerMonProfil(S.profil); await lireCompte(); } catch (e) { /* profil incomplet */ } }
+        if (S.cpt && !avant && /(^|&)type=signup/.test(String(window.ODC_HASH_INITIAL || '').replace('#', ''))) {
+          window.ODC_HASH_INITIAL = ''; toast('Adresse confirmée : votre compte est prêt'); history.replaceState(null, '', location.pathname + '#profil'); rendre(true);
+        } else rendre(false);
+      });
+    }
     lireCompte().then(() => { if (['profil', 'inscriptions', 'compte', 'connexion', 'parametres'].includes(route()) || S.evOnglet === 'pass') rendre(false); });
     if (route() === 'resultats') chercherResultats('');
     chargerEtat();

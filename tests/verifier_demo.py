@@ -962,7 +962,14 @@ def main():
         p14.fill("form[data-form=compte-connexion] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-connexion] input[name=mdp]", "motdepasse45")
         p14.click("form[data-form=compte-connexion] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
         retrouve = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').some(p=>p.reference==='%s' && p.jeton && p.jeton.length===64)" % ref_avant)
-        compte_ok = bool(cpt_cree and ref_avant and vide_apres and retrouve)
+        # Déconnexion depuis l'accueil des invités : le compte et ses billets quittent aussi l'appareil
+        p14.goto(f"{URL}#event/cmci-nouvel-an-2027/pointage"); p14.wait_for_timeout(1000)
+        if p14.locator("button[data-action=pt-deconnexion]").count(): p14.click("button[data-action=pt-deconnexion]"); p14.wait_for_timeout(900)
+        else:
+            p14.evaluate("window.ODC_OUBLIER_COMPTE && window.ODC_OUBLIER_COMPTE()")
+        p14.goto(f"{URL}#profil"); p14.wait_for_timeout(900)
+        sortie_equipe = "awa@exemple.be" not in p14.inner_text("main")
+        compte_ok = bool(cpt_cree and ref_avant and vide_apres and retrouve and sortie_equipe)
         p14.goto(f"{URL}#creer"); p14.wait_for_timeout(900)
         creer_ok = p14.locator("form[data-form=cre-connexion]").count() == 1 and p14.locator("a[href='#partenariat']").count() >= 1
         p14.close()
@@ -975,7 +982,7 @@ def main():
         elif not (carte_gen and carte_pres and carte_10):
             echecs.append(f"cartes : générale sans 10 KM {carte_gen}, autour de moi {carte_pres}, carte du 10 KM {carte_10}")
         elif not compte_ok:
-            echecs.append(f"compte personnel : créé {cpt_cree}, billet {ref_avant}, retiré à la déconnexion {vide_apres}, retrouvé à la reconnexion {retrouve}")
+            echecs.append(f"compte personnel : créé {cpt_cree}, billet {ref_avant}, retiré à la déconnexion {vide_apres}, retrouvé à la reconnexion {retrouve}, sorti avec l'équipe {sortie_equipe}")
         elif not creer_ok:
             echecs.append("Créer un événement (#creer) : ni connexion ni demande d'espace proposées")
         elif erreurs:

@@ -87,7 +87,7 @@
       creerCommande: (f) => rpc('creer_commande', { p: f }),
       // Compte personnel du public (045) : e-mail + mot de passe, billets et courses sur tout appareil.
       compteCreer: async (email, mdp) => {
-        const { data, error } = await sb.auth.signUp({ email: String(email || '').trim(), password: mdp, options: { emailRedirectTo: location.origin + location.pathname + '#profil' } });
+        const { data, error } = await sb.auth.signUp({ email: String(email || '').trim(), password: mdp, options: { emailRedirectTo: location.origin + location.pathname } });
         if (error) throw erreur(/registered|exists/i.test(error.message) ? 'Un compte existe déjà avec cette adresse : connectez-vous.'
           : /weak|short|least|password/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.'
           : /disabled|not allowed/i.test(error.message) ? 'La création de comptes n’est pas encore ouverte. Réessayez bientôt.'
@@ -106,6 +106,7 @@
       rattacherMesCourses: () => rpc('rattacher_mes_courses'),
       supprimerMonCompte: async () => { await rpc('supprimer_mon_compte'); await sb.auth.signOut(); },
       compteDeconnexion: () => sb.auth.signOut(),
+      surSession: (cb) => { sb.auth.onAuthStateChange((ev) => { if (/SIGNED_IN|SIGNED_OUT|USER_UPDATED/.test(ev)) setTimeout(() => cb(ev), 0); }); },
       // Équipe
       connexion: async (email, mdp) => {
         const { error } = await sb.auth.signInWithPassword({ email, password: mdp });
@@ -585,11 +586,12 @@
           .forEach((i) => { c.courses.push({ reference: i.reference, prenom: i.prenom, telephone: i.telephone, statut: i.statut, distance: i.distance }); n++; }); ecrire(); return attendre(n); },
       supprimerMonCompte: async () => { const d = lire(); if (d.comptes) delete d.comptes[d.compteActif]; d.compteActif = null; ecrire(); return attendre(); },
       compteDeconnexion: async () => { lire().compteActif = null; ecrire(); },
+      surSession: () => {},
       connexion: async (email, mdp) => {
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
         lire().staff = true; ecrire(); return attendre(true);
       },
-      deconnexion: async () => { lire().staff = false; ecrire(); },
+      deconnexion: async () => { const d = lire(); d.staff = false; d.compteActif = null; ecrire(); },   // même session pour l'équipe et le compte personnel
       compteConnecte: async () => attendre(lire().staff ? 'demo@odyssee-env.org' : null),
       connexionCompte: async (email, mdp) => {
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');

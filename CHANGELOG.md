@@ -8,6 +8,13 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Revue 2 : 4 points urgents (23/12)
+- Lien de confirmation d'e-mail d'un compte : la personne arrive connectée sur son profil (« Adresse confirmée ») au lieu de l'écran « Choisir mon mot de passe » ; le profil gardé à la création est enregistré dans le compte ; redirection sans « # » pour que le lien soit bien lu.
+- Le compte est relu à chaque changement de session (confirmation, nouveau mot de passe, déconnexion ailleurs) : plus besoin de recharger.
+- Toute déconnexion (espace organisateur, accueil des invités, espace organisateurs) retire aussi le compte personnel et ses billets de l'appareil (même session).
+- Odyris : supabase-js 2.119.2 servi depuis Odyris (plus de CDN tiers ni de version flottante).
+- Cache de l'application : odc-v70.
+
 ### Accueil en direct (migration 046)
 - Odyris (espace organisation) : nouvel écran « Accueil en direct » : présents, inscrits, encore attendus, taux de présence et dernières arrivées, mis à jour toutes les 2 secondes pendant que l'accueil scanne au téléphone. Choix de l'événement (celui du jour par défaut).
 - Espace organisateur de l'application (onglet Tableau) : bloc « Accueil en direct », même mise à jour toutes les 2 secondes.
