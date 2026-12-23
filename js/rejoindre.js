@@ -13,7 +13,8 @@ window.ODC_REJOINDRE = function (x) {
   const CLE = 'odc_invitation';
   const ROLES = { owner: 'responsable', admin: 'administrateur', scanner: "chargé(e) de l'accueil des invités", lecteur: 'lecteur (consultation)' };
   const RAISONS = { invalide: "Ce lien d'invitation n'est pas valable. Vérifiez qu'il est complet ou demandez-en un nouveau.",
-    expiree: 'Ce lien a expiré. Demandez un nouveau lien à L\'Odyssée.', utilisee: 'Ce lien a déjà été utilisé.', annulee: 'Cette invitation a été annulée.' };
+    expiree: 'Ce lien a expiré. Demandez un nouveau lien à L\'Odyssée.', utilisee: 'Ce lien a déjà été utilisé.', annulee: 'Cette invitation a été annulée.',
+    reseau: "Impossible de vérifier l'invitation pour le moment : vérifiez votre connexion internet, puis réessayez. Le lien reste valable." };
 
   const lireJeton = () => { try { return sessionStorage.getItem(CLE); } catch (e) { return null; } };
   const oublier = () => { try { sessionStorage.removeItem(CLE); } catch (e) { /* stockage indisponible */ } };
@@ -30,7 +31,10 @@ window.ODC_REJOINDRE = function (x) {
       const s = await D.sessionCompte();            // revient de l'e-mail de confirmation : session ouverte ici
       r.compte = s ? s.email : null;
       if (r.compte && r.apercu.valide) await accepter(r);
-    } catch (err) { r.apercu = r.apercu || { valide: false, raison: 'invalide' }; r.erreur = err.message; }
+    } catch (err) {
+      // Une coupure réseau n'est pas un lien invalide : on le dit, et on propose de réessayer.
+      r.apercu = r.apercu || { valide: false, raison: 'reseau' }; r.erreur = err.message;
+    }
     if (route() === 'rejoindre') rendre(false);
   }
 
@@ -53,10 +57,11 @@ window.ODC_REJOINDRE = function (x) {
           <div class="info">${I.ok}<span>Votre compte ${esc(r.compte || '')} fait désormais partie de l'équipe de <b>${esc(f.organisation || '')}</b> comme <b>${esc(ROLES[f.role] || f.role)}</b>.</span></div>
           ${f.slug ? `<a class="btn j" href="#event/${encodeURIComponent(f.slug)}/organisateur">Ouvrir mon espace organisateur</a>
             ${f.role === 'scanner' || f.role === 'owner' || f.role === 'admin' ? `<a class="btn contour" href="#event/${encodeURIComponent(f.slug)}/pointage">Accueil des invités (scan)</a>` : ''}` : ''}
+          ${f.role === 'owner' || f.role === 'admin' ? `<a class="btn contour" href="https://odyris.odyssee-env.com/" target="_blank" rel="noopener">Gérer mon organisation dans Odyris</a>` : ''}
           <span class="note">Pour revenir plus tard : ouvrez l'événement dans l'appli, puis « Espace organisateur », et connectez-vous avec cet e-mail et votre mot de passe.</span>
         </div>`;
     }
-    if (!a.valide) return `${entete("Rejoindre l'équipe", 'accueil')}<div class="pad pile"><div class="info j">${I.info}<span>${esc(RAISONS[a.raison] || RAISONS.invalide)}</span></div></div>`;
+    if (!a.valide) return `${entete("Rejoindre l'équipe", 'accueil')}<div class="pad pile"><div class="info j">${I.info}<span>${esc(RAISONS[a.raison] || RAISONS.invalide)}</span></div>${a.raison === 'reseau' ? '<button class="btn" data-action="rej-reessayer">Réessayer</button>' : ''}</div>`;
     const titre = a.evenement && a.evenement.titre;
     const intro = `<div class="carte pile" style="gap:6px"><b>Vous avez reçu une invitation à rejoindre l'équipe</b>
         <span>${esc(a.organisation || '')}${titre ? ` · ${esc(titre)}` : ''}</span>
@@ -95,6 +100,7 @@ window.ODC_REJOINDRE = function (x) {
     const r = S.rej; if (!r) return false;
     if (a === 'rej-mode') { r.mode = r.mode === 'connexion' ? 'creer' : 'connexion'; r.erreur = null; rendre(false); return true; }
     if (a === 'rej-accepter') { accepter(r).then(() => rendre(false)); return true; }
+    if (a === 'rej-reessayer') { r.apercu = undefined; r.erreur = null; rendre(false); return true; }
     return false;
   }
 
