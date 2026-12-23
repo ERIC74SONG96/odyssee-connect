@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Deux cartes séparées (23/12)
+- Carte des événements (#carte, espace principal) : événements, actions et points de collecte de toutes les villes ; bouton « Autour de moi » qui classe les lieux par distance (position gardée sur l'appareil, jamais envoyée) ; événements sans coordonnées placés au centre de leur ville ; lien vers les événements en ligne. Plus de tracé ni de coureurs du 10 KM ici.
+- Carte du 10 KM (#suivi, dans l'espace de la course, onglet Programme) : tracé, départ, arrivée, ravitaillements, coureurs en direct et partage de position. Liens depuis le Programme, la page de la course et le Parcours.
+- Cache de l'application : odc-v65.
+
 ### « Créer un événement » utilisable (23/12)
 - Le lien « Créer un événement » (barre ordinateur, page Événements) ouvre une vraie page (#creer) : présentation, connexion des responsables, puis choix de leur organisation et création ; sans compte ou sans organisation, demande d'espace (Partenariat). Avant, il ouvrait la page de L'Odyssée sans possibilité de créer.
 - Cache de l'application : odc-v64.
