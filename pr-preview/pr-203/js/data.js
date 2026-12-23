@@ -106,7 +106,7 @@
       rattacherMesCourses: () => rpc('rattacher_mes_courses'),
       supprimerMonCompte: async () => { await rpc('supprimer_mon_compte'); await sb.auth.signOut(); },
       compteDeconnexion: () => sb.auth.signOut(),
-      surSession: (cb) => { sb.auth.onAuthStateChange((ev) => { if (/SIGNED_IN|SIGNED_OUT|USER_UPDATED/.test(ev)) setTimeout(() => cb(ev), 0); }); },
+      surSession: (cb) => { sb.auth.onAuthStateChange((ev, s) => { if (/SIGNED_IN|SIGNED_OUT|USER_UPDATED/.test(ev)) { const uid = s && s.user ? s.user.id : null; setTimeout(() => cb(ev, uid), 0); } }); },
       // Équipe
       connexion: async (email, mdp) => {
         const { error } = await sb.auth.signInWithPassword({ email, password: mdp });
