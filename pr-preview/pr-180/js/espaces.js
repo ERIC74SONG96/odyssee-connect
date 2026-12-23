@@ -10,7 +10,11 @@
  */
 window.ODC_ESPACES = function (x) {
   // Liens venus de l'organisateur : https: seulement (défense en profondeur, la base l'exige aussi).
-  const lienSurE = (u) => { const t = String(u == null ? '' : u).trim(); return /^https:\/\/[^\s]+$/i.test(t) ? t : '#'; };
+  const lienSurE = (u) => {
+    const t = String(u == null ? '' : u).trim();
+    try { const url = new URL(t); if (url.protocol === 'https:' && url.hostname && !url.username && !url.password && !/\s/.test(t)) return t; } catch (e) { /* invalide */ }
+    return '#';
+  };
   const { S, D, esc, entete, I, rendre, lienOnglet, passQR } = x;
 
   const TYPES = {
