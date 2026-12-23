@@ -14,6 +14,11 @@ concurrency:
   group: verifications-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+
+# Droits minimaux du jeton GitHub : lecture du dépôt seulement (revue zone 97).
+permissions:
+  contents: read
+
 jobs:
   javascript:
     name: Syntaxe JavaScript

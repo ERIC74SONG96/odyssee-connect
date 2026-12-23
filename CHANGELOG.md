@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Revue en 100 zones — lot 4 (23/12)
+- Migration 043 : quand une déclaration de paiement encore en vérification (inscription ou don) est corrigée avec un autre identifiant de transaction, l'ancienne est gardée dans `historique_declarations` (rapprochement Mobile Money, audit) au lieu d'être perdue (zones 18, 83).
+- Rejoindre une équipe : une coupure réseau n'est plus présentée comme un lien invalide (message clair et bouton « Réessayer ») ; un responsable ou administrateur qui rejoint son équipe voit le lien vers Odyris (zone 68).
+- GitHub Actions : droits minimaux du jeton (lecture seule) sur les workflows de vérification et de dépôt (zones 97, 98).
+- Cache de l'application : odc-v61.
+
 ### Revue en 100 zones — lot 3 (23/12)
 - Formations, groupes, impact : en cas d'échec du chargement, le message s'affiche avec un bouton « Réessayer » au lieu d'un « Chargement… » sans fin (zones 29, 42, 45).
 - Formulaires : un envoi déjà en cours ne peut plus être relancé (double clic, touche Entrée) (zone 62).
