@@ -293,6 +293,8 @@ begin
   perform 1 from public.organisations where id = p_org for update;
   if not found then raise exception 'Organisation introuvable'; end if;
   v_role := public._odyris_exiger_org(p_org);   -- droits revérifiés une fois le verrou obtenu
+  perform public._odyris_exiger_mfa_fraiche(15);  -- MFA encore fraîche après l'attente éventuelle
+  if not public._odyris_org_peut_attribuer(v_role, p_role) then raise exception 'Vous ne pouvez pas inviter avec ce rôle'; end if;
   if (select count(*) from public.invitations_equipe where organisation_id = p_org and utilisee_le is null and annulee_le is null and expire_le > now()) >= 20 then
     raise exception 'Trop d''invitations en attente : annulez-en avant d''en créer d''autres';
   end if;
@@ -316,6 +318,7 @@ begin
   perform public._odyris_exiger_mfa_fraiche(15);
   perform 1 from public.organisations where id = p_org for update;
   v_role := public._odyris_exiger_org(p_org);
+  perform public._odyris_exiger_mfa_fraiche(15);
   select role into v_inv from public.invitations_equipe
    where id = p_id and organisation_id = p_org and utilisee_le is null and annulee_le is null for update;
   if v_inv is null then raise exception 'Invitation introuvable ou déjà utilisée'; end if;
@@ -337,6 +340,7 @@ begin
   perform 1 from public.organisations where id = p_org for update;
   if not found then raise exception 'Organisation introuvable'; end if;
   v_role := public._odyris_exiger_org(p_org);   -- droits revérifiés une fois le verrou obtenu
+  perform public._odyris_exiger_mfa_fraiche(15);  -- MFA encore fraîche après l'attente éventuelle
   select role into v_actuel from public.membres_organisation where organisation_id = p_org and user_id = p_user for update;
   if v_actuel is null then raise exception 'Cette personne ne fait pas partie de l''équipe'; end if;
   if not public._odyris_org_peut_attribuer(v_role, v_actuel) or not public._odyris_org_peut_attribuer(v_role, p_role) then
@@ -361,6 +365,7 @@ begin
   perform 1 from public.organisations where id = p_org for update;
   if not found then raise exception 'Organisation introuvable'; end if;
   v_role := public._odyris_exiger_org(p_org);   -- droits revérifiés une fois le verrou obtenu
+  perform public._odyris_exiger_mfa_fraiche(15);  -- MFA encore fraîche après l'attente éventuelle
   select role into v_actuel from public.membres_organisation where organisation_id = p_org and user_id = p_user for update;
   if v_actuel is null then raise exception 'Cette personne ne fait pas partie de l''équipe'; end if;
   if not public._odyris_org_peut_attribuer(v_role, v_actuel) then raise exception 'Vous ne pouvez pas retirer cette personne'; end if;
