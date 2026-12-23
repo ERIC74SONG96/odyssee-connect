@@ -80,7 +80,7 @@ window.ODC_CREATION = function (x) {
       c.orgs = c.compte ? await D.mesOrganisations() : [];
       c.erreur = null;
     } catch (err) { c.orgs = []; c.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
-    if (S.orgPage && S.orgPage.mode === 'creer') rendre(false);
+    if (S.orgPage && (S.orgPage.mode === 'creer' || S.orgPage.mode === 'choix')) rendre(false);
   }
 
   function connexion(c, o) {
@@ -162,8 +162,42 @@ window.ODC_CREATION = function (x) {
     return formulaire(c, o, org);
   }
 
+  // ---------- « Créer un événement » (#creer) : point d'entrée général ----------
+  // Visiteur : explication + connexion + demande d'espace. Responsable connecté : ses organisations,
+  // chacune avec son bouton de création. Les droits restent vérifiés par la base à la création.
+  function vueChoix() {
+    const c = etat('__choix');
+    const tete = entete('Créer un événement', 'accueil');
+    if (c.compte === undefined) { charger(c); return `${tete}<p class="vide">Chargement…</p>`; }
+    const intro = `<div class="carte pile" style="gap:6px"><b>Publiez votre événement sur Odyssée Event-Connect</b>
+        <span class="note">Webinaire, conférence, atelier, forum, soirée… La page de l'événement est publiée tout de suite, avec les inscriptions, les billets QR et le pointage à l'entrée.</span></div>`;
+    const demande = `<div class="carte pile" style="gap:6px"><b>Votre organisation n'a pas encore d'espace ?</b>
+        <span class="note">Association, école, entreprise, club : L'Odyssée ouvre l'espace de votre organisation et vous remet un accès de responsable.</span>
+        <a class="btn contour" href="#partenariat">Demander l'espace de mon organisation</a></div>`;
+    if (!c.compte) {
+      return `${tete}<div class="pad pile">${intro}
+        <form data-form="cre-connexion" class="carte" novalidate>
+          <b>Vous êtes responsable d'une organisation ? Connectez-vous</b>
+          <label class="champ">E-mail<input name="email" type="email" required autocomplete="username"></label>
+          <label class="champ">Mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label>
+          <p class="erreur" role="alert">${c.erreur ? esc(c.erreur) : ''}</p>
+          <button class="btn" type="submit">Se connecter</button>
+        </form>
+        ${D.mode !== 'demo' ? '<a class="lien-equipe" href="#motdepasse-oubli">Mot de passe oublié ?</a>' : ''}
+        ${demande}</div>`;
+    }
+    const orgs = c.orgs || [];
+    return `${tete}<div class="pad pile">${intro}
+      ${c.erreur ? `<div class="info j">${I.info}<span>${esc(c.erreur)}</span></div>` : ''}
+      ${orgs.length ? `<b style="margin-top:4px">Pour quelle organisation ?</b>${orgs.map((o) => `<a class="carte lien-carte" href="#organisation/${encodeURIComponent(o.slug)}/creer">
+          <span class="pile" style="gap:2px"><b>${esc(o.nom)}</b><span class="note">Créer un événement</span></span><span style="color:var(--vert)">${I.plus}</span></a>`).join('')}`
+        : `<div class="info j">${I.info}<span>Le compte ${esc(c.compte)} n'est responsable d'aucune organisation pour le moment.</span></div>${demande}`}
+      <button class="btn contour" type="button" data-action="deconnexion-equipe">Changer de compte</button></div>`;
+  }
+
   function vue() {
     const p = S.orgPage || { slug: 'odyssee' };
+    if (p.mode === 'choix') return vueChoix();
     return p.mode === 'creer' ? vueCreer(p.slug) : vueOrganisation(p.slug);
   }
 

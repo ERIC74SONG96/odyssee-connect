@@ -938,6 +938,8 @@ def main():
         n_pc = p14.locator(".ex-carte").count(); villes = p14.eval_on_selector_all(".ex-lieu", "e => e.map(x => x.textContent).join(' | ')")
         p14.locator(".ex-carte").first.click(); p14.wait_for_timeout(800); h = p14.evaluate("location.hash")
         p14.set_viewport_size({"width": 400, "height": 860}); p14.wait_for_timeout(200); barre_mobile = p14.is_visible(".pc-barre")
+        p14.goto(f"{URL}#creer"); p14.wait_for_timeout(900)
+        creer_ok = p14.locator("form[data-form=cre-connexion]").count() == 1 and p14.locator("a[href='#partenariat']").count() >= 1
         p14.close()
         if not n_tout or n_q != 1 or types != ["Hackathon"] or not n_pc or "Yaoundé" not in villes:
             echecs.append(f"Trouver un événement : recherche ou filtres incorrects ({n_tout}, {n_q}, {types}, {n_pc}, {villes})")
@@ -945,6 +947,8 @@ def main():
             echecs.append(f"Trouver un événement : la carte n'ouvre pas l'événement ({h})")
         elif not barre or not onglets_haut or barre_mobile:
             echecs.append(f"Version ordinateur : barre {barre}, onglets en haut {onglets_haut}, barre visible sur téléphone {barre_mobile}")
+        elif not creer_ok:
+            echecs.append("Créer un événement (#creer) : ni connexion ni demande d'espace proposées")
         elif erreurs:
             echecs.append(f"Trouver un événement : erreur JavaScript : {erreurs[0]}")
         else:

@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### « Créer un événement » utilisable (23/12)
+- Le lien « Créer un événement » (barre ordinateur, page Événements) ouvre une vraie page (#creer) : présentation, connexion des responsables, puis choix de leur organisation et création ; sans compte ou sans organisation, demande d'espace (Partenariat). Avant, il ouvrait la page de L'Odyssée sans possibilité de créer.
+- Cache de l'application : odc-v64.
+
 ### Version ordinateur et « Trouver un événement » (23/12)
 - Sur un écran de 1 024 px et plus, l'appli s'affiche comme une plateforme d'événements : barre en haut (logo, recherche, « Trouver un événement », « Créer un événement », « Mon compte »), onglets sous la barre, pages centrées, listes en grille, page d'un événement avec l'affiche à gauche et les informations à droite, bouton d'inscription dans une barre fixe en bas. Le téléphone ne change pas.
 - Nouvelle page « Trouver un événement » (#explorer, aussi sur téléphone depuis « Événements ») : recherche (quoi), ville, type, période (à venir, tous, passés), cartes avec affiche, date, lieu et organisateur.
