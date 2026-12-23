@@ -409,7 +409,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     if (etatExport !== 'fini' || !complet) { toast("Export annulé : la liste a changé pendant le téléchargement. Relancez l'export."); rendre(false); return; }
     const l = (o.inscrits && o.inscrits.lignes) || [];
     // Protection contre l'injection de formules dans Excel : préfixer = + - @
-    const cel = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const cel = (v) => { let s = v == null ? '' : String(v); if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const entetes = ['Référence', 'Inscrit le', 'Prénom', 'Nom', 'Téléphone', 'E-mail', 'Personnes', 'Activité', 'Statut', 'Arrivée'];
     const lignes = l.map((p) => [p.reference, fmtDate(p.created_at, true), p.prenom, p.nom, p.telephone, p.email || '', p.personnes, p.activite || '',
       STATUTS[p.statut === 'annule' ? 'annule' : p.arrivee_le ? 'present' : 'inscrit'], p.arrivee_le ? fmtDate(p.arrivee_le, true) : ''].map(cel).join(';'));
