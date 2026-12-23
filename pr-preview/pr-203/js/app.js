@@ -160,10 +160,12 @@
     if (!S.cpt || !D.mesBillets || gen !== S.cptGen) return;
     try {
       const locaux = S.parts.filter((p) => p.jeton && !p.compte).slice(0, 20).map((p) => ({ reference: p.reference, jeton: p.jeton, prenom: p.prenom, personnes: p.personnes, evenement_id: p.evenement_id }));
-      if (locaux.length) await D.rattacherBillets(locaux);
+      const encore = () => gen === S.cptGen && !!S.cpt;   // session inchangée depuis le début
+      if (locaux.length) { await D.rattacherBillets(locaux); if (!encore()) return; }
       try { await D.rattacherMesCourses(); } catch (e) { /* adresse pas encore confirmée */ }
+      if (!encore()) return;
       const [billets, courses] = await Promise.all([D.mesBillets(), D.mesCourses()]);
-      if (gen !== S.cptGen || !S.cpt) return;   // compte changé ou déconnecté pendant la lecture
+      if (!encore()) return;   // compte changé ou déconnecté pendant la lecture
       for (const b of billets || []) {
         const ev = b.evenement || {}; const x = S.parts.find((p) => p.reference === b.reference);
         const ligne = { reference: b.reference, jeton: b.jeton || (x && x.jeton) || null, personnes: b.personnes || 1, prenom: b.prenom, evenement_id: ev.id || b.evenement_id, titre: ev.titre || '', compte: true };
@@ -3830,7 +3832,9 @@
         // Même compte, SIGNED_IN répété (retour sur l'onglet) dans les 30 s : pas de relecture.
         if (avant && uid && uid === S.cptUid && Date.now() - (S.cptLu || 0) < 30000) return;
         S.cptUid = uid || null; S.cptLu = Date.now();
+        const gen = S.cptGen;
         await lireCompte();
+        if (gen !== S.cptGen) return;   // session changée pendant la lecture
         if (S.cpt && !S.cpt.profil && S.profil && S.profil.prenom && S.profil.nom) { try { await D.enregistrerMonProfil(S.profil); await lireCompte(); } catch (e) { /* profil incomplet */ } }
         if (S.cpt && !avant && /(^|&)type=signup/.test(String(window.ODC_HASH_INITIAL || '').replace('#', ''))) {
           window.ODC_HASH_INITIAL = ''; toast('Adresse confirmée : votre compte est prêt'); history.replaceState(null, '', location.pathname + '#profil'); rendre(true);
