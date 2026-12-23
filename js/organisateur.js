@@ -464,7 +464,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     const act = async (fn) => { try { await fn(); o.confirme = null; await charger(o, 'tout'); } catch (err) { o.erreur = err.utilisateur ? err.message : 'Action impossible pour le moment.'; rendre(false); } };
     switch (a) {
       case 'org-actualiser': o.erreur = null; o.tableau = null; o.inscrits = null; o.stats = null; rendre(false); charger(o, 'tout'); return true;
-      case 'org-deconnexion': Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; S.staff = false; rendre(false); }); return true;
+      case 'org-deconnexion': if (window.ODC_OUBLIER_COMPTE) window.ODC_OUBLIER_COMPTE(); Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; S.staff = false; rendre(false); }); return true;
       case 'org-export': exporter(o); return true;
       case 'org-rapport': rapport(o); return true;
       case 'org-plus':

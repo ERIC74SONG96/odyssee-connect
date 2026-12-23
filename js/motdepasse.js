@@ -18,7 +18,10 @@ window.ODC_MOTDEPASSE = function (x) {
   const q = new URLSearchParams(location.search);   // flux PKCE : ?code=… (ou ?error=…)
   // Retour d'une confirmation d'inscription par invitation d'équipe : géré par js/rejoindre.js.
   const parInvitation = !!window.ODC_INVITATION && p.get('type') !== 'recovery';
-  const lien = !parInvitation && (p.get('access_token') || p.get('error_code') || /^(invite|recovery)$/.test(p.get('type') || '') || q.get('code') || q.get('error_code'))
+  // Confirmation d'adresse d'un compte personnel (045) ou changement d'e-mail : la personne a déjà
+  // un mot de passe ; l'application la connecte et l'envoie sur son profil (js/app.js).
+  const confirmationCompte = /^(signup|email_change|email)$/.test(p.get('type') || q.get('type') || '');
+  const lien = !parInvitation && !confirmationCompte && (p.get('access_token') || p.get('error_code') || /^(invite|recovery)$/.test(p.get('type') || '') || q.get('code') || q.get('error_code'))
     ? { type: p.get('type') || q.get('type') || '', erreur: p.get('error_code') || p.get('error') || q.get('error_code') || q.get('error') || null } : null;
 
   // Vrai tant que l'écran du mot de passe doit rester affiché (adresse encore
