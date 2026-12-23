@@ -103,7 +103,7 @@
       mesBillets: () => rpc('mes_billets'),
       mesCourses: () => rpc('mes_courses'),
       rattacherBillets: (l) => rpc('rattacher_billets', { p: l }),
-      rattacherCourse: (ref, tel) => rpc('rattacher_course', { p_reference: ref, p_telephone: tel }),
+      rattacherMesCourses: () => rpc('rattacher_mes_courses'),
       supprimerMonCompte: async () => { await rpc('supprimer_mon_compte'); await sb.auth.signOut(); },
       compteDeconnexion: () => sb.auth.signOut(),
       // Équipe
@@ -579,9 +579,9 @@
       mesCourses: async () => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); return attendre(c.courses.slice()); },
       rattacherBillets: async (l) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); let n = 0;
         (l || []).slice(0, 20).forEach((b) => { if (b.reference && b.jeton && !c.billets.some((x) => x.reference === b.reference)) { c.billets.push({ reference: b.reference, jeton: b.jeton, prenom: b.prenom, personnes: b.personnes || 1, evenement_id: b.evenement_id }); n++; } }); ecrire(); return attendre(n); },
-      rattacherCourse: async (ref, tel) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte');
-        const i = (d.inscriptions || []).find((x) => x.reference === String(ref || '').toUpperCase().trim() && chiffres(x.telephone) === chiffres(tel)); if (!i) throw erreur('Référence ou téléphone incorrect');
-        if (!c.courses.some((x) => x.reference === i.reference)) c.courses.push({ reference: i.reference, prenom: i.prenom, telephone: i.telephone, statut: i.statut, distance: i.distance }); ecrire(); return attendre(true); },
+      rattacherMesCourses: async () => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); let n = 0;
+        (d.inscriptions || []).filter((x) => (x.email || '').trim().toLowerCase() === d.compteActif && !c.courses.some((y) => y.reference === x.reference))
+          .forEach((i) => { c.courses.push({ reference: i.reference, prenom: i.prenom, telephone: i.telephone, statut: i.statut, distance: i.distance }); n++; }); ecrire(); return attendre(n); },
       supprimerMonCompte: async () => { const d = lire(); if (d.comptes) delete d.comptes[d.compteActif]; d.compteActif = null; ecrire(); return attendre(); },
       compteDeconnexion: async () => { lire().compteActif = null; ecrire(); },
       connexion: async (email, mdp) => {
