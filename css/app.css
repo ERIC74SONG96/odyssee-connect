@@ -490,6 +490,7 @@ img.dist-ico{width:40px;height:auto;object-fit:contain}
 .couches button i{width:10px;height:10px;border-radius:5px;background:#c9d1cc}
 .couches button[aria-pressed=true]{border-color:var(--c);color:var(--encre)}
 .couches button[aria-pressed=true] i{background:var(--c)}
+.legende-course{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--doux)}.legende-course span{display:flex;align-items:center;gap:6px}.legende-course i{width:12px;height:12px;border-radius:6px}
 .carte-boite{position:relative;margin:8px 16px 0;border-radius:18px;overflow:hidden;border:1px solid var(--ligne);box-shadow:var(--ombre)}
 .carte-zone{height:min(56vh,420px);background:#e8efe3}
 .carte-zone .plan{width:100%;height:100%;display:block}
