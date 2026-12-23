@@ -12,9 +12,16 @@
   // Outils
   // ---------------------------------------------------------------
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // Lien venu des données (organisateur, base) : seuls https: (et mailto: si permis) sont acceptés.
+  // Lien venu des données (organisateur, base) : seule une adresse https:// bien formée est acceptée.
   // esc() empêche l'injection HTML mais pas un « javascript: » ; on remplace tout autre protocole par « # ».
-  const lienSur = (u, mailto) => { const t = String(u == null ? '' : u).trim(); return /^https:\/\/[^\s]+$/i.test(t) || (mailto && /^mailto:[^\s]+$/i.test(t)) ? t : '#'; };
+  const lienSur = (u) => {
+    const t = String(u == null ? '' : u).trim();
+    try {
+      const url = new URL(t);
+      if (url.protocol === 'https:' && url.hostname && !url.username && !url.password && !/\s/.test(t)) return t;
+    } catch (e) { /* adresse invalide */ }
+    return '#';
+  };
   const fcfa = (n) => (Number(n) || 0).toLocaleString('fr-FR').replace(/ | /g, ' ') + ' FCFA';
   const dateFr = (d, h) => { try { return new Date(d).toLocaleDateString('fr-FR', h ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
   // Version du texte de consentement affiché à l'inscription (enregistrée avec chaque inscription)
@@ -1396,7 +1403,7 @@
         <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
     const officiel = off ? `<div class="info">${I.info}<span>${esc(off.candidature.texte)}</span></div>
-        <a class="btn" href="${esc(lienSur(off.candidature.lien, true))}" rel="noopener"${off.candidature.type === 'formulaire' ? ' target="_blank"' : ''}>${off.candidature.type === 'email' ? 'Écrire ma candidature' : 'Ouvrir le formulaire officiel'} ${I.fleche}</a>` : '';
+        <a class="btn" href="${esc(off.candidature.lien)}" rel="noopener"${off.candidature.type === 'formulaire' ? ' target="_blank"' : ''}>${off.candidature.type === 'email' ? 'Écrire ma candidature' : 'Ouvrir le formulaire officiel'} ${I.fleche}</a>` : '';
     const noteOff = off ? `<p class="note" style="margin:4px 0 0"><b>Important :</b> seule la candidature officielle ci-dessus compte pour la sélection. Le formulaire ci-dessous sert à rester informé dans l'application.</p>` : '';
     const insTab = officiel + noteOff + ((e.inscription === 'externe' && e.lien)
       ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(lienSur(e.lien))}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
