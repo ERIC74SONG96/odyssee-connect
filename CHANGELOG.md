@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Revue en 100 zones — lot 1 (23/12)
+- Liens venus des données (événements, groupes, formations, visio, organisations) : seuls `https:` (et `mailto:` pour une candidature) sont suivis, tout autre protocole (`javascript:`…) est neutralisé (zones 38, 45, 66).
+- Écran de confirmation : plus de « Félicitations » sans inscription vérifiée ; erreur réseau, inscription introuvable, paiement pas encore déclaré et inscription annulée ont chacun leur écran (zone 19).
+- Exports CSV : protection contre les formules renforcée (espaces en tête, tabulation, retour chariot) ; plus de copie automatique des données personnelles dans le presse-papiers (zone 56).
+- Cache de l'application : odc-v58.
+
 ### Odyris par organisation (23/12)
 - Une organisation cliente (CMCI, école, club…) se connecte à Odyris (même adresse) et ne voit que ses propres données, à ses couleurs et avec son logo : tableau de bord de tous ses événements, personnes (une fiche par numéro de téléphone, sur ses événements seulement, avec renvoi du billet et annulation), équipe, journal des actions.
 - Le responsable gère lui-même son équipe (inviter par lien, changer un rôle, retirer), sous double authentification récente ; un administrateur ne gère que l'accueil (scan) et les lecteurs ; personne ne modifie son propre accès ; le dernier responsable reste protégé.
