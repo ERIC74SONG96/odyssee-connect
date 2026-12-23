@@ -474,7 +474,8 @@ body.plein-ecran main{padding-bottom:0}
   #dossard-imprimable{position:absolute;left:0;top:0;width:100%;box-shadow:none;border:0}
   .tabs,.demo{display:none!important}
 }
-fieldset.ico-champ{align-items:center}
+fieldset.ico-champ,div.ico-champ{display:flex;align-items:center}
+div.ico-champ .i{height:auto}
 fieldset.ico-champ .i{height:auto}
 .ev-img.ev-motif svg{width:60px;height:60px}
 img.hero-coureur{width:118px;height:auto;margin-bottom:-4px}
@@ -738,3 +739,23 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 /* Le contenu reçoit le focus à chaque changement d'écran (lecteurs d'écran) : pas de cadre visible autour de toute la page */
 main#vue:focus{outline:none}
 @media (min-width:1024px) and (max-width:1199px){.pc-liens a[href="#explorer"]{display:none}.pc-marque span{display:none}}
+
+/* Revue plateforme, lot 5 (23/12) */
+.hero-course{width:100%;height:190px;object-fit:cover;object-position:50% 25%;border-radius:16px}
+.pad .compte span{color:var(--doux)}
+.pad .compte div{background:var(--carte);border:1px solid var(--ligne)}
+.lien-plus{font-weight:700;font-size:14px;display:inline-flex;align-items:center;min-height:44px}
+.tous-services{min-height:44px;display:flex;align-items:center;justify-content:flex-end}
+.ouv-passer{display:inline-flex;align-items:center;min-height:44px}
+.lien-equipe{display:flex;align-items:center;justify-content:center;min-height:44px;margin:0}
+.mp-lien,.carte a[href^="tel:"],.carte a[href^="mailto:"]{min-height:44px}
+.couches,.fil-filtres,.filtres-fil{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+@media (min-width:1024px){
+  .barre-acc{display:none}
+  .hub-cats{grid-template-columns:repeat(6,minmax(0,1fr))}
+  main>.pad.pile.hub-liste{max-width:none}
+  .hub-liste #hub-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;align-items:start}
+  .hub-liste #hub-res>:not(a):not(.carte){grid-column:1 / -1}
+  .grille-produits{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .hero-course{height:260px}
+}
