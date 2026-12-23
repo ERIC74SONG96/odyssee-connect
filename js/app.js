@@ -127,6 +127,7 @@
     evs: null, evFiltre: 'avenir', acFiltre: 'toutes', resDist: '10', resSexe: 'tous', resTout: false, rapport: false, insEtape: 1, insData: null, fmFiltre: 'tous', evSel: null, contSel: null,
     impact: null, groupes: null, contenus: null, quiz: null,
     profil: stockage.lire('odc_profil'),
+    cpt: undefined,   // compte personnel connecté (045) : { email, profil } ; null = pas connecté ; undefined = pas encore lu
     couches: { evenements: true, actions: true, points: true, coureurs: true }, points: null, suiviEtat: null, maPos: null,
     fil: null, filCat: '', coms: {}, comOuvert: null, pubApercu: null, pubPhoto: null,
     parts: stockage.lire('odc_parts') || [], cands: stockage.lire('odc_cands') || [], quizFaits: stockage.lire('odc_quiz') || {},
@@ -137,6 +138,42 @@
     adm: { onglet: 'tous', orgs: [], ins: [], dons: [], cmd: [], ben: [], ann: [], evs: [], par: [], cand: [], grs: [], cts: [], q: '', statut: '', dist: '' }
   };
   S.moi = S.mes[0] || null;
+
+  // Compte personnel : billets et courses retrouvés sur tout appareil (045).
+  // À la connexion, les billets et inscriptions déjà sur ce téléphone sont rattachés au compte,
+  // puis ceux du compte sont ajoutés ici (marqués « compte » : retirés de l'appareil à la déconnexion).
+  async function lireCompte() {
+    try { S.cpt = D.monCompte ? await D.monCompte() : null; } catch (e) { S.cpt = null; }
+    if (S.cpt && S.cpt.profil) { S.profil = Object.assign({}, S.profil || {}, S.cpt.profil); stockage.ecrire('odc_profil', S.profil); }
+    if (S.cpt) await synchroniserCompte();
+    return S.cpt;
+  }
+  async function synchroniserCompte() {
+    if (!S.cpt || !D.mesBillets) return;
+    try {
+      const locaux = S.parts.filter((p) => p.jeton && !p.compte).slice(0, 20).map((p) => ({ reference: p.reference, jeton: p.jeton, prenom: p.prenom, personnes: p.personnes, evenement_id: p.evenement_id }));
+      if (locaux.length) await D.rattacherBillets(locaux);
+      for (const m of S.mes.filter((x) => !x.compte && x.telephone).slice(0, 10)) { try { await D.rattacherCourse(m.reference, m.telephone); } catch (e) { /* déjà à un autre compte, ou introuvable */ } }
+      const [billets, courses] = await Promise.all([D.mesBillets(), D.mesCourses()]);
+      for (const b of billets || []) {
+        const ev = b.evenement || {}; const x = S.parts.find((p) => p.reference === b.reference);
+        const ligne = { reference: b.reference, jeton: b.jeton || (x && x.jeton) || null, personnes: b.personnes || 1, prenom: b.prenom, evenement_id: ev.id || b.evenement_id, titre: ev.titre || '', compte: true };
+        if (x) Object.assign(x, ligne); else S.parts.push(ligne);
+      }
+      for (const c of courses || []) {
+        const x = S.mes.find((m) => m.reference === c.reference);
+        if (x) x.compte = true; else S.mes.push({ reference: c.reference, telephone: c.telephone, prenom: c.prenom, compte: true });
+      }
+      S.parts = S.parts.slice(0, 50); S.mes = S.mes.slice(0, 10); S.moi = S.moi || S.mes[0] || null; S.billetEtat = {};
+      stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
+    } catch (e) { /* hors ligne : on garde ce qui est sur l'appareil */ }
+  }
+  async function quitterCompte() {
+    try { await D.compteDeconnexion(); } catch (e) { /* déjà déconnecté */ }
+    S.cpt = null; S.compteEquipe = null; S.staff = false;
+    S.parts = S.parts.filter((p) => !p.compte); S.mes = S.mes.filter((m) => !m.compte); S.moi = S.mes[0] || null; S.billetEtat = {};
+    stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
+  }
 
   function ajouterMoi(m) {
     S.mes = [m].concat(S.mes.filter((x) => x.reference !== m.reference)).slice(0, 10);
@@ -411,30 +448,51 @@
       </div>
     </section>`;
 
-  V.compte = () => `${entete('Créer un compte', 'bienvenue')}
+  V.compte = () => {
+    if (S.cpt) return `${entete('Mon compte', 'profil')}<div class="pad pile"><div class="info">${I.ok}<span>Vous êtes connecté avec <b>${esc(S.cpt.email)}</b>.</span></div><a class="btn" href="#profil">Aller à mon profil</a></div>`;
+    if (S.cptAttente) return `${entete('Confirmez votre adresse', 'bienvenue')}
+      <div class="pad pile"><div class="info">${I.enveloppe}<span>Un e-mail de confirmation vient d'être envoyé à <b>${esc(S.cptAttente)}</b>. Ouvrez le lien qu'il contient, puis connectez-vous : vos inscriptions vous suivront sur tous vos appareils.</span></div>
+        <a class="btn" href="#connexion">Se connecter</a></div>`;
+    const P = S.profil || {};
+    return `${entete('Créer un compte', 'bienvenue')}
     <div class="pad">
-      <form data-form="profil" novalidate>
-        <p class="note" style="margin:0">Votre profil sert à préremplir vos inscriptions, vos participations et vos attestations.</p>
-        <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name" value="${esc(S.profil ? S.profil.prenom : '')}"></label>
-        <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc(S.profil ? S.profil.nom : '')}"></label></div>
-        <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+237 … ou +32 …" value="${esc(S.profil ? S.profil.telephone : '')}"></label>
-        <label class="champ">Ville<input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Yaoundé, Bruxelles…" value="${esc(S.profil ? S.profil.ville : '')}"></label>
+      <form data-form="compte-creer" novalidate>
+        <p class="note" style="margin:0">Un compte pour retrouver vos événements, vos billets (QR codes) et vos inscriptions sur n'importe quel téléphone ou ordinateur.</p>
+        <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name" value="${esc(P.prenom || '')}"></label>
+        <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc(P.nom || '')}"></label></div>
+        <label class="champ">E-mail<input name="email" required type="email" maxlength="120" autocomplete="email"></label>
+        <label class="champ">Mot de passe <small>8 caractères au moins</small><input name="mdp" required type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
+        <label class="champ">Téléphone <small>facultatif, avec l'indicatif du pays</small><input name="telephone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …" value="${esc(P.telephone || '')}"></label>
+        <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…" value="${esc(P.ville || '')}"></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org).</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">Créer mon compte</button>
-        <div class="info">${I.info}<span>Votre compte est enregistré sur ce téléphone. La connexion depuis un autre appareil arrivera dans une prochaine version.</span></div>
+        <a class="btn contour" href="#connexion">J'ai déjà un compte : me connecter</a>
       </form>
     </div>`;
+  };
 
-  V.connexion = () => `${entete('Se connecter', 'bienvenue')}
+  V.connexion = () => S.cpt ? V.compte() : `${entete('Se connecter', 'bienvenue')}
     <div class="pad pile">
-      <p class="note" style="margin:0">Déjà inscrit aux 10 KM ? Retrouvez votre inscription avec votre référence (elle commence par ODY) et votre téléphone.</p>
-      <form data-form="retrouver" class="carte" novalidate>
-        <label class="champ">Référence<input name="reference" required placeholder="ODY-XXXXXX" maxlength="20" autocapitalize="characters" autocomplete="off"></label>
-        <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
+      <form data-form="compte-connexion" class="carte" novalidate>
+        <b>Mon compte</b>
+        <label class="champ">E-mail<input name="email" required type="email" maxlength="120" autocomplete="username"></label>
+        <label class="champ">Mot de passe<input name="mdp" required type="password" maxlength="72" autocomplete="current-password"></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">Se connecter</button>
+        ${D.mode !== 'demo' ? '<a class="lien-equipe" href="#motdepasse-oubli">Mot de passe oublié ?</a>' : ''}
       </form>
       <a class="btn contour" href="#compte">Pas encore de compte ? En créer un</a>
+      <details class="carte">
+        <summary><b>Inscrit au 10 KM sans compte ?</b></summary>
+        <p class="note">Retrouvez votre inscription avec sa référence (elle commence par ODY) et votre téléphone.</p>
+        <form data-form="retrouver" novalidate>
+          <label class="champ">Référence<input name="reference" required placeholder="ODY-XXXXXX" maxlength="20" autocapitalize="characters" autocomplete="off"></label>
+          <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
+          <p class="erreur" role="alert"></p>
+          <button class="btn contour" type="submit">Retrouver mon inscription</button>
+        </form>
+      </details>
     </div>`;
 
   V.course = () => {
@@ -1897,7 +1955,7 @@
         <label class="avatar2" title="Changer ma photo">${photo ? `<img src="${esc(photo)}" alt="Ma photo">` : `<span>${esc(prenom ? prenom.charAt(0).toUpperCase() : '?')}</span>`}
           <span class="crayon">${I.crayon}</span><input type="file" accept="image/*" data-photo hidden></label>
         <b>${prenom ? esc((nom ? nom + ' ' : '') + prenom) : 'Bienvenue'}</b>
-        <span>${S.profil || S.mes.length || S.parts.length ? 'Membre de la communauté Odyssée' : '<a href="#compte">Créer mon compte</a>'}</span>
+        <span>${S.cpt ? esc(S.cpt.email) : S.profil || S.mes.length || S.parts.length ? 'Profil gardé sur ce téléphone · <a href="#connexion">se connecter</a>' : '<a href="#compte">Créer mon compte</a> · <a href="#connexion">Se connecter</a>'}</span>
         ${prenom && S.compteEquipe ? '<span class="note">Profil membre gardé sur ce téléphone (inscriptions, badges) : il est distinct de votre compte d\'équipe ci-dessous.</span>' : ''}
       </div>
       <div class="pad" style="padding-top:6px">
@@ -1905,7 +1963,10 @@
         ${S.compteEquipe ? `<div class="carte pile" id="profil-equipe" style="margin-top:12px;gap:8px"><b>Espace de l'équipe</b>
           <span class="note">Connecté avec ${esc(S.compteEquipe)}</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="deconnexion-equipe">Se déconnecter</button></div>` : ''}
-        ${S.profil || S.moi || S.mes.length ? `<div class="carte pile" id="profil-sortie" style="margin-top:12px;gap:8px"><b>Quitter mon compte sur ce téléphone</b>
+        ${S.cpt ? `<div class="carte pile" id="profil-compte" style="margin-top:12px;gap:8px"><b>Mon compte</b>
+          <span class="note">Vos inscriptions et vos billets vous suivent sur tous vos appareils.</span>
+          <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="compte-sortir">Se déconnecter</button></div>` : ''}
+        ${!S.cpt && (S.profil || S.moi || S.mes.length) ? `<div class="carte pile" id="profil-sortie" style="margin-top:12px;gap:8px"><b>Quitter mon compte sur ce téléphone</b>
           <span class="note">Votre compte est gardé sur ce téléphone. En le quittant, votre profil, vos inscriptions et vos badges sont effacés de cet appareil. Gardez d'abord le lien de chaque billet (« Garder mon billet » dans l'événement) ; une inscription à la course se retrouve avec sa référence et votre téléphone.</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="effacer-local">Se déconnecter de ce téléphone</button></div>` : ''}
         ${(C.contact && (C.contact.email || C.contact.telephone)) ? `<div class="carte" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
@@ -1936,7 +1997,8 @@
     const tout = coureurs.concat(billets, cands);
     return `${entete('Mes inscriptions', 'profil')}
       <div class="pad pile">
-        ${tout.length ? tout.join('') : '<p class="vide">Aucune inscription sur ce téléphone pour le moment.</p>'}
+        ${tout.length ? tout.join('') : `<p class="vide">${S.cpt ? 'Aucune inscription pour le moment.' : 'Aucune inscription sur ce téléphone pour le moment.'}</p>`}
+        ${S.cpt ? '' : '<div class="info">' + I.info + '<span>Inscrit avec un compte sur un autre appareil ? <a href="#connexion">Connectez-vous</a> : vos billets et vos QR codes vous suivent.</span></div>'}
         <a class="btn" href="#evenements">Voir les événements</a>
       </div>`;
   };
@@ -1956,6 +2018,8 @@
   V.parametres = () => `${entete('Paramètres', 'profil')}
     <div class="pad pile">
       ${S.profil ? `<a class="carte lien-carte" href="#compte"><span class="pile" style="gap:2px"><b>Modifier mon compte</b><span class="note">${esc(S.profil.prenom)} ${esc(S.profil.nom)} · ${esc(S.profil.telephone)}</span></span><span>Modifier</span></a>` : '<a class="btn j" href="#compte">Créer mon compte</a>'}
+      ${S.cpt ? `<div class="carte pile" style="gap:8px"><b>Mon compte</b><span class="note">Connecté avec ${esc(S.cpt.email)}. Supprimer le compte efface votre profil ; vos inscriptions restent valables mais ne sont plus rattachées à un compte.</span>
+        <button class="btn ${S.cptSuppr ? 'rouge' : 'contour'} petit" style="align-self:flex-start" type="button" data-action="compte-supprimer">${S.cptSuppr ? 'Confirmer : supprimer définitivement mon compte' : 'Supprimer mon compte'}</button></div>` : ''}
       <div class="carte pile" style="gap:8px"><b>Mes données</b>
         <span class="note">Votre compte, vos inscriptions et vos badges sont gardés sur ce téléphone. La connexion depuis un autre appareil arrivera dans une prochaine version.</span>
         <button class="btn contour petit" style="align-self:flex-start" data-action="effacer-local">Effacer mes données de ce téléphone</button></div>
@@ -3163,6 +3227,13 @@
     else if (a === 'voir-point') { const p = (S.points || []).find((x) => x.id === b.dataset.id); if (p) toast([p.nom, TYPES_POINT[p.type], p.adresse, p.horaires].filter(Boolean).join(' · ')); }
     else if (a === 'partager-position') demarrerPosition();
     else if (a === 'carte-pres') positionAutour();
+    else if (a === 'compte-sortir') { quitterCompte().then(() => { toast('Vous êtes déconnecté'); location.hash = 'accueil'; rendre(true); }); }
+    else if (a === 'compte-supprimer') {
+      if (!S.cptSuppr) { S.cptSuppr = true; rendre(false); return; }
+      S.cptSuppr = false;
+      D.supprimerMonCompte().then(() => quitterCompte()).then(() => { toast('Compte supprimé'); location.hash = 'accueil'; rendre(true); })
+        .catch((e) => toast(e.message || 'Suppression impossible'));
+    }
     else if (a === 'stop-position') arreterPosition();
     else if (a === 'fil-cat') { S.filCat = b.dataset.k; S.fil = null; rendre(false); chargerFil(); }
     else if (a === 'aimer') {
@@ -3548,7 +3619,7 @@
         const don = 0; // Fonds retiré de l'application publique (décision du 23/12/2026)
         const P = S.insData || {};
         if (!P.nom) { S.insEtape = 1; rendre(true); return; }
-        const r = await D.creerInscription({
+        const r = await D.creerInscription({ lier_compte: !!S.cpt,
           nom: P.nom, prenom: P.prenom, telephone: P.telephone, email: P.email, date_naissance: P.date_naissance, sexe: P.sexe,
           distance: S.choix.distance, categorie: S.choix.categorie, urgence_nom: P.urgence_nom, urgence_tel: P.urgence_tel, consentement: true,
           consentement_parental: v.consentement_parental === 'on', consentement_version: CONSENTEMENT_VERSION, don,
@@ -3614,6 +3685,24 @@
         toast(`${n} temps importés${rejets.length ? ` · ${rejets.length} ligne(s) ignorée(s)` : ''}`);
         await admCharger();
         if (rejets.length) { const e2 = document.querySelector('form[data-form="import-resultats"] .erreur'); if (e2) e2.textContent = 'Lignes ignorées : ' + rejets.slice(0, 8).join(' | '); }
+      } else if (type === 'compte-creer') {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");
+        if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
+        if (v.telephone && !window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
+        if (!v.consentement) return echec('Cochez la case d’accord pour créer le compte.');
+        S.profil = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: (v.telephone || '').trim(), ville: (v.ville || '').trim() };
+        stockage.ecrire('odc_profil', S.profil); stockage.ecrire('odc_vu', true);
+        const r = await D.compteCreer(v.email, v.mdp);
+        if (r && r.session) {
+          await D.enregistrerMonProfil(S.profil); await lireCompte();
+          toast(`Bienvenue ${S.profil.prenom} !`); location.hash = 'profil';
+        } else { S.cptAttente = v.email.trim(); rendre(true); }
+      } else if (type === 'compte-connexion') {
+        await D.compteConnexion(v.email, v.mdp);
+        S.cptAttente = null; stockage.ecrire('odc_vu', true);
+        await lireCompte();
+        if (S.cpt && !S.cpt.profil && S.profil && S.profil.prenom && S.profil.nom) { try { await D.enregistrerMonProfil(S.profil); } catch (e) { /* profil incomplet */ } }
+        toast(S.profil && S.profil.prenom ? `Bonjour ${S.profil.prenom} !` : 'Connecté'); location.hash = 'profil';
       } else if (type === 'profil') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         S.profil = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: v.telephone.trim(), ville: (v.ville || '').trim() };
@@ -3637,11 +3726,11 @@
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         const e = S.evs.find((x) => x.id === S.evSel);
         // consentement : la case est obligatoire dans le formulaire ; le serveur en garde la date (033).
-        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message, consentement: !!v.consentement };
+        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message, consentement: !!v.consentement, lier_compte: !!S.cpt };
         let ref, jeton = null;
         if (D.creerBillet) { const b = await D.creerBillet(champs); ref = b.reference; jeton = b.jeton; } else ref = await D.creerParticipation(champs);
         const n = Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
-        S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '' }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
+        S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '', compte: !!S.cpt }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
         S.partFaite = S.evSel; chargerEtat();
         if (e && e.slug && S.evContext && S.evOnglet !== 'pass') location.hash = lienOnglet(e, 'pass'); else rendre(true);
       } else if (type === 'candidature') {
@@ -3712,6 +3801,7 @@
     rendre(false);
     if (route() === 'admin' && S.staff) admCharger();
     if (route() === 'profil') majCompteEquipe();
+    lireCompte().then(() => { if (['profil', 'inscriptions', 'compte', 'connexion', 'parametres'].includes(route()) || S.evOnglet === 'pass') rendre(false); });
     if (route() === 'resultats') chercherResultats('');
     chargerEtat();
     if (['accueil', 'fil'].includes(route())) { S.filCharge = true; chargerFil(); }

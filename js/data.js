@@ -85,6 +85,27 @@
       creerDon: async (f) => (await rpc('creer_don', { p: f }))[0],
       declarerDon: (ref, tel, op, tx) => rpc('declarer_don', { p_reference: ref, p_telephone: tel, p_operateur: op, p_transaction: tx }),
       creerCommande: (f) => rpc('creer_commande', { p: f }),
+      // Compte personnel du public (045) : e-mail + mot de passe, billets et courses sur tout appareil.
+      compteCreer: async (email, mdp) => {
+        const { data, error } = await sb.auth.signUp({ email: String(email || '').trim(), password: mdp, options: { emailRedirectTo: location.origin + location.pathname + '#profil' } });
+        if (error) throw erreur(/registered|exists/i.test(error.message) ? 'Un compte existe déjà avec cette adresse : connectez-vous.'
+          : /weak|short|least|password/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.'
+          : /disabled|not allowed/i.test(error.message) ? 'La création de comptes n’est pas encore ouverte. Réessayez bientôt.'
+          : /rate|seconds/i.test(error.message) ? 'Trop de tentatives : réessayez dans quelques minutes.' : 'Création du compte impossible. Réessayez.');
+        return { session: !!(data && data.session) };
+      },
+      compteConnexion: async (email, mdp) => {
+        const { error } = await sb.auth.signInWithPassword({ email: String(email || '').trim(), password: mdp });
+        if (error) throw erreur(/confirm/i.test(error.message) ? 'Confirmez d’abord votre adresse : ouvrez le lien reçu par e-mail.' : 'Adresse ou mot de passe incorrect.');
+      },
+      monCompte: async () => { const { data } = await sb.auth.getSession(); if (!data || !data.session) return null; return rpc('mon_compte'); },
+      enregistrerMonProfil: (p) => rpc('enregistrer_mon_profil', { p }),
+      mesBillets: () => rpc('mes_billets'),
+      mesCourses: () => rpc('mes_courses'),
+      rattacherBillets: (l) => rpc('rattacher_billets', { p: l }),
+      rattacherCourse: (ref, tel) => rpc('rattacher_course', { p_reference: ref, p_telephone: tel }),
+      supprimerMonCompte: async () => { await rpc('supprimer_mon_compte'); await sb.auth.signOut(); },
+      compteDeconnexion: () => sb.auth.signOut(),
       // Équipe
       connexion: async (email, mdp) => {
         const { error } = await sb.auth.signInWithPassword({ email, password: mdp });
@@ -482,7 +503,10 @@
           paiement_avant: new Date(Date.now() + delaiMs(d)).toISOString(),
           taille_tshirt: ['XS', 'S', 'M', 'L', 'XL', 'XXL'].includes(f.taille_tshirt) ? f.taille_tshirt : null
         };
-        d.inscriptions.push(ins); ecrire();
+        d.inscriptions.push(ins);
+        const cpt = f.lier_compte && d.compteActif && (d.comptes || {})[d.compteActif];
+        if (cpt) cpt.courses.push({ reference: ins.reference, prenom: ins.prenom, telephone: ins.telephone, statut: ins.statut, distance: ins.distance });
+        ecrire();
         return attendre({ reference: ins.reference, montant: ins.montant, don: ins.don });
       },
       consulter: async (ref, tel) => {
@@ -536,6 +560,30 @@
         d.commandes.push(c); ecrire();
         return attendre(c.reference);
       },
+      // Compte personnel (démonstration) : comptes gardés dans ce navigateur.
+      compteCreer: async (email, mdp) => {
+        const d = lire(); d.comptes = d.comptes || {}; const k = String(email || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(k)) throw erreur('Adresse e-mail invalide.');
+        if (String(mdp || '').length < 8) throw erreur('Mot de passe trop faible : au moins 8 caractères.');
+        if (d.comptes[k]) throw erreur('Un compte existe déjà avec cette adresse : connectez-vous.');
+        d.comptes[k] = { mdp, profil: null, billets: [], courses: [] }; d.compteActif = k; ecrire(); return attendre({ session: true });
+      },
+      compteConnexion: async (email, mdp) => {
+        const d = lire(); const k = String(email || '').trim().toLowerCase(); const c = (d.comptes || {})[k];
+        if (!c || c.mdp !== mdp) throw erreur('Adresse ou mot de passe incorrect.');
+        d.compteActif = k; ecrire(); return attendre();
+      },
+      monCompte: async () => { const d = lire(); const c = d.compteActif && (d.comptes || {})[d.compteActif]; return attendre(c ? { email: d.compteActif, profil: c.profil } : null); },
+      enregistrerMonProfil: async (p) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); c.profil = { prenom: p.prenom, nom: p.nom, telephone: p.telephone || null, ville: p.ville || null }; ecrire(); return attendre(); },
+      mesBillets: async () => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); return attendre(c.billets.map((b) => { const e = d.evenements.find((x) => x.id === b.evenement_id) || {}; return Object.assign({}, b, { evenement: { id: e.id, slug: e.slug, titre: e.titre, date_debut: e.date_debut } }); })); },
+      mesCourses: async () => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); return attendre(c.courses.slice()); },
+      rattacherBillets: async (l) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); let n = 0;
+        (l || []).slice(0, 20).forEach((b) => { if (b.reference && b.jeton && !c.billets.some((x) => x.reference === b.reference)) { c.billets.push({ reference: b.reference, jeton: b.jeton, prenom: b.prenom, personnes: b.personnes || 1, evenement_id: b.evenement_id }); n++; } }); ecrire(); return attendre(n); },
+      rattacherCourse: async (ref, tel) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte');
+        const i = (d.inscriptions || []).find((x) => x.reference === String(ref || '').toUpperCase().trim() && chiffres(x.telephone) === chiffres(tel)); if (!i) throw erreur('Référence ou téléphone incorrect');
+        if (!c.courses.some((x) => x.reference === i.reference)) c.courses.push({ reference: i.reference, prenom: i.prenom, telephone: i.telephone, statut: i.statut, distance: i.distance }); ecrire(); return attendre(true); },
+      supprimerMonCompte: async () => { const d = lire(); if (d.comptes) delete d.comptes[d.compteActif]; d.compteActif = null; ecrire(); return attendre(); },
+      compteDeconnexion: async () => { lire().compteActif = null; ecrire(); },
       connexion: async (email, mdp) => {
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
         lire().staff = true; ecrire(); return attendre(true);
@@ -846,7 +894,10 @@
       creerBillet: async (f) => {
         const ref = await moteur.creerParticipation(f);
         const b = new Uint8Array(32); crypto.getRandomValues(b); const jeton = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
-        const d = lire(); const p = d.participations.find((x) => x.reference === ref); p.jeton_demo = jeton; ecrire();
+        const d = lire(); const p = d.participations.find((x) => x.reference === ref); p.jeton_demo = jeton;
+        const cpt = f.lier_compte && d.compteActif && (d.comptes || {})[d.compteActif];
+        if (cpt) cpt.billets.push({ reference: ref, jeton, prenom: p.prenom, personnes: p.personnes || 1, evenement_id: p.evenement_id });
+        ecrire();
         return { reference: ref, jeton };
       },
       pointerBillet: async (code, evenement, tel4) => {
