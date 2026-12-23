@@ -119,6 +119,10 @@ do $t$ declare r jsonb; o uuid := '00000000-0000-0000-0000-00000041a000'; b uuid
   begin perform public.odyris_org_annuler_invitation(o, (select (x ->> 'id')::uuid from jsonb_array_elements(public.odyris_org_equipe(o) -> 'invitations') x where x ->> 'role' = 'admin'));
     raise exception 'ÉCHEC : admin annule l''invitation d''un admin';
   exception when raise_exception then if sqlerrm not like 'Vous ne pouvez pas%' then raise; end if; end;
+  r := public.odyris_org_equipe(o);
+  if exists (select 1 from jsonb_array_elements(r -> 'invitations') x where x ->> 'role' = 'admin' and x ->> 'email' is not null)
+     or not exists (select 1 from jsonb_array_elements(r -> 'invitations') x where x ->> 'role' = 'admin' and (x ->> 'reservee')::boolean)
+    then raise exception 'ÉCHEC : adresse réservée d''une invitation admin visible par un admin %', r; end if;
   perform public.odyris_org_inviter(o, 'lecteur');
   perform public.odyris_org_changer_role(o, '00000000-0000-0000-0000-0000000041a3', 'lecteur');
   begin perform public.odyris_org_changer_role(o, '00000000-0000-0000-0000-0000000041a3', 'admin'); raise exception 'ÉCHEC : admin promeut en admin';
@@ -161,6 +165,17 @@ do $t$ begin
   if (select organisation_id from public.odyris_journal where action = 'organisateur_liste_inscrits'
        and cible = '00000000-0000-0000-0000-000000410e01' order by at desc limit 1) <> '00000000-0000-0000-0000-00000041a000'
     then raise exception 'ÉCHEC : rattachement par l''événement'; end if;
+  -- La cible réelle prime : un détail « organisation » d'une autre organisation ne détourne pas la ligne
+  perform public._odyris_log('organisateur_modifier_espace', '00000000-0000-0000-0000-000000410e01',
+    jsonb_build_object('organisation', '00000000-0000-0000-0000-00000041b000'));
+  if (select organisation_id from public.odyris_journal where action = 'organisateur_modifier_espace'
+       and cible = '00000000-0000-0000-0000-000000410e01' order by at desc limit 1) <> '00000000-0000-0000-0000-00000041a000'
+    then raise exception 'ÉCHEC : rattachement détourné par les détails'; end if;
+  -- Fiche : personne tracée par empreinte, jamais le numéro en clair ; consultation du journal tracée
+  if exists (select 1 from public.odyris_journal where action = 'odyris_org_fiche' and (details::text like '%690410001%' or details ->> 'personne' is null))
+    then raise exception 'ÉCHEC : trace de la fiche'; end if;
+  if not exists (select 1 from public.odyris_journal where action = 'odyris_org_journal' and organisation_id = '00000000-0000-0000-0000-00000041a000')
+    then raise exception 'ÉCHEC : consultation du journal non tracée'; end if;
   perform public._odyris_log('valider_paiement', 'ODY-INCONNU', '{}'::jsonb);
   if (select organisation_id from public.odyris_journal where cible = 'ODY-INCONNU' limit 1) is not null then raise exception 'ÉCHEC : rattachement erroné'; end if;
   if has_table_privilege('authenticated', 'public.odyris_journal', 'insert') then raise exception 'ÉCHEC : journal modifiable'; end if;

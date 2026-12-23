@@ -13,7 +13,8 @@ Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull R
 - Le responsable gère lui-même son équipe (inviter par lien, changer un rôle, retirer), sous double authentification récente ; un administrateur ne gère que l'accueil (scan) et les lecteurs ; personne ne modifie son propre accès ; le dernier responsable reste protégé.
 - Le super-admin de L'Odyssée passe d'un espace à l'autre avec le sélecteur « Espace ».
 - Migration 041 : fonctions `odyris_org_*` (organisation revérifiée en base à chaque appel), colonne `organisation_id` du journal Odyris remplie automatiquement (événement, invitation, organisation, référence) et rattachement des anciennes lignes. Organisation suspendue : plus d'accès pour ses membres.
-- Tests : `verifier_041.sql` (cloisonnement entre organisations, rôles, MFA, journal, accès public refusé).
+- Revue ChatGPT + Gemini : la cible réelle prime sur les détails pour rattacher une ligne du journal ; opérations d'équipe sérialisées sur la ligne de l'organisation avec droits revérifiés après le verrou ; fiche bornée à 100 inscriptions et tracée par empreinte (jamais le numéro en clair) ; consultation du journal tracée ; adresse réservée d'une invitation visible seulement par qui peut gérer ce rôle ; index `participations (evenement_id, created_at)`.
+- Tests : `verifier_041.sql` (cloisonnement entre organisations, rôles, MFA, journal, accès public refusé) et `verifier_041_concurrence.sh` (retrait mutuel simultané de deux responsables : un seul passe).
 
 ### Course : acceptation du règlement tracée (23/12)
 - Migration 040 : l'inscription à la course exige l'acceptation du règlement (case « J'accepte le règlement… et je certifie être apte ») et enregistre sa date et sa version (`reglement_accepte_le`, `reglement_version`) ; la version doit être celle du règlement en vigueur, fixée côté serveur (`reglements_course`, une seule active). Une ancienne version de l'appli reçoit « Rechargez la page ».

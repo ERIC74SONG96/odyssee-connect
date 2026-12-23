@@ -21,7 +21,7 @@ const ORG_VUES = ['obord', 'opersonnes', 'oequipe', 'ojournal'];
 const LIB_ROLE_ORG = { owner: 'Responsable', admin: 'Administrateur', scanner: 'Accueil (scan)', lecteur: 'Lecteur', staff: "Équipe L'Odyssée" };
 const LIB_STATUT_ORG = { inscrit: 'Inscrit', present: 'Présent', absent: 'Absent', annule: 'Annulé', en_attente: 'En attente' };
 const LIB_ACTION_ORG = {
-  odyris_org_personnes: 'Liste des personnes consultée', odyris_org_fiche: 'Fiche consultée',
+  odyris_org_personnes: 'Liste des personnes consultée', odyris_org_fiche: 'Fiche consultée', odyris_org_journal: 'Journal consulté',
   odyris_org_inviter: 'Invitation créée', odyris_org_annuler_invitation: 'Invitation annulée',
   odyris_org_changer_role: 'Rôle modifié', odyris_org_retirer: "Retrait de l'équipe",
   organisateur_annuler_inscription: 'Inscription annulée', organisateur_renvoyer_billet: 'Billet renvoyé',
@@ -295,7 +295,7 @@ async function chargerOrgEquipe(invitation) {
     ${inv.length ? `<div class="grp-titre" style="margin-top:18px">Invitations en attente</div>
       ${inv.map((i, k) => `<div class="mbr"><div class="av">✉</div>
         <div class="who"><div class="nom">${echap(LIB_ROLE_ORG[i.role] || i.role)}</div>
-        <div class="mail">${i.email ? echap(i.email) + ' · ' : ''}expire le ${echap(dateCourte(i.expire_le))}</div></div>
+        <div class="mail">${i.email ? echap(i.email) + ' · ' : i.reservee ? 'adresse réservée · ' : ''}expire le ${echap(dateCourte(i.expire_le))}</div></div>
         ${i.annulable ? `<button class="btn-retirer" data-oinv="${k}">Annuler</button>` : ''}</div>`).join('')}` : ''}`;
   const box = el('oequipe-contenu');
   const copier = box.querySelector('[data-copier]');

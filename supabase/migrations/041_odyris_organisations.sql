@@ -38,13 +38,9 @@ language plpgsql stable security definer set search_path = public as $$
 declare v uuid; u text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
         k text;
 begin
-  -- 1. Organisation explicite
-  k := p_details ->> 'organisation';
-  if k ~ u then select id into v from public.organisations where id = k::uuid; if v is not null then return v; end if; end if;
-  -- 2. Événement explicite
-  k := p_details ->> 'evenement';
-  if k ~ u then select organisation_id into v from public.evenements where id = k::uuid; if v is not null then return v; end if; end if;
-  -- 3. Cible : événement, invitation, organisation, activité
+  -- La cible réelle (relations en base) prime sur les détails : un détail « organisation »
+  -- erroné ne peut pas rattacher l'action d'un client au journal d'un autre.
+  -- 1. Cible : événement, invitation, organisation, activité
   if p_cible ~ u then
     select organisation_id into v from public.evenements where id = p_cible::uuid;            if v is not null then return v; end if;
     select organisation_id into v from public.invitations_equipe where id = p_cible::uuid;    if v is not null then return v; end if;
@@ -52,12 +48,17 @@ begin
     select e.organisation_id into v from public.activites a join public.evenements e on e.id = a.evenement_id where a.id = p_cible::uuid;
     if v is not null then return v; end if;
   end if;
-  -- 4. Cible : référence d'une participation à un événement d'organisation
+  -- 2. Cible : référence d'une participation à un événement d'organisation
   if p_cible is not null and char_length(p_cible) <= 40 then
     select e.organisation_id into v from public.participations p join public.evenements e on e.id = p.evenement_id
      where p.reference = upper(btrim(p_cible));
     if v is not null then return v; end if;
   end if;
+  -- 3. À défaut : événement puis organisation indiqués dans les détails
+  k := p_details ->> 'evenement';
+  if k ~ u then select organisation_id into v from public.evenements where id = k::uuid; if v is not null then return v; end if; end if;
+  k := p_details ->> 'organisation';
+  if k ~ u then select id into v from public.organisations where id = k::uuid; if v is not null then return v; end if; end if;
   return null;
 end $$;
 revoke all on function public._odyris_org_de_ligne(text, jsonb) from public, anon, authenticated;
@@ -80,6 +81,9 @@ create trigger odyris_journal_org before insert on public.odyris_journal
 -- Rattachement unique des lignes existantes (relance sans effet : seules les lignes sans organisation).
 update public.odyris_journal j set organisation_id = public._odyris_org_de_ligne(j.cible, j.details)
  where j.organisation_id is null and public._odyris_org_de_ligne(j.cible, j.details) is not null;
+
+-- Les écrans d'une organisation lisent ses participations par événement.
+create index if not exists participations_evenement_idx on public.participations (evenement_id, created_at desc);
 
 -- ---------- 2. Droits ----------------------------------------------------
 -- Rôle de l'utilisateur connecté dans l'organisation, pour Odyris :
@@ -202,17 +206,21 @@ returns jsonb language plpgsql volatile security definer set search_path = publi
 declare v_role text := public._odyris_exiger_org(p_org); v_ops jsonb;
 begin
   if coalesce(p_cle, '') !~ '^[0-9]{6,15}$' then raise exception 'Personne introuvable'; end if;
-  select jsonb_agg(jsonb_build_object('reference', x.reference, 'evenement_id', e.id, 'evenement', e.titre, 'slug', e.slug,
-           'activite', a.titre, 'statut', x.statut, 'date', x.created_at, 'arrivee_le', x.arrivee_le,
-           'personnes', x.personnes, 'billet', x.jeton_hash is not null, 'nom', x.nom, 'prenom', x.prenom,
-           'telephone', x.telephone, 'email', x.email) order by x.created_at desc)
-    into v_ops
-    from public.participations x
-    join public.evenements e on e.id = x.evenement_id and e.organisation_id = p_org
-    left join public.activites a on a.id = x.activite_id
-   where public._chiffres(x.telephone) = p_cle;
+  -- Les 100 inscriptions les plus récentes (réponse bornée).
+  select jsonb_agg(q.o order by q.d desc) into v_ops
+    from (select x.created_at as d, jsonb_build_object('reference', x.reference, 'evenement_id', e.id, 'evenement', e.titre, 'slug', e.slug,
+                   'activite', a.titre, 'statut', x.statut, 'date', x.created_at, 'arrivee_le', x.arrivee_le,
+                   'personnes', x.personnes, 'billet', x.jeton_hash is not null, 'nom', x.nom, 'prenom', x.prenom,
+                   'telephone', x.telephone, 'email', x.email) as o
+            from public.participations x
+            join public.evenements e on e.id = x.evenement_id and e.organisation_id = p_org
+            left join public.activites a on a.id = x.activite_id
+           where public._chiffres(x.telephone) = p_cle
+           order by x.created_at desc limit 100) q;
   if v_ops is null then raise exception 'Personne introuvable'; end if;
-  perform public._odyris_log('odyris_org_fiche', p_org::text, jsonb_build_object('organisation', p_org, 'role', v_role));
+  -- Trace la personne consultée sans écrire son numéro en clair dans le journal.
+  perform public._odyris_log('odyris_org_fiche', p_org::text,
+    jsonb_build_object('organisation', p_org, 'role', v_role, 'personne', left(public._empreinte(p_cle), 16)));
   return jsonb_build_object('cle', p_cle, 'operations', v_ops);
 end $$;
 revoke all on function public.odyris_org_fiche(uuid, text) from public, anon, authenticated;
@@ -220,9 +228,10 @@ grant execute on function public.odyris_org_fiche(uuid, text) to authenticated;
 
 -- ---------- 6. Journal de l'organisation ---------------------------------
 create or replace function public.odyris_org_journal(p_org uuid, p_limite integer default 200)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare v_role text := public._odyris_exiger_org(p_org);
 begin
-  perform public._odyris_exiger_org(p_org);
+  perform public._odyris_log('odyris_org_journal', p_org::text, jsonb_build_object('organisation', p_org, 'role', v_role));
   return coalesce((select jsonb_agg(jsonb_build_object('at', j.at, 'acteur', j.acteur_nom, 'action', j.action,
                      'cible', j.cible, 'aal', j.aal) order by j.at desc)
                      from (select * from public.odyris_journal where organisation_id = p_org
@@ -257,7 +266,10 @@ begin
                  'modifiable', m.user_id <> auth.uid() and public._odyris_org_peut_attribuer(v_role, m.role))
                  order by array_position(array['owner','admin','scanner','lecteur'], m.role), u.email)
                from public.membres_organisation m join auth.users u on u.id = m.user_id where m.organisation_id = p_org), '[]'::jsonb),
-    'invitations', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'role', i.role, 'email', i.email,
+    'invitations', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'role', i.role,
+                 -- adresse réservée : seulement pour qui peut gérer ce rôle
+                 'email', case when public._odyris_org_peut_attribuer(v_role, i.role) then i.email end,
+                 'reservee', i.email is not null,
                  'expire_le', i.expire_le, 'annulable', public._odyris_org_peut_attribuer(v_role, i.role)) order by i.created_at desc)
                from public.invitations_equipe i
               where i.organisation_id = p_org and i.utilisee_le is null and i.annulee_le is null and i.expire_le > now()), '[]'::jsonb));
@@ -276,7 +288,11 @@ begin
   if v_email is not null and (v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' or char_length(v_email) > 254) then raise exception 'Adresse e-mail invalide'; end if;
   if coalesce(p_jours, 7) not between 1 and 30 then raise exception 'Durée de validité : 1 à 30 jours'; end if;
   if not exists (select 1 from public.organisations where id = p_org and statut = 'active') then raise exception 'Organisation suspendue'; end if;
-  perform pg_advisory_xact_lock(hashtext('odyris-org-equipe:' || p_org::text));
+  -- Même ordre de verrouillage partout (ligne de l'organisation, puis membre), comme le
+  -- déclencheur _garder_un_responsable : les opérations d'équipe sont sérialisées.
+  perform 1 from public.organisations where id = p_org for update;
+  if not found then raise exception 'Organisation introuvable'; end if;
+  v_role := public._odyris_exiger_org(p_org);   -- droits revérifiés une fois le verrou obtenu
   if (select count(*) from public.invitations_equipe where organisation_id = p_org and utilisee_le is null and annulee_le is null and expire_le > now()) >= 20 then
     raise exception 'Trop d''invitations en attente : annulez-en avant d''en créer d''autres';
   end if;
@@ -298,6 +314,8 @@ returns void language plpgsql volatile security definer set search_path = public
 declare v_role text := public._odyris_exiger_org(p_org); v_inv text;
 begin
   perform public._odyris_exiger_mfa_fraiche(15);
+  perform 1 from public.organisations where id = p_org for update;
+  v_role := public._odyris_exiger_org(p_org);
   select role into v_inv from public.invitations_equipe
    where id = p_id and organisation_id = p_org and utilisee_le is null and annulee_le is null for update;
   if v_inv is null then raise exception 'Invitation introuvable ou déjà utilisée'; end if;
@@ -314,7 +332,11 @@ declare v_role text := public._odyris_exiger_org(p_org); v_actuel text;
 begin
   perform public._odyris_exiger_mfa_fraiche(15);
   if p_user is null or p_user = auth.uid() then raise exception 'Vous ne pouvez pas modifier votre propre accès'; end if;
-  perform pg_advisory_xact_lock(hashtext('odyris-org-equipe:' || p_org::text));
+  -- Même ordre de verrouillage partout (ligne de l'organisation, puis membre), comme le
+  -- déclencheur _garder_un_responsable : les opérations d'équipe sont sérialisées.
+  perform 1 from public.organisations where id = p_org for update;
+  if not found then raise exception 'Organisation introuvable'; end if;
+  v_role := public._odyris_exiger_org(p_org);   -- droits revérifiés une fois le verrou obtenu
   select role into v_actuel from public.membres_organisation where organisation_id = p_org and user_id = p_user for update;
   if v_actuel is null then raise exception 'Cette personne ne fait pas partie de l''équipe'; end if;
   if not public._odyris_org_peut_attribuer(v_role, v_actuel) or not public._odyris_org_peut_attribuer(v_role, p_role) then
@@ -334,7 +356,11 @@ declare v_role text := public._odyris_exiger_org(p_org); v_actuel text;
 begin
   perform public._odyris_exiger_mfa_fraiche(15);
   if p_user is null or p_user = auth.uid() then raise exception 'Vous ne pouvez pas retirer votre propre accès'; end if;
-  perform pg_advisory_xact_lock(hashtext('odyris-org-equipe:' || p_org::text));
+  -- Même ordre de verrouillage partout (ligne de l'organisation, puis membre), comme le
+  -- déclencheur _garder_un_responsable : les opérations d'équipe sont sérialisées.
+  perform 1 from public.organisations where id = p_org for update;
+  if not found then raise exception 'Organisation introuvable'; end if;
+  v_role := public._odyris_exiger_org(p_org);   -- droits revérifiés une fois le verrou obtenu
   select role into v_actuel from public.membres_organisation where organisation_id = p_org and user_id = p_user for update;
   if v_actuel is null then raise exception 'Cette personne ne fait pas partie de l''équipe'; end if;
   if not public._odyris_org_peut_attribuer(v_role, v_actuel) then raise exception 'Vous ne pouvez pas retirer cette personne'; end if;
