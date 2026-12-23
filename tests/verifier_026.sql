@@ -102,7 +102,7 @@ do $t$ declare w record; j jsonb; r jsonb; begin
   begin perform public.org_creer_evenement('00000000-0000-0000-0000-00000026a000', '{}'::jsonb); raise exception 'ÉCHEC : anonyme crée';
   exception when insufficient_privilege then null; end;
   -- Inscription puis lien
-  r := public.creer_billet(jsonb_build_object('evenement_id', w.id, 'prenom', 'Ines', 'nom', 'Visio', 'telephone', '+32470002601'));
+  r := public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id', w.id, 'prenom', 'Ines', 'nom', 'Visio', 'telephone', '+32470002601'));
   insert into t26 values ('jeton', r ->> 'jeton'), ('ref', r ->> 'reference');
   if public.lien_visio_participant(w.id, repeat('a', 64)) ->> 'lien' is not null then raise exception 'ÉCHEC : faux jeton'; end if;
   if public.lien_visio_participant(w.id, 'pas un jeton') ->> 'lien' is not null then raise exception 'ÉCHEC : jeton mal formé'; end if;
