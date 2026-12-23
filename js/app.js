@@ -647,7 +647,7 @@
           <span class="note">Réf. ${esc(x.reference)}${x.retire ? ' · dossard retiré' : ''}</span>
           <svg class="d2-bandes" viewBox="0 0 360 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 L0 18 L150 46 Z" fill="#0b4d2c"/><path d="M120 46 L360 6 L360 26 L230 46 Z" fill="#f7c51e"/><path d="M250 46 L360 28 L360 46 Z" fill="#c62828"/></svg>
         </div>
-        <button class="btn clair" data-action="pdf">${I.telecharger} Télécharger (PDF)</button>
+        <button class="btn clair" data-action="pdf">${I.telecharger} Imprimer ou enregistrer en PDF</button>
         ${oublier}
       </div>`;
   };
@@ -1138,9 +1138,14 @@
   const quand = (e) => e.date_texte || (e.date_debut ? dateFr(e.date_debut) + (e.date_fin && e.date_fin !== e.date_debut ? ' au ' + dateFr(e.date_fin) : '') : 'Date à confirmer');
 
   async function chargerListe(cle, fn) {
-    try { S[cle] = await fn(); } catch (e) { S[cle + 'Err'] = e.message; }
+    try { S[cle] = await fn(); S[cle + 'Err'] = null; } catch (e) { S[cle + 'Err'] = (e && e.message) || 'erreur réseau'; }
     rendre(false);
   }
+  // Pendant un chargement : « Chargement… » ; après un échec : le message et un bouton Réessayer
+  // (au lieu d'un « Chargement… » qui ne finit jamais).
+  const attente = (cle) => S[cle + 'Err']
+    ? `<div class="pile" style="gap:8px"><p class="vide" style="margin:0">Chargement impossible : ${esc(S[cle + 'Err'])}</p><button class="btn contour petit" style="align-self:center" data-action="reessayer-liste" data-cle="${esc(cle)}">Réessayer</button></div>`
+    : '<p class="vide">Chargement…</p>';
 
   const BANNIERES = { course: ['#0b4d2c', '#f7c51e'], hackathon: ['#1d4f80', '#f7c51e'], forum: ['#5b3f99', '#f7c51e'], atelier: ['#0b4d2c', '#fdf1c4'],
     collecte: ['#0b4d2c', '#f7c51e'], reboisement: ['#2f7a46', '#e7f3dc'], recyclage: ['#1f6b5a', '#dcf0ec'], sensibilisation: ['#7a5b00', '#fdf1c4'], autre: ['#0b4d2c', '#e3f1e6'] };
@@ -1582,7 +1587,7 @@
 
   V.impact = () => {
     const m = S.impact;
-    if (!m) { if (!S.impactCharge) { S.impactCharge = true; chargerListe('impact', D.impact); } return `${entete('Notre impact', 'actions')}<p class="vide">Chargement…</p>`; }
+    if (!m) { if (!S.impactCharge) { S.impactCharge = true; chargerListe('impact', D.impact); } return `${entete('Notre impact', 'actions')}${attente('impact')}`; }
     const nb = (v) => Number(v || 0).toLocaleString('fr-FR');
     const lignes = [
       [fmtKg(m.dechets_kg), 'de déchets collectés', I.feuille], [nb(m.arbres), 'arbres plantés', I.arbre],
@@ -1662,7 +1667,7 @@
     const l = S.groupes || [];
     return `${entete('Groupes locaux', 'communaute')}
       <div class="pad pile">
-        ${!S.groupes ? '<p class="vide">Chargement…</p>' : l.length ? l.map((g) => `<div class="carte pile" style="gap:6px"><span class="note">${esc(g.ville)}</span><b>${esc(g.nom)}</b>${g.description ? `<span class="note">${esc(g.description)}</span>` : ''}${g.lien ? `<a class="btn petit" href="${esc(lienSur(g.lien))}" rel="noopener" style="align-self:flex-start">Rejoindre le groupe</a>` : ''}</div>`).join('')
+        ${!S.groupes ? attente('groupes') : l.length ? l.map((g) => `<div class="carte pile" style="gap:6px"><span class="note">${esc(g.ville)}</span><b>${esc(g.nom)}</b>${g.description ? `<span class="note">${esc(g.description)}</span>` : ''}${g.lien ? `<a class="btn petit" href="${esc(lienSur(g.lien))}" rel="noopener" style="align-self:flex-start">Rejoindre le groupe</a>` : ''}</div>`).join('')
           : `<p class="vide">Les groupes locaux seront annoncés ici.</p><a class="btn contour" href="#ambassadeurs">Lancer un groupe dans ma ville</a>`}
         <div class="info">${I.info}<span>Les forums de discussion arriveront dans une prochaine version. En attendant, les groupes locaux servent de lieu d'échange.</span></div>
       </div>`;
@@ -1754,7 +1759,7 @@
       <div class="pad pile">
         <p style="margin:0;color:var(--doux)">Guides pratiques, vidéos et quiz pour agir au quotidien. Réussissez un quiz pour obtenir votre attestation.</p>
         ${segments('fmFiltre', [['tous', 'Tout'], ['guide', 'Guides'], ['video', 'Vidéos'], ['quiz', 'Quiz']])}
-        ${!S.contenus ? '<p class="vide">Chargement…</p>' : l.length ? l.map((c) => `<button type="button" class="carte ev" data-action="ouvrir-contenu" data-id="${esc(c.id)}">
+        ${!S.contenus ? attente('contenus') : l.length ? l.map((c) => `<button type="button" class="carte ev" data-action="ouvrir-contenu" data-id="${esc(c.id)}">
           <span class="vignette v-ev">${c.type === 'quiz' ? I.coupe : c.type === 'video' ? I.lecture : I.livre}</span>
           <span class="pile" style="gap:2px;flex:1;text-align:left"><span class="note">${lib[c.type]}${c.theme ? ' · ' + esc(c.theme) : ''}${S.quizFaits[c.id] ? ` · ${S.quizFaits[c.id].score}/${S.quizFaits[c.id].total}` : ''}</span><b>${esc(c.titre)}</b>${c.resume ? `<span class="note">${esc(c.resume)}</span>` : ''}</span>
           <span aria-hidden="true" style="color:var(--vert);font-size:22px">›</span></button>`).join('') : '<p class="vide">Les premiers contenus arrivent bientôt.</p>'}
@@ -1801,7 +1806,7 @@
     return [
       ['Coureur solidaire', 'Inscrit à une course', S.mes.length > 0],
       ['Éco-citoyen', 'A participé à une action', S.parts.length > 0],
-      ['Cœur généreux', 'A fait un don au Fonds', !!(S.don && S.don.etape === 'fait')],
+      ['Cœur généreux', 'A déclaré un don au Fonds', !!(S.don && S.don.etape === 'fait')],
       ['Esprit vert', 'A réussi un quiz', Object.values(S.quizFaits).some((q) => q.score / q.total >= 0.7)],
       ['Engagé', 'Bénévole, ambassadeur ou porteur de projet', S.cands.length > 0 || !!S.benevoleFait]
     ];
@@ -3110,8 +3115,11 @@
     else if (a === 'quiz-recommencer') { S.quiz = null; rendre(true); }
     else if (a === 'effacer-local') {
       if (b.dataset.confirme !== '1') { b.dataset.confirme = '1'; b.textContent = 'Confirmer : tout effacer de ce téléphone'; return; }
-      ['odc_mes', 'odc_moi', 'odc_don', 'odc_parts', 'odc_cands', 'odc_quiz', 'odc_profil', 'odc_vu', 'odc_photo'].forEach((k) => stockage.effacer(k));
-      Object.assign(S, { profil: null, mes: [], moi: null, don: null, parts: [], cands: [], quizFaits: {}, consult: null, benevoleFait: null });
+      if (carteEtat.suivi) await arreterPosition();   // partage de position arrêté avant d'annoncer l'effacement
+      // Toutes les données de l'appli sur ce téléphone (y compris l'identifiant d'appareil et les préférences du visuel)
+      ['odc_mes', 'odc_moi', 'odc_don', 'odc_parts', 'odc_cands', 'odc_quiz', 'odc_profil', 'odc_vu', 'odc_photo', 'odc_genre_visuel', 'odc_appareil'].forEach((k) => stockage.effacer(k));
+      try { Object.keys(sessionStorage).filter((k) => /^odc_/.test(k)).forEach((k) => sessionStorage.removeItem(k)); } catch (e) { /* stockage indisponible */ }
+      Object.assign(S, { profil: null, mes: [], moi: null, don: null, parts: [], cands: [], quizFaits: {}, consult: null, benevoleFait: null, cadre: null, billetEtat: {} });
       toast('Vous êtes déconnecté : données effacées de ce téléphone'); rendre(true);
     }
     else if (a === 'ev-nouveau') { S.adm.evEdit = 'nouveau'; majAdm(); window.scrollTo(0, 0); }
@@ -3205,6 +3213,7 @@
     }
     else if (a === 'deconnexion') { await D.deconnexion(); S.staff = false; S.adm.ins = []; S.org = null; S.pointeur = undefined; rendre(true); }
     else if (a === 'csv') csv(b.dataset.k);
+    else if (a === 'reessayer-liste' && ['groupes', 'contenus', 'impact'].includes(b.dataset.cle)) { const k = b.dataset.cle; S[k + 'Err'] = null; S[k + 'Charge'] = false; rendre(false); }
     else if (a === 'recharger-confirmation') { S.consult = null; rendre(false); }
     else if (a === 'refus') { S.adm.refus = b.dataset.id; document.getElementById('adm-liste').innerHTML = admVerification(); }
     else if (a === 'refus-non') { S.adm.refus = null; document.getElementById('adm-liste').innerHTML = admVerification(); }
@@ -3347,6 +3356,7 @@
   document.addEventListener('submit', async (ev) => {
     const f = ev.target; const type = f.dataset.form; if (!type) return;
     ev.preventDefault();
+    if (f.classList.contains('charge')) return;   // envoi déjà en cours : pas de double soumission (Entrée, double clic)
     const err = f.querySelector('.erreur'); const btn = f.querySelector('[type=submit]');
     const v = Object.fromEntries(new FormData(f));
     const echec = (m) => { if (err) err.textContent = m; if (btn) btn.disabled = false; f.classList.remove('charge'); };

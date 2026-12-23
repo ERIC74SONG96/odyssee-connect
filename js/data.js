@@ -828,6 +828,7 @@
         d.participations.unshift(p); ecrire(); return attendre(p.reference);
       },
       creerParticipation: async (f) => {
+        if (!['true', 'on', '1', 'oui', 'yes'].includes(String(f.consentement).toLowerCase())) throw erreur("Votre accord pour la transmission de vos coordonnées à l'organisateur est obligatoire");
         const d = lire(); const ev = d.evenements.find((e) => e.id === f.evenement_id && e.publie);
         if (!ev) throw erreur('Événement introuvable');
         if (ev.inscription !== 'participation') throw erreur("L'inscription à cet événement se fait ailleurs");
@@ -854,7 +855,7 @@
         const m = /^ODC\|B\|([0-9a-f]{64})\|?$/.exec(c);
         if (m) { p = d.participations.find((x) => x.jeton_demo === m[1] && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.jeton_demo === m[1]); }
         let manuel = false;
-        if (!m && /^PAR-[A-Z0-9]{4,12}$/i.test(c)) { manuel = true; p = d.participations.find((x) => x.reference === c.toUpperCase() && x.evenement_id === evenement); autre = !p && d.participations.some((x) => x.reference === c.toUpperCase()); }
+        if (!m && /^PAR-[A-Z0-9]{4,12}$/i.test(c)) { manuel = true; p = d.participations.find((x) => x.reference === c.toUpperCase() && x.evenement_id === evenement); autre = false; }   // saisie manuelle : pas d'indication « autre événement » (042)
         let res;
         const t4 = chiffres(tel4 || ''); d.essais = d.essais || {};
         if (manuel && p && (d.essais[p.id] || 0) >= 5) res = 'bloque';
