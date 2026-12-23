@@ -9,6 +9,8 @@
  * Gemini) : app.js lui passe ses outils et ne fait que le brancher.
  */
 window.ODC_ESPACES = function (x) {
+  // Liens venus de l'organisateur : https: seulement (défense en profondeur, la base l'exige aussi).
+  const lienSurE = (u) => { const t = String(u == null ? '' : u).trim(); return /^https:\/\/[^\s]+$/i.test(t) ? t : '#'; };
   const { S, D, esc, entete, I, rendre, lienOnglet, passQR } = x;
 
   const TYPES = {
@@ -58,7 +60,7 @@ window.ODC_ESPACES = function (x) {
     let action = '';
     if (fait) action = `<div class="info">${I.ok}<span>Inscription enregistrée. Référence : <b>${esc(fait)}</b>${a.en_ligne ? '. Le lien de connexion vous sera communiqué par l\'organisateur.' : ''}</span></div>`;
     else if (a.mode_inscription === 'course') action = `<a class="btn j" href="#course">S'inscrire ${I.fleche}</a>`;
-    else if (a.mode_inscription === 'externe' && a.lien_inscription) action = `<a class="btn contour" href="${esc(a.lien_inscription)}" rel="noopener" target="_blank">S'inscrire sur le site de l'organisateur ${I.fleche}</a>`;
+    else if (a.mode_inscription === 'externe' && a.lien_inscription) action = `<a class="btn contour" href="${esc(lienSurE(a.lien_inscription))}" rel="noopener" target="_blank">S'inscrire sur le site de l'organisateur ${I.fleche}</a>`;
     else if (a.mode_inscription === 'participation') {
       action = complet ? '<p class="note" style="margin:0">Complet</p>'
         : (S.espAct === a.id ? formulaire(a, esp) : `<button class="btn" type="button" data-action="esp-inscrire" data-id="${esc(a.id)}">S'inscrire</button>`);
@@ -95,7 +97,7 @@ window.ODC_ESPACES = function (x) {
     const accueilRetour = lienOnglet(evl).slice(1);
     const org = esp.organisation;
     const apropos = `<div class="carte pile" style="gap:8px">${esp.resume ? `<b>${esc(esp.resume)}</b>` : ''}${esp.description ? `<p style="margin:0;white-space:pre-line">${esc(esp.description)}</p>` : ''}
-          <p class="note" style="margin:0">Organisé par ${esc(org.nom)}${org.site_web ? ` · <a href="${esc(org.site_web)}" rel="noopener" target="_blank">site web</a>` : ''}</p></div>`;
+          <p class="note" style="margin:0">Organisé par ${esc(org.nom)}${org.site_web ? ` · <a href="${esc(lienSurE(org.site_web))}" rel="noopener" target="_blank">site web</a>` : ''}</p></div>`;
     const pied = '<p class="note" style="text-align:center;margin:6px 0 0">Espace propulsé par Odyssée Event-Connect</p>';
     if (onglet === 'programme') {
       return `${entete('Programme', accueilRetour, esp.titre)}
@@ -107,7 +109,7 @@ window.ODC_ESPACES = function (x) {
           <div class="carte pile" style="gap:10px"><b>Faire grandir la communauté</b>
             <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(esp.titre)}.</span>
             <button class="btn" type="button" data-action="partager-ev">${I.partage} Partager l'événement</button>
-            ${org.site_web ? `<a class="btn contour" href="${esc(org.site_web)}" rel="noopener" target="_blank">Site de ${esc(org.nom)} ${I.fleche}</a>` : ''}
+            ${org.site_web ? `<a class="btn contour" href="${esc(lienSurE(org.site_web))}" rel="noopener" target="_blank">Site de ${esc(org.nom)} ${I.fleche}</a>` : ''}
           </div>
           <div class="carte pile" style="gap:6px"><b>Organisé par</b><span>${esc(org.nom)}</span></div>
           <a class="lien-equipe" href="${lienOnglet(evl, 'organisateur')}">Espace organisateur</a>

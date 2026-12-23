@@ -12,6 +12,9 @@
   // Outils
   // ---------------------------------------------------------------
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Lien venu des données (organisateur, base) : seuls https: (et mailto: si permis) sont acceptés.
+  // esc() empêche l'injection HTML mais pas un « javascript: » ; on remplace tout autre protocole par « # ».
+  const lienSur = (u, mailto) => { const t = String(u == null ? '' : u).trim(); return /^https:\/\/[^\s]+$/i.test(t) || (mailto && /^mailto:[^\s]+$/i.test(t)) ? t : '#'; };
   const fcfa = (n) => (Number(n) || 0).toLocaleString('fr-FR').replace(/ | /g, ' ') + ' FCFA';
   const dateFr = (d, h) => { try { return new Date(d).toLocaleDateString('fr-FR', h ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
   // Version du texte de consentement affiché à l'inscription (enregistrée avec chaque inscription)
@@ -537,21 +540,27 @@
   V.confirmation = () => {
     if (!S.moi) { location.hash = 'dossard'; return ''; }
     const x = S.consult;
-    if (!x) { consulterMoi().then(() => route() === 'confirmation' && rendre(false)); return `${entete('Inscription confirmée', 'accueil')}<p class="vide">Chargement…</p>`; }
+    if (!x) { consulterMoi().then(() => route() === 'confirmation' && rendre(false)); return `${entete('Mon inscription', 'accueil')}<p class="vide">Chargement…</p>`; }
+    // Jamais de « Félicitations » sans inscription vérifiée : erreur réseau, inscription introuvable,
+    // paiement pas encore déclaré ou inscription annulée ont chacun leur écran.
+    if (x.erreur) return `${entete('Mon inscription', 'accueil')}<div class="pad pile"><div class="info">${I.info}<span>Impossible de vérifier votre inscription pour le moment (${esc(x.erreur)}). Vérifiez votre connexion.</span></div><button class="btn" data-action="recharger-confirmation">Réessayer</button><a class="btn clair" href="#dossard">Retrouver mon dossard</a></div>`;
+    if (x.introuvable) return `${entete('Mon inscription', 'accueil')}<div class="pad pile"><p class="vide">Inscription introuvable. Elle a peut-être été annulée ou a expiré.</p><a class="btn" href="#dossard">Retrouver mon dossard</a></div>`;
+    if (x.statut === 'en_attente') { location.hash = 'paiement'; return ''; }
+    if (x.statut === 'annule') return `${entete('Mon inscription', 'accueil')}<div class="pad pile"><div class="info">${I.info}<span>Cette inscription (${esc(x.reference)}) a été annulée. Contactez l'organisation si c'est une erreur.</span></div><a class="btn" href="#course">Retour à la course</a></div>`;
     const d = distance(x.distance);
     const debut = new Date(C.evenement.depart);
     const fmt = (t) => t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const agenda = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(C.evenement.nom + ' · ' + d.km)
       + '&dates=' + fmt(debut) + '/' + fmt(new Date(debut.getTime() + 4 * 3600e3)) + '&location=' + encodeURIComponent(C.evenement.lieu)
       + '&details=' + encodeURIComponent('Dossard : référence ' + x.reference + '. Date provisoire.');
-    return `${entete('Inscription confirmée', 'accueil')}
+    return `${entete(x.statut === 'paye' ? 'Inscription confirmée' : 'Paiement en vérification', 'accueil')}
       ${etapes(4)}
       <div class="pad pile" style="align-items:stretch">
         <div class="bravo">
           <svg class="confettis" viewBox="0 0 300 70" aria-hidden="true">${[[20,30,'#c62828',20],[48,12,'#f7c51e',-30],[70,44,'#0b4d2c',45],[230,14,'#c62828',-20],[256,40,'#f7c51e',30],[280,20,'#0b4d2c',-45],[96,18,'#f7c51e',15],[204,50,'#0b4d2c',60]].map(([x0, y0, c, r]) => `<rect x="${x0}" y="${y0}" width="12" height="5" rx="2" fill="${c}" transform="rotate(${r} ${x0} ${y0})"/>`).join('')}</svg>
           <span class="bravo-ok">${I.ok}</span>
-          <h2>Félicitations !</h2>
-          <p>Votre inscription au ${esc(C.evenement.nom)} est ${x.statut === 'paye' ? 'confirmée' : 'enregistrée'}.</p>
+          <h2>${x.statut === 'paye' ? 'Félicitations !' : 'Merci !'}</h2>
+          <p>Votre inscription au ${esc(C.evenement.nom)} est ${x.statut === 'paye' ? 'confirmée' : 'enregistrée : le paiement déclaré est en cours de vérification'}.</p>
         </div>
         <div class="recap-liste">
           <span>${I.personne}<b>${esc(x.prenom)} ${esc(x.nom)}</b></span>
@@ -1251,7 +1260,7 @@
     return `<div class="carte pile visio" style="gap:8px">
         <b>Webinaire en ligne</b><span class="note">${esc(quand(e))}</span>
         <button class="btn j" type="button" data-action="rejoindre-visio" data-id="${esc(e.id)}">${I.fleche} Rejoindre le webinaire</button>
-        ${v && v.lien ? `<span class="note">Si rien ne s'ouvre : <a href="${esc(v.lien)}" target="_blank" rel="noopener noreferrer">ouvrir le lien de connexion</a>.</span>` : ''}
+        ${v && v.lien ? `<span class="note">Si rien ne s'ouvre : <a href="${esc(lienSur(v.lien))}" target="_blank" rel="noopener noreferrer">ouvrir le lien de connexion</a>.</span>` : ''}
         ${v && v.message ? `<div class="info j">${I.info}<span>${esc(v.message)}</span></div>` : ''}
       </div>`;
   }
@@ -1387,10 +1396,10 @@
         <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
     const officiel = off ? `<div class="info">${I.info}<span>${esc(off.candidature.texte)}</span></div>
-        <a class="btn" href="${esc(off.candidature.lien)}" rel="noopener"${off.candidature.type === 'formulaire' ? ' target="_blank"' : ''}>${off.candidature.type === 'email' ? 'Écrire ma candidature' : 'Ouvrir le formulaire officiel'} ${I.fleche}</a>` : '';
+        <a class="btn" href="${esc(lienSur(off.candidature.lien, true))}" rel="noopener"${off.candidature.type === 'formulaire' ? ' target="_blank"' : ''}>${off.candidature.type === 'email' ? 'Écrire ma candidature' : 'Ouvrir le formulaire officiel'} ${I.fleche}</a>` : '';
     const noteOff = off ? `<p class="note" style="margin:4px 0 0"><b>Important :</b> seule la candidature officielle ci-dessus compte pour la sélection. Le formulaire ci-dessous sert à rester informé dans l'application.</p>` : '';
     const insTab = officiel + noteOff + ((e.inscription === 'externe' && e.lien)
-      ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(e.lien)}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
+      ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(lienSur(e.lien))}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
       : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>${off ? 'Pré-inscription enregistrée. N\'oublie pas d\'envoyer ta candidature officielle ci-dessus.' : 'Candidature envoyée ! L\'équipe te recontacte.'}</span></div>` : form));
     const contenu = {
       presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0"><b>90 jours</b> pour transformer une idée en solution pour la ville durable.</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}${infosOfficielles(off)}`,
@@ -1401,7 +1410,7 @@
       inscription: insTab
     }[onglet] || '';
     const bouton = (e.inscription === 'externe' && e.lien)
-      ? `<a class="btn j" href="${esc(e.lien)}" rel="noopener">S'inscrire au Hackathon ${I.fleche}</a>`
+      ? `<a class="btn j" href="${esc(lienSur(e.lien))}" rel="noopener">S'inscrire au Hackathon ${I.fleche}</a>`
       : `<button class="btn j" type="button" data-action="segment" data-cle="ongletHack" data-v="inscription">S'inscrire au Hackathon ${I.fleche}</button>`;
     const metaDL = `<span>${I.cal}<span>${esc(quand(e))}</span></span>${lieu ? `<span>${I.lieu}<span>${esc(lieu)}</span></span>` : ''}`;
     const heroBloc = hero
@@ -1470,7 +1479,7 @@
     const enLigne = estEnLigne(e);
     let action = '';
     if (e.inscription === 'course20km') action = `<a class="btn j" href="#course">S'inscrire à la course</a>`;
-    else if (e.inscription === 'externe' && e.lien) action = `<a class="btn" href="${esc(e.lien)}" rel="noopener">S'inscrire sur le site de l'événement</a>`;
+    else if (e.inscription === 'externe' && e.lien) action = `<a class="btn" href="${esc(lienSur(e.lien))}" rel="noopener">S'inscrire sur le site de l'événement</a>`;
     else if (e.inscription === 'participation' && !fini) {
       if (S.partFaite === e.id) action = e.rubrique === 'action'
         ? `<div class="info">${I.ok}<span>C'est noté ! Référence <span class="ref">${esc(deja ? deja.reference : '')}</span>. L'équipe vous contactera avant l'action.</span></div>`
@@ -1646,7 +1655,7 @@
     const l = S.groupes || [];
     return `${entete('Groupes locaux', 'communaute')}
       <div class="pad pile">
-        ${!S.groupes ? '<p class="vide">Chargement…</p>' : l.length ? l.map((g) => `<div class="carte pile" style="gap:6px"><span class="note">${esc(g.ville)}</span><b>${esc(g.nom)}</b>${g.description ? `<span class="note">${esc(g.description)}</span>` : ''}${g.lien ? `<a class="btn petit" href="${esc(g.lien)}" rel="noopener" style="align-self:flex-start">Rejoindre le groupe</a>` : ''}</div>`).join('')
+        ${!S.groupes ? '<p class="vide">Chargement…</p>' : l.length ? l.map((g) => `<div class="carte pile" style="gap:6px"><span class="note">${esc(g.ville)}</span><b>${esc(g.nom)}</b>${g.description ? `<span class="note">${esc(g.description)}</span>` : ''}${g.lien ? `<a class="btn petit" href="${esc(lienSur(g.lien))}" rel="noopener" style="align-self:flex-start">Rejoindre le groupe</a>` : ''}</div>`).join('')
           : `<p class="vide">Les groupes locaux seront annoncés ici.</p><a class="btn contour" href="#ambassadeurs">Lancer un groupe dans ma ville</a>`}
         <div class="info">${I.info}<span>Les forums de discussion arriveront dans une prochaine version. En attendant, les groupes locaux servent de lieu d'échange.</span></div>
       </div>`;
@@ -1748,8 +1757,8 @@
   V.contenu = () => {
     const c = S.contenus && S.contenus.find((x) => x.id === S.contSel);
     if (!c) return `${entete('Formation', 'formations')}<p class="vide">Contenu introuvable.</p>`;
-    if (c.type === 'guide') return `${entete('Guide', 'formations')}<div class="pad pile"><h2 style="margin:0;font-size:24px;line-height:1.2">${esc(c.titre)}</h2>${c.resume ? `<p class="note" style="margin:0">${esc(c.resume)}</p>` : ''}<div class="carte" style="white-space:pre-line;line-height:1.6">${esc(c.corps || '')}</div>${c.lien ? `<a class="btn contour" href="${esc(c.lien)}" rel="noopener">En savoir plus</a>` : ''}</div>`;
-    if (c.type === 'video') return `${entete('Vidéo', 'formations')}<div class="pad pile"><h2 style="margin:0;font-size:24px;line-height:1.2">${esc(c.titre)}</h2>${c.resume ? `<p style="margin:0">${esc(c.resume)}</p>` : ''}${c.corps ? `<div class="carte" style="white-space:pre-line">${esc(c.corps)}</div>` : ''}${c.lien ? `<a class="btn" href="${esc(c.lien)}" rel="noopener">${I.lecture} Regarder la vidéo</a>` : ''}</div>`;
+    if (c.type === 'guide') return `${entete('Guide', 'formations')}<div class="pad pile"><h2 style="margin:0;font-size:24px;line-height:1.2">${esc(c.titre)}</h2>${c.resume ? `<p class="note" style="margin:0">${esc(c.resume)}</p>` : ''}<div class="carte" style="white-space:pre-line;line-height:1.6">${esc(c.corps || '')}</div>${c.lien ? `<a class="btn contour" href="${esc(lienSur(c.lien))}" rel="noopener">En savoir plus</a>` : ''}</div>`;
+    if (c.type === 'video') return `${entete('Vidéo', 'formations')}<div class="pad pile"><h2 style="margin:0;font-size:24px;line-height:1.2">${esc(c.titre)}</h2>${c.resume ? `<p style="margin:0">${esc(c.resume)}</p>` : ''}${c.corps ? `<div class="carte" style="white-space:pre-line">${esc(c.corps)}</div>` : ''}${c.lien ? `<a class="btn" href="${esc(lienSur(c.lien))}" rel="noopener">${I.lecture} Regarder la vidéo</a>` : ''}</div>`;
     // Quiz
     const Q = S.quiz && S.quiz.id === c.id ? S.quiz : (S.quiz = { id: c.id, i: 0, score: 0, rep: null, fini: false });
     const total = c.quiz.length;
@@ -2716,7 +2725,7 @@
       cand: [A.cand.filter((c) => !A.candType || c.type === A.candType), ['reference', 'created_at', 'type', 'statut', 'organisation', 'prenom', 'nom', 'telephone', 'email', 'ville', 'titre', 'message']]
     };
     const [rows, cols] = tables[k];
-    const cell = (v) => { let s = v == null ? '' : Array.isArray(v) ? v.map((a) => (typeof a === 'object' ? `${a.qte}x ${a.id}${a.taille ? ' ' + a.taille : ''}` : a)).join(' | ') : String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const cell = (v) => { let s = v == null ? '' : Array.isArray(v) ? v.map((a) => (typeof a === 'object' ? `${a.qte}x ${a.id}${a.taille ? ' ' + a.taille : ''}` : a)).join(' | ') : String(v); if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const texte = '﻿' + [cols.join(';')].concat(rows.map((r) => cols.map((c) => cell(r[c])).join(';'))).join('\r\n');
     const nom = `odyssee-${({ ins: 'inscriptions', dons: 'dons', cmd: 'boutique', ben: 'benevoles', par: 'participations', cand: 'demandes' })[k]}-${new Date().toISOString().slice(0, 10)}.csv`;
     try {
@@ -2724,7 +2733,9 @@
       const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch (e) { /* téléchargement bloqué */ }
-    if (navigator.clipboard) navigator.clipboard.writeText(texte.slice(1)).then(() => toast('Fichier téléchargé (et copié dans le presse-papiers).'), () => toast('Fichier téléchargé.'));
+    // Pas de copie automatique dans le presse-papiers : il contiendrait des données personnelles
+    // accessibles à d'autres applications du poste.
+    toast('Fichier téléchargé : ' + rows.length + ' ligne' + (rows.length > 1 ? 's' : '') + '.');
   }
 
   // ---------------------------------------------------------------
@@ -3187,6 +3198,7 @@
     }
     else if (a === 'deconnexion') { await D.deconnexion(); S.staff = false; S.adm.ins = []; S.org = null; S.pointeur = undefined; rendre(true); }
     else if (a === 'csv') csv(b.dataset.k);
+    else if (a === 'recharger-confirmation') { S.consult = null; rendre(false); }
     else if (a === 'refus') { S.adm.refus = b.dataset.id; document.getElementById('adm-liste').innerHTML = admVerification(); }
     else if (a === 'refus-non') { S.adm.refus = null; document.getElementById('adm-liste').innerHTML = admVerification(); }
     else if (['valider', 'annuler', 'retrait', 'valider-don', 'annuler-don'].includes(a)) {
