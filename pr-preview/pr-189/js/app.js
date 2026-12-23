@@ -1228,7 +1228,7 @@
   const normaliser = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function exFiltrer() {
     const q = normaliser(S.exQ), v = S.exVille || '', ty = S.exType || '', p = S.exQuand || 'avenir', auj = aujourdhui();
-    return (S.evs || []).filter((e) => e.rubrique === 'evenement' || e.slug).filter((e) => {
+    return (S.evs || []).filter((e) => e.rubrique === 'evenement').filter((e) => {   // les actions environnementales ont leur page « Nos actions »
       const fin = e.date_fin || e.date_debut;
       if (p === 'avenir' && fin && fin < auj) return false;
       if (p === 'passes' && (!fin || fin >= auj)) return false;
@@ -1259,7 +1259,7 @@
   }
   V.explorer = () => {
     const villes = [...new Set((S.evs || []).map((e) => String(e.ville || '').split(',')[0].trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-    const types = [...new Set((S.evs || []).filter((e) => e.rubrique === 'evenement' || e.slug).map((e) => e.type))].filter((t) => TYPES[t]);
+    const types = [...new Set((S.evs || []).filter((e) => e.rubrique === 'evenement').map((e) => e.type))].filter((t) => TYPES[t]);
     const sel = (k, val) => (S[k] || '') === val ? ' selected' : '';
     return `${entete('Trouver un événement', 'evenements')}
       <div class="ex-recherche">
