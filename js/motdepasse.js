@@ -50,8 +50,8 @@ window.ODC_MOTDEPASSE = function (x) {
         <div class="pad pile">
           <div class="info"><span>C'est fait. Vous pourrez vous connecter avec <b>${esc(S.mdpCompte.email)}</b> et ce mot de passe, sur n'importe quel téléphone.</span></div>
           ${evs.length ? `<b>Vos événements</b>${evs.map((e) => `<a class="carte lien-carte" href="#event/${encodeURIComponent(e.slug)}/organisateur"><b>${esc(e.titre)}</b><span>${esc(e.organisation)}</span></a>`).join('')}`
-            : '<p class="note" style="margin:0">Aucun événement n\'est encore rattaché à votre compte. L\'Odyssée vous l\'attribuera ; vous le retrouverez ensuite dans l\'espace organisateur de l\'événement.</p>'}
-          <a class="btn contour" href="#accueil">Aller à l'accueil</a>
+            : '<p class="note" style="margin:0">Vos inscriptions et vos billets sont dans votre profil.</p>'}
+          <a class="btn" href="#profil">Aller à mon profil</a>
         </div>`;
     }
     if (!S.mdpCompte) {
