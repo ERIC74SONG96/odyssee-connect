@@ -3110,7 +3110,7 @@
     else if (a === 'quiz-recommencer') { S.quiz = null; rendre(true); }
     else if (a === 'effacer-local') {
       if (b.dataset.confirme !== '1') { b.dataset.confirme = '1'; b.textContent = 'Confirmer : tout effacer de ce téléphone'; return; }
-      if (carteEtat.suivi) arreterPosition();   // plus de partage de position après l'effacement
+      if (carteEtat.suivi) await arreterPosition();   // partage de position arrêté avant d'annoncer l'effacement
       // Toutes les données de l'appli sur ce téléphone (y compris l'identifiant d'appareil et les préférences du visuel)
       ['odc_mes', 'odc_moi', 'odc_don', 'odc_parts', 'odc_cands', 'odc_quiz', 'odc_profil', 'odc_vu', 'odc_photo', 'odc_genre_visuel', 'odc_appareil'].forEach((k) => stockage.effacer(k));
       try { Object.keys(sessionStorage).filter((k) => /^odc_/.test(k)).forEach((k) => sessionStorage.removeItem(k)); } catch (e) { /* stockage indisponible */ }
