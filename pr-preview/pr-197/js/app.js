@@ -494,7 +494,7 @@
     }
     const d = distance(S.choix.distance);
     const prix = d.tarifs[S.choix.categorie];
-    const autre = !C.dons.includes(S.choix.don);
+    S.choix.don = 0; // Fonds retiré de l'application publique : aucun don dans l'inscription
     const tailles = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
     return `${entete('Choix de la course', null)}
       ${etapes(2)}
@@ -514,7 +514,7 @@
           <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement utilise mes données pour organiser la course (inscription, paiement, dossard, sécurité, résultats), conformément au RGPD et aux lois de protection des données du pays où je me trouve. Elles sont hébergées sur des serveurs en Europe (Supabase). Elles ne sont jamais vendues ni louées, et ne sont communiquées qu'aux prestataires techniques nécessaires (hébergement, paiement). Mes coordonnées (nom complet, téléphone, e-mail, contact d'urgence, date de naissance précise) sont effacées au plus tard trois mois après la course. Sont alors conservés : pour les résultats, mon prénom, l'initiale de mon nom, mon année de naissance, mon sexe, mon épreuve, ma catégorie, mon dossard et mon résultat ; pour la comptabilité, la référence de l'inscription, son statut, les montants payés et leurs dates. Pour consulter, corriger ou faire supprimer mes données : contact@odyssee-env.org.</span></label>
           <p class="erreur" role="alert"></p>
           <div class="barre-bas" style="margin:0 -16px;bottom:72px">
-            <div class="recap"><span>${esc(d.km)} · ${CAT[S.choix.categorie]}${S.choix.taille ? ' · ' + S.choix.taille : ''}${S.choix.don ? ' + don' : ''}</span><b data-total>${fcfa(prix + (S.choix.don || 0))}</b></div>
+            <div class="recap"><span>${esc(d.km)} · ${CAT[S.choix.categorie]}${S.choix.taille ? ' · ' + S.choix.taille : ''}</span><b data-total>${fcfa(prix)}</b></div>
             <div style="display:flex;gap:8px"><button class="btn contour" type="button" data-action="ins-retour" style="flex:0 0 auto;width:auto">${I.retour}</button><button class="btn vert-fonce" type="submit">Continuer ${I.fleche}</button></div>
           </div>
         </form>
@@ -1473,7 +1473,7 @@
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
         <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" type="email" maxlength="120"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon.</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
@@ -1581,7 +1581,7 @@
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
             ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve.'
-            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée.`}</span></label>
+            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.`}</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : enLigne ? 'M\'inscrire au webinaire' : 'M\'inscrire et recevoir mon pass QR'}</button>
         </form>`;
@@ -3147,8 +3147,6 @@
     const restaurer = (vals) => { if (!vals) return; const f = vue.querySelector('form[data-form="inscription"]'); if (!f) return; for (const [k, v] of Object.entries(vals)) { const el = f.elements[k]; if (!el) continue; if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v; } };
     if (a === 'distance') { const vals = garderForm(); S.choix.distance = b.dataset.id; rendre(false); restaurer(vals); }
     else if (a === 'categorie') { const vals = garderForm(); S.choix.categorie = b.dataset.cat; rendre(false); restaurer(vals); }
-    else if (a === 'don') { const vals = garderForm(); S.choix.don = Number(b.dataset.v); rendre(false); restaurer(vals); }
-    else if (a === 'don-autre') { const vals = garderForm(); S.choix.don = S.choix.don && !C.dons.includes(S.choix.don) ? S.choix.don : 10000; rendre(false); restaurer(vals); }
     else if (a === 'op') { const f = vue.querySelector('form[data-form="declarer"]'); const tx = f ? f.elements.tx.value : ''; S.op = b.dataset.op; rendre(false); const g = vue.querySelector('form[data-form="declarer"]'); if (g) g.elements.tx.value = tx; }
     else if (a === 'oublier') { retirerMoi(); rendre(true); }
     else if (a === 'oublier-billet') {
@@ -3406,10 +3404,6 @@
     if (t.dataset.filtre === 'parEv' || t.dataset.filtre === 'candType') return;
     if (t.dataset.filtre) { S.adm[t.dataset.filtre] = t.value; document.getElementById('adm-liste').innerHTML = admListe(); return; }
     if (t.name === 'nom_attestation') { S.nomAttestation = t.value.slice(0, 80); const n = document.querySelector('[data-nom-attestation]'); if (n) n.textContent = S.nomAttestation || 'Votre nom'; return; }
-    if (t.name === 'don_autre') {
-      S.choix.don = Math.max(0, parseInt(t.value, 10) || 0);
-      const tot = vue.querySelector('[data-total]'); if (tot) tot.textContent = fcfa(distance(S.choix.distance).tarifs[S.choix.categorie] + S.choix.don);
-    }
   });
 
   // ---------- Double authentification à la volée (actions sensibles de l'équipe, migration 037) ----------
