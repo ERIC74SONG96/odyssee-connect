@@ -26,6 +26,12 @@ reset role;
 do $t$ begin
   if (select consentement_le from public.participations where reference = current_setting('t42.ref')) is null then raise exception 'ÉCHEC : accord non tracé'; end if;
   if has_function_privilege('anon', 'public._creer_participation_coeur(jsonb)', 'execute') then raise exception 'ÉCHEC : cœur exposé'; end if;
+  -- Après deux passages de toutes les migrations (verifier_sql.sh) : une seule enveloppe, un seul cœur,
+  -- et l'enveloppe est bien celle qui exige l'accord (pas le cœur d'origine resté sous le nom public)
+  if (select count(*) from pg_proc where proname = 'creer_participation') <> 1
+     or (select count(*) from pg_proc where proname = '_creer_participation_coeur') <> 1
+     or (select prosrc from pg_proc where proname = 'creer_participation') not like '%_creer_participation_coeur%'
+    then raise exception 'ÉCHEC : état des fonctions après relance'; end if;
 end $t$;
 set local role authenticated;
 do $t$ declare r jsonb; v_ev uuid := '00000000-0000-0000-0000-000000420e01'; begin

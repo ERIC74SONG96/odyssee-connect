@@ -20,6 +20,13 @@ do $$ begin
     alter function public.creer_participation(jsonb) rename to _creer_participation_coeur;
   end if;
 end $$;
+-- État attendu après ce bloc, première exécution comme relance : le cœur existe. Sinon on s'arrête net.
+do $$ begin
+  if not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+                  where s.nspname = 'public' and p.proname = '_creer_participation_coeur') then
+    raise exception '042 : _creer_participation_coeur introuvable, migration interrompue';
+  end if;
+end $$;
 revoke all on function public._creer_participation_coeur(jsonb) from public, anon, authenticated;
 
 create or replace function public.creer_participation(p jsonb)
