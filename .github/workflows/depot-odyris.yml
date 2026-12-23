@@ -16,6 +16,11 @@ concurrency:
   group: depot-odyris
   cancel-in-progress: false
 
+
+# Droits minimaux du jeton GitHub : lecture du dépôt seulement (revue zone 97).
+permissions:
+  contents: read
+
 jobs:
   depot:
     if: github.ref == 'refs/heads/main'
