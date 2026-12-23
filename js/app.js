@@ -142,19 +142,30 @@
   // Compte personnel : billets et courses retrouvés sur tout appareil (045).
   // À la connexion, les billets et inscriptions déjà sur ce téléphone sont rattachés au compte,
   // puis ceux du compte sont ajoutés ici (marqués « compte » : retirés de l'appareil à la déconnexion).
+  // Génération de session : augmentée à chaque déconnexion ou changement de compte. Une réponse
+  // arrivée après coup (compte précédent, réseau lent) est ignorée : elle n'écrit jamais dans l'état.
+  S.cptGen = S.cptGen || 0;
   async function lireCompte() {
-    try { S.cpt = D.monCompte ? await D.monCompte() : null; } catch (e) { S.cpt = null; }
+    const gen = S.cptGen;
+    let c = null;
+    try { c = D.monCompte ? await D.monCompte() : null; } catch (e) { c = null; }
+    if (gen !== S.cptGen) return S.cpt;
+    S.cpt = c;
     if (S.cpt && S.cpt.profil) { S.profil = Object.assign({}, S.profil || {}, S.cpt.profil); stockage.ecrire('odc_profil', S.profil); }
-    if (S.cpt) await synchroniserCompte();
+    if (S.cpt) await synchroniserCompte(gen);
     return S.cpt;
   }
-  async function synchroniserCompte() {
-    if (!S.cpt || !D.mesBillets) return;
+  async function synchroniserCompte(gen) {
+    if (gen === undefined) gen = S.cptGen;
+    if (!S.cpt || !D.mesBillets || gen !== S.cptGen) return;
     try {
       const locaux = S.parts.filter((p) => p.jeton && !p.compte).slice(0, 20).map((p) => ({ reference: p.reference, jeton: p.jeton, prenom: p.prenom, personnes: p.personnes, evenement_id: p.evenement_id }));
-      if (locaux.length) await D.rattacherBillets(locaux);
+      const encore = () => gen === S.cptGen && !!S.cpt;   // session inchangée depuis le début
+      if (locaux.length) { await D.rattacherBillets(locaux); if (!encore()) return; }
       try { await D.rattacherMesCourses(); } catch (e) { /* adresse pas encore confirmée */ }
+      if (!encore()) return;
       const [billets, courses] = await Promise.all([D.mesBillets(), D.mesCourses()]);
+      if (!encore()) return;   // compte changé ou déconnecté pendant la lecture
       for (const b of billets || []) {
         const ev = b.evenement || {}; const x = S.parts.find((p) => p.reference === b.reference);
         const ligne = { reference: b.reference, jeton: b.jeton || (x && x.jeton) || null, personnes: b.personnes || 1, prenom: b.prenom, evenement_id: ev.id || b.evenement_id, titre: ev.titre || '', compte: true };
@@ -166,14 +177,23 @@
       }
       S.parts = S.parts.slice(0, 50); S.mes = S.mes.slice(0, 10); S.moi = S.moi || S.mes[0] || null; S.billetEtat = {};
       stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
+      if (S.cptUid) stockage.ecrire('odc_cpt_uid', S.cptUid);   // propriétaire des données du compte gardées ici
     } catch (e) { /* hors ligne : on garde ce qui est sur l'appareil */ }
   }
-  async function quitterCompte() {
-    try { await D.compteDeconnexion(); } catch (e) { /* déjà déconnecté */ }
-    S.cpt = null; S.compteEquipe = null; S.staff = false;
+  // Même session pour l'équipe et le compte personnel : toute déconnexion passe par ici.
+  function oublierCompteLocal() {
+    S.cptGen = (S.cptGen || 0) + 1;
+    S.cpt = null; S.cptUid = null;
     S.parts = S.parts.filter((p) => !p.compte); S.mes = S.mes.filter((m) => !m.compte); S.moi = S.mes[0] || null; S.billetEtat = {};
-    stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
+    stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes); stockage.effacer('odc_cpt_uid');
   }
+  window.ODC_OUBLIER_COMPTE = oublierCompteLocal;   // utilisé par l'espace organisateur (js/organisateur.js)
+  async function quitterCompte() {
+    oublierCompteLocal();   // invalide la génération avant même la réponse du serveur
+    try { await D.compteDeconnexion(); } catch (e) { /* déjà déconnecté */ }
+    S.compteEquipe = null; S.staff = false;
+  }
+
 
   function ajouterMoi(m) {
     S.mes = [m].concat(S.mes.filter((x) => x.reference !== m.reference)).slice(0, 10);
@@ -3026,7 +3046,8 @@
     const h = location.hash.replace('#', '');
     // Lien d'invitation d'équipe (?invitation=…), y compris au retour de l'e-mail de confirmation.
     if (h === 'rejoindre' || (window.ODC_INVITATION && (!h || /access_token=|error_code=|type=/.test(h)))) { S.evContext = null; S.evOnglet = null; return 'rejoindre'; }
-    if (MDP && MDP.actif(h)) { S.evContext = null; S.evOnglet = null; return 'motdepasse'; }   // retour d'un lien d'invitation
+    if (MDP && MDP.actif(h)) { S.evContext = null; S.evOnglet = null; return 'motdepasse'; }
+    if (/(^|&)type=(signup|email_change|email)(&|$)/.test(h) || (/access_token=/.test(h) && !window.ODC_INVITATION)) { S.evContext = null; S.evOnglet = null; return 'profil'; }   // retour d'un lien d'invitation
     if (!h && !stockage.lire('odc_vu')) return 'bienvenue';
     // Lien personnel d'un billet : #billet/<référence>/<jeton> (à garder par la personne, ouvrable sur n'importe quel appareil).
     if (h.indexOf('billet/') === 0) {
@@ -3315,6 +3336,7 @@
     }
     else if (a === 'deconnexion-equipe') {
       try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ }
+      oublierCompteLocal();
       Object.assign(S, { staff: false, org: null, pointeur: undefined, compteEquipe: null, cre: null }); S.adm.ins = [];
       if (S.rej) Object.assign(S.rej, { compte: null, erreur: null, mauvaisCompte: false, mode: 'creer' });   // invitation : on repart du formulaire
       toast('Vous êtes déconnecté de l’espace de l’équipe'); rendre(false);
@@ -3366,7 +3388,7 @@
     }
     else if (a === 'scan') demarrerScan();
     else if (a === 'scan-pt') { clearTimeout(S.ptRelance); demarrerScan(surPointage); }
-    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
+    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); oublierCompteLocal(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
     else if (a === 'part-autre') { S.partFaite = null; rendre(false); }
     else if (a === 'partager-wa') {
       const e = S.evContext; if (!e || !e.slug) return;
@@ -3434,7 +3456,7 @@
       S.adm.anonConfirm = false;
       avecMfa(() => D.anonymiserInscriptions()).then((n) => { toast(`Coordonnées effacées pour ${n} inscription(s).`); admCharger(); }).catch((e) => { toast(e.message); majAdm(); });
     }
-    else if (a === 'deconnexion') { await D.deconnexion(); S.staff = false; S.adm.ins = []; S.org = null; S.pointeur = undefined; rendre(true); }
+    else if (a === 'deconnexion') { await D.deconnexion(); oublierCompteLocal(); S.staff = false; S.adm.ins = []; S.org = null; S.pointeur = undefined; rendre(true); }
     else if (a === 'csv') csv(b.dataset.k);
     else if (a === 'reessayer-liste' && ['groupes', 'contenus', 'impact'].includes(b.dataset.cle)) { const k = b.dataset.cle; S[k + 'Err'] = null; S[k + 'Charge'] = false; rendre(false); }
     else if (a === 'recharger-confirmation') { S.consult = null; rendre(false); }
@@ -3801,6 +3823,38 @@
     rendre(false);
     if (route() === 'admin' && S.staff) admCharger();
     if (route() === 'profil') majCompteEquipe();
+    if (D.surSession && !S.sessionSuivie) {
+      S.sessionSuivie = true;
+      D.surSession(async (ev, uid) => {
+        if (ev === 'SIGNED_OUT') { const avait = !!S.cpt; oublierCompteLocal(); if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
+        // Identité de la session dès le démarrage : sert à reconnaître un changement de compte.
+        if (ev === 'INITIAL_SESSION') {
+          // Données du compte gardées sur l'appareil : propriétaire noté (odc_cpt_uid). Autre identité
+          // (ou plus de session) au démarrage : on les retire avant de charger quoi que ce soit.
+          const proprietaire = stockage.lire('odc_cpt_uid');
+          // Anciennes données de compte sans propriétaire noté (versions précédentes) : impossible de savoir
+          // à qui elles sont, on les retire aussi ; celles du compte connecté reviennent du serveur.
+          const sansProprietaire = !proprietaire && (S.parts || []).concat(S.mes || []).some(x => x && x.compte);
+          if ((proprietaire && proprietaire !== uid) || sansProprietaire) { oublierCompteLocal(); rendre(false); }
+          if (uid !== S.cptUid) S.cptGen = (S.cptGen || 0) + 1;
+          S.cptUid = uid || null; if (uid) lireCompte().then(() => rendre(false)); return;
+        }
+        // Autre compte (ou premier compte connu) sur cette session : toute lecture en cours devient périmée,
+        // et ce qui venait de l'ancien compte est effacé de l'appareil.
+        if (uid !== S.cptUid) { if (S.cpt) oublierCompteLocal(); else S.cptGen = (S.cptGen || 0) + 1; S.cptLu = 0; }
+        const avant = S.cpt;
+        // Même compte, SIGNED_IN répété (retour sur l'onglet) dans les 30 s : pas de relecture.
+        if (avant && uid && uid === S.cptUid && Date.now() - (S.cptLu || 0) < 30000) return;
+        S.cptUid = uid || null; S.cptLu = Date.now();
+        const gen = S.cptGen;
+        await lireCompte();
+        if (gen !== S.cptGen) return;   // session changée pendant la lecture
+        if (S.cpt && !S.cpt.profil && S.profil && S.profil.prenom && S.profil.nom) { try { await D.enregistrerMonProfil(S.profil); await lireCompte(); } catch (e) { /* profil incomplet */ } }
+        if (S.cpt && !avant && /(^|&)type=signup/.test(String(window.ODC_HASH_INITIAL || '').replace('#', ''))) {
+          window.ODC_HASH_INITIAL = ''; toast('Adresse confirmée : votre compte est prêt'); history.replaceState(null, '', location.pathname + '#profil'); rendre(true);
+        } else rendre(false);
+      });
+    }
     lireCompte().then(() => { if (['profil', 'inscriptions', 'compte', 'connexion', 'parametres'].includes(route()) || S.evOnglet === 'pass') rendre(false); });
     if (route() === 'resultats') chercherResultats('');
     chargerEtat();
