@@ -142,19 +142,28 @@
   // Compte personnel : billets et courses retrouvés sur tout appareil (045).
   // À la connexion, les billets et inscriptions déjà sur ce téléphone sont rattachés au compte,
   // puis ceux du compte sont ajoutés ici (marqués « compte » : retirés de l'appareil à la déconnexion).
+  // Génération de session : augmentée à chaque déconnexion ou changement de compte. Une réponse
+  // arrivée après coup (compte précédent, réseau lent) est ignorée : elle n'écrit jamais dans l'état.
+  S.cptGen = S.cptGen || 0;
   async function lireCompte() {
-    try { S.cpt = D.monCompte ? await D.monCompte() : null; } catch (e) { S.cpt = null; }
+    const gen = S.cptGen;
+    let c = null;
+    try { c = D.monCompte ? await D.monCompte() : null; } catch (e) { c = null; }
+    if (gen !== S.cptGen) return S.cpt;
+    S.cpt = c;
     if (S.cpt && S.cpt.profil) { S.profil = Object.assign({}, S.profil || {}, S.cpt.profil); stockage.ecrire('odc_profil', S.profil); }
-    if (S.cpt) await synchroniserCompte();
+    if (S.cpt) await synchroniserCompte(gen);
     return S.cpt;
   }
-  async function synchroniserCompte() {
-    if (!S.cpt || !D.mesBillets) return;
+  async function synchroniserCompte(gen) {
+    if (gen === undefined) gen = S.cptGen;
+    if (!S.cpt || !D.mesBillets || gen !== S.cptGen) return;
     try {
       const locaux = S.parts.filter((p) => p.jeton && !p.compte).slice(0, 20).map((p) => ({ reference: p.reference, jeton: p.jeton, prenom: p.prenom, personnes: p.personnes, evenement_id: p.evenement_id }));
       if (locaux.length) await D.rattacherBillets(locaux);
       try { await D.rattacherMesCourses(); } catch (e) { /* adresse pas encore confirmée */ }
       const [billets, courses] = await Promise.all([D.mesBillets(), D.mesCourses()]);
+      if (gen !== S.cptGen || !S.cpt) return;   // compte changé ou déconnecté pendant la lecture
       for (const b of billets || []) {
         const ev = b.evenement || {}; const x = S.parts.find((p) => p.reference === b.reference);
         const ligne = { reference: b.reference, jeton: b.jeton || (x && x.jeton) || null, personnes: b.personnes || 1, prenom: b.prenom, evenement_id: ev.id || b.evenement_id, titre: ev.titre || '', compte: true };
@@ -170,6 +179,7 @@
   }
   // Même session pour l'équipe et le compte personnel : toute déconnexion passe par ici.
   function oublierCompteLocal() {
+    S.cptGen = (S.cptGen || 0) + 1;
     S.cpt = null; S.cptUid = null;
     S.parts = S.parts.filter((p) => !p.compte); S.mes = S.mes.filter((m) => !m.compte); S.moi = S.mes[0] || null; S.billetEtat = {};
     stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
