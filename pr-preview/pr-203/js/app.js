@@ -186,11 +186,11 @@
   }
   window.ODC_OUBLIER_COMPTE = oublierCompteLocal;   // utilisé par l'espace organisateur (js/organisateur.js)
   async function quitterCompte() {
+    oublierCompteLocal();   // invalide la génération avant même la réponse du serveur
     try { await D.compteDeconnexion(); } catch (e) { /* déjà déconnecté */ }
-    S.cpt = null; S.compteEquipe = null; S.staff = false;
-    S.parts = S.parts.filter((p) => !p.compte); S.mes = S.mes.filter((m) => !m.compte); S.moi = S.mes[0] || null; S.billetEtat = {};
-    stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
+    S.compteEquipe = null; S.staff = false;
   }
+
 
   function ajouterMoi(m) {
     S.mes = [m].concat(S.mes.filter((x) => x.reference !== m.reference)).slice(0, 10);
@@ -3823,7 +3823,7 @@
     if (D.surSession && !S.sessionSuivie) {
       S.sessionSuivie = true;
       D.surSession(async (ev, uid) => {
-        if (ev === 'SIGNED_OUT') { S.cptUid = null; if (S.cpt) { oublierCompteLocal(); rendre(false); } return; }
+        if (ev === 'SIGNED_OUT') { const avait = !!S.cpt; oublierCompteLocal(); if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
         // Autre compte sur cette session (même navigateur) : on efface d'abord tout ce qui venait de l'ancien.
         if (S.cptUid && uid && uid !== S.cptUid) { oublierCompteLocal(); S.cptLu = 0; }
         const avant = S.cpt;
