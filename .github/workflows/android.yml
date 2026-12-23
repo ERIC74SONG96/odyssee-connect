@@ -1,0 +1,105 @@
+# Appli Android (Google Play) : Trusted Web Activity générée par Bubblewrap à partir de
+# android/twa-manifest.json. L'appli ouvre https://inscription.odyssee-env.com en plein écran.
+# Lancement manuel uniquement, depuis main (Actions → « Appli Android » → Run workflow, branche main).
+#
+# Secrets nécessaires (Settings → Secrets and variables → Actions), jamais dans le dépôt (public) :
+#   ANDROID_KEYSTORE_BASE64   : la clé d'importation (odyssee-upload.jks) encodée en base64
+#   ANDROID_KEYSTORE_PASSWORD : son mot de passe (même mot de passe pour la clé « upload »)
+#
+# Résultat : un fichier .aab (à importer dans la Play Console) et un .apk (essai sur téléphone).
+name: Appli Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Numéro de version (entier, +1 à chaque envoi sur Play)"
+        required: true
+        default: "1"
+      version_name:
+        description: "Version affichée (ex. 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+concurrency:
+  group: appli-android
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    name: Construire l'appli Android
+    # Les secrets de signature ne sont accessibles que depuis main (branche protégée, PR revues)
+    # et via l'environnement « production » (même protection que le dépôt LWS).
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Vérifier les secrets
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VC: ${{ github.event.inputs.version_code }}
+          VN: ${{ github.event.inputs.version_name }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then
+            echo "::error::Ajoutez les secrets ANDROID_KEYSTORE_BASE64 et ANDROID_KEYSTORE_PASSWORD (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          if ! printf '%s' "$VC" | grep -Eq '^[1-9][0-9]{0,8}$'; then
+            echo "::error::Le numéro de version doit être un entier positif."; exit 1
+          fi
+          if ! printf '%s' "$VN" | grep -Eq '^[0-9]+(\.[0-9]+){0,3}$'; then
+            echo "::error::La version affichée doit ressembler à 1.0.0."; exit 1
+          fi
+
+      - name: Installer Bubblewrap
+        run: |
+          npm install -g @bubblewrap/cli@1.28.1
+          mkdir -p ~/.bubblewrap
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}' "$JAVA_HOME" "$ANDROID_HOME" > ~/.bubblewrap/config.json
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Préparer la clé et la version
+        working-directory: android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          VC: ${{ github.event.inputs.version_code }}
+          VN: ${{ github.event.inputs.version_name }}
+        run: |
+          printf '%s' "$KS" | base64 -d > android.keystore
+          jq --argjson vc "$VC" --arg vn "$VN" '.appVersionCode = $vc | .appVersionName = $vn' twa-manifest.json > t.json && mv t.json twa-manifest.json
+
+      - name: Générer et construire
+        working-directory: android
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
+          bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
+          ls -la *.aab *.apk
+
+      - name: Effacer la clé
+        if: always()
+        run: rm -f android/android.keystore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: odyssee-event-connect-${{ github.event.inputs.version_name }}-${{ github.event.inputs.version_code }}
+          path: |
+            android/app-release-bundle.aab
+            android/app-release-signed.apk
+          retention-days: 14
+          if-no-files-found: error

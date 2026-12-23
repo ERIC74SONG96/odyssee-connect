@@ -7,7 +7,7 @@ update public.reglages_inscriptions set ouvertes = true;
 set local role anon;
 do $t$
 declare r record;
-  base jsonb := '{"nom":"Test","prenom":"P","telephone":"+237699000101","email":"t@exemple.cm","sexe":"F","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699000102","consentement":true,"consentement_version":"2026-11-25"}';
+  base jsonb := '{"nom":"Test","prenom":"P","telephone":"+237699000101","email":"t@exemple.cm","sexe":"F","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699000102","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1"}';
   procedure_ok boolean;
 begin
   -- 1. Adulte accepté

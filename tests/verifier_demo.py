@@ -98,7 +98,7 @@ def main():
           const E = window.ODC_DATA.creer();
           const f = { nom: 'Ngo', prenom: 'Alice', telephone: '+237699000021', email: 'a@exemple.cm', date_naissance: '1990-02-02',
                       sexe: 'F', distance: '5', categorie: 'travailleur', urgence_nom: 'U', urgence_tel: '+237699000022',
-                      consentement: true, consentement_version: '2026-11-25', don: 0, cle_envoi: crypto.randomUUID() };
+                      consentement: true, consentement_version: '2026-11-25', reglement: true, reglement_version: '10km-2027-v1', don: 0, cle_envoi: crypto.randomUUID() };
           const avant = JSON.parse(localStorage.getItem('odc_demo_v1')).inscriptions.length;
           const r1 = await E.creerInscription(f); const r2 = await E.creerInscription(f);
           const apres = JSON.parse(localStorage.getItem('odc_demo_v1')).inscriptions.length;
@@ -152,7 +152,7 @@ def main():
             await E.reglerInscriptions(true, avant.quota - avant.restantes + 1, null);
             const p = { nom: 'Delai', prenom: 'Test', telephone: '+237699500001', email: 'd@exemple.cm', sexe: 'F',
                         distance: '5', categorie: 'etudiant', urgence_nom: 'U', urgence_tel: '+237699500002', consentement: true,
-                        consentement_version: '2026-11-25', date_naissance: '1990-01-01' };
+                        consentement_version: '2026-11-25', reglement: true, reglement_version: '10km-2027-v1', date_naissance: '1990-01-01' };
             const a = await E.creerInscription({ ...p, cle_envoi: crypto.randomUUID() });
             let complet = false;
             try { await E.creerInscription({ ...p, prenom: 'Autre', cle_envoi: crypto.randomUUID() }); } catch (e) { complet = /Complet/.test(e.message); }
@@ -190,7 +190,7 @@ def main():
             const E = window.ODC_DATA.creer();
             const p = { nom: 'Verif', prenom: 'Paiement', telephone: '+237699700001', email: 'v@exemple.cm', sexe: 'M',
                         distance: '10', categorie: 'travailleur', urgence_nom: 'U', urgence_tel: '+237699700002', consentement: true,
-                        consentement_version: '2026-11-25', date_naissance: '1985-05-05', cle_envoi: crypto.randomUUID() };
+                        consentement_version: '2026-11-25', reglement: true, reglement_version: '10km-2027-v1', date_naissance: '1985-05-05', cle_envoi: crypto.randomUUID() };
             const a = await E.creerInscription(p);
             await E.declarerPaiement(a.reference, p.telephone, 'orange', 'OM-FAUX-777');
             localStorage.setItem('odc_mes', JSON.stringify([{ reference: a.reference, telephone: p.telephone, prenom: p.prenom }]));

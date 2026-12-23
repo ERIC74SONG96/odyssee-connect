@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.odysseeenv.eventconnect",
+      "sha256_cert_fingerprints": [
+        "CA:42:2E:E8:58:72:2D:E9:C2:ED:DA:18:56:81:5D:3E:46:C7:CA:DC:AC:80:00:95:E9:BF:F5:0E:AD:C1:0B:5F"
+      ]
+    }
+  }
+]

@@ -439,6 +439,8 @@
       creerInscription: async (f) => {
         const d = lire();
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(f.cle_envoi || ''))) throw erreur("Version de l'appli trop ancienne. Rechargez la page.");
+        if (f.reglement_version !== '10km-2027-v1') throw erreur("Version de l'appli trop ancienne. Rechargez la page.");   // règlement en vigueur (040)
+        if (f.reglement !== true) throw erreur("L'acceptation du règlement de la course est obligatoire");
         const dist = C.distances.find((x) => x.id === f.distance);
         if (!dist) throw erreur('Distance invalide');
         if (!['etudiant', 'travailleur'].includes(f.categorie)) throw erreur('Catégorie invalide');
@@ -706,6 +708,11 @@
       retrait: async (id, oui) => {
         exigerStaff(); const i = trouve(lire().inscriptions, id);
         if (i.statut !== 'paye') throw erreur("Le dossard n'est remis qu'après paiement validé");
+        if (oui && i.retire) {
+          const t = new Date(i.retire_at);
+          throw erreur(`Dossard déjà remis le ${t.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à ${t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`);
+        }
+        if (!oui && !i.retire) throw erreur("Ce dossard n'a pas été remis");
         i.retire = !!oui; i.retire_at = oui ? new Date().toISOString() : null; ecrire(); return attendre();
       },
       validerDon: async (id) => {

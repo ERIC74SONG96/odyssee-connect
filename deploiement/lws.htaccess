@@ -9,6 +9,13 @@ AddType application/manifest+json .webmanifest
 AddType image/webp .webp
 AddType font/woff2 .woff2
 AddType application/gpx+xml .gpx
+# Lien site ↔ appli Android (Trusted Web Activity) : servi en JSON, sans redirection
+<Files "assetlinks.json">
+  ForceType application/json
+  <IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "*"
+  </IfModule>
+</Files>
 
 # Compression : le code (≈ 300 Ko) passe à ≈ 80 Ko sur le réseau
 <IfModule mod_deflate.c>

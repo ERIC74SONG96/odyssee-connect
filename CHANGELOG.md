@@ -8,6 +8,22 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Course : acceptation du règlement tracée (23/12)
+- Migration 040 : l'inscription à la course exige l'acceptation du règlement (case « J'accepte le règlement… et je certifie être apte ») et enregistre sa date et sa version (`reglement_accepte_le`, `reglement_version`) ; la version doit être celle du règlement en vigueur, fixée côté serveur (`reglements_course`, une seule active). Une ancienne version de l'appli reçoit « Rechargez la page ».
+- Enveloppe autour de `creer_inscription` (cœur d'origine inchangé, sans droits) ; un renvoi après coupure réseau ne réécrit pas la première acceptation.
+- Cache de l'application : odc-v57.
+
+### Retrait des dossards : une seule remise, traçable (23/12)
+- Migration 039 : `marquer_retrait` verrouille l'inscription ; une seconde remise du même dossard est refusée (« Dossard déjà remis le … à … »), l'agent et l'heure sont enregistrés (`retire_par`, journal `journal_retraits`, fermé au public).
+- Annuler une remise (correction d'erreur) exige la double authentification récente ; la remise elle-même reste rapide pour l'accueil.
+- Tests : `verifier_039.sql` et `verifier_039_concurrence.sh` (3 remises simultanées → 1 acceptée ; échoue sans le verrou).
+
+### Appli Android pour Google Play (22/12)
+- Configuration Bubblewrap (`android/twa-manifest.json`, identifiant `org.odysseeenv.eventconnect`) : l'appli Android affiche le site en plein écran (Trusted Web Activity).
+- Workflow manuel « Appli Android » : construit le .aab (Play) et le .apk (essai) ; la clé d'importation vient des secrets GitHub, jamais du dépôt public.
+- `/.well-known/assetlinks.json` déployé sur LWS (lien site ↔ appli), servi en JSON.
+- Aucune migration, rien ne change dans l'appli web.
+
 ### Profil général (22/12)
 - Le profil n'est plus celui du 10 KM : plus de « Coureur – 10 KM », ni « Mon dossard » / « Mes résultats » dans le menu. Ces pages restent dans l'événement 10 KM.
 - Nouvelle page « Mes inscriptions » : toutes les inscriptions gardées sur le téléphone (course, billets de tous les événements, candidatures) ; chaque ligne ouvre le pass dans son événement.

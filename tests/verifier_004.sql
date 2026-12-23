@@ -35,7 +35,7 @@ reset role;
 -- 2. Deux inscriptions en attente remplissent les 2 places ; la 3e est refusée
 set local role anon;
 do $t$
-declare b jsonb := '{"telephone":"+237699400001","email":"x@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699400002","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1995-03-01"}';
+declare b jsonb := '{"telephone":"+237699400001","email":"x@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699400002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1995-03-01"}';
 begin
   perform public.creer_inscription(b || '{"nom":"Quatre","prenom":"Un"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
   perform public.creer_inscription(b || '{"nom":"Quatre","prenom":"Deux"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
@@ -57,7 +57,7 @@ end $t$;
 update public.inscriptions set paiement_avant = now() - interval '1 hour' where nom = 'Quatre' and prenom = 'Un';
 set local role anon;
 do $t$
-declare b jsonb := '{"telephone":"+237699400001","email":"x@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699400002","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1995-03-01"}';
+declare b jsonb := '{"telephone":"+237699400001","email":"x@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699400002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1995-03-01"}';
 begin
   if (public.etat_public() -> 'inscriptions' ->> 'restantes')::int <> 1 then raise exception 'ÉCHEC : la place expirée n''est pas libérée'; end if;
   perform public.creer_inscription(b || '{"nom":"Quatre","prenom":"Trois"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
@@ -141,7 +141,7 @@ reset role;
 -- 6 quater. Expirée puis réinscrite : l'ancienne référence ne peut plus être payée
 set local role anon;
 do $t$
-declare b jsonb := '{"nom":"Cinq","prenom":"Ancien","telephone":"+237699400011","email":"y@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699400012","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1988-07-07"}';
+declare b jsonb := '{"nom":"Cinq","prenom":"Ancien","telephone":"+237699400011","email":"y@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699400012","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1988-07-07"}';
 begin
   perform public.creer_inscription(b || jsonb_build_object('cle_envoi', gen_random_uuid()));
 end $t$;
@@ -149,7 +149,7 @@ reset role;
 update public.inscriptions set paiement_avant = now() - interval '1 hour' where nom = 'Cinq';
 set local role anon;
 do $t$
-declare b jsonb := '{"nom":"Cinq","prenom":"Ancien","telephone":"+237699400011","email":"y@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699400012","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1988-07-07"}';
+declare b jsonb := '{"nom":"Cinq","prenom":"Ancien","telephone":"+237699400011","email":"y@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699400012","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1988-07-07"}';
   ancienne text := (select reference from public.inscriptions where nom = 'Cinq');
 begin
   perform public.creer_inscription(b || jsonb_build_object('cle_envoi', gen_random_uuid()));
