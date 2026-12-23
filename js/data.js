@@ -276,7 +276,7 @@
       slug: null, couleur: null, couleur_accent: null, hero: null, organisation_id: 'org-odyssee', modules: {},
       dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: null }, o);
     return [
-      e({ rubrique: 'evenement', type: 'course', titre: '10 KM de Yaoundé 2027', resume: 'Course solidaire de 3, 5 et 10 km au profit du Fonds de solidarité environnementale.',
+      e({ rubrique: 'evenement', type: 'course', titre: '10 KM de Yaoundé 2027', resume: 'Course populaire de 3, 5 et 10 km au cœur de Yaoundé : sport, environnement et solidarité.',
           date_debut: '2027-08-21', date_texte: 'Samedi 21 août 2027 (date provisoire)', ville: 'Yaoundé', inscription: 'course20km', slug: '10km-yaounde-2027', lat: 3.8606, lng: 11.5159 }),
       e({ rubrique: 'evenement', type: 'hackathon', titre: 'Brussels Green Hackathon 2027', resume: 'Dix équipes d\'étudiants de toute la Belgique s\'attaquent à un vrai problème environnemental de Bruxelles, du 20 février à la finale du 24 avril 2027 à l\'ULB.',
           date_texte: 'Samedi 24 avril 2027', lieu: 'ULB, Campus du Solbosch', ville: 'Bruxelles', inscription: 'participation', slug: 'brussels-hackathon-2027' }),

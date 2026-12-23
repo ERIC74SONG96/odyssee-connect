@@ -77,6 +77,8 @@ window.ODC_CONFIG = {
   ],
 
   // Contact organisation
-  contact: { email: 'contact@odyssee-env.org', telephone: '+237 697 89 47 34' },
+  // Numéros par pays (décision du 23/12/2026) : Belgique pour les événements hors Cameroun, Cameroun pour les événements au Cameroun.
+  contact: { email: 'contact@odyssee-env.org', telephone: '+32 465 33 94 48',
+    telephones: { belgique: ['+32 465 33 94 48'], cameroun: ['+237 697 89 47 34', '+237 678 93 24 34'] } },
   siteUrl: 'https://10km.odyssee-env.com'
 };
