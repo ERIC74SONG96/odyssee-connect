@@ -448,7 +448,6 @@
         <div class="carte pile" style="margin-top:-40px;position:relative;box-shadow:var(--ombre);gap:8px">
           <span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(dateCourse())}</span></span>
           <span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(C.evenement.lieu)}</span></span>
-          <span style="display:flex;gap:10px;align-items:center;color:var(--rouge)">${I.coeur}<span style="color:var(--encre)">Au profit du Fonds de solidarité environnementale</span></span>
           ${total ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.groupe}<span style="color:var(--encre)">${total.toLocaleString('fr-FR')} inscrit${total > 1 ? 's' : ''}</span></span>` : ''}
         </div>
         ${new Date(C.evenement.depart) > new Date() ? compte() : ''}
@@ -495,7 +494,7 @@
     }
     const d = distance(S.choix.distance);
     const prix = d.tarifs[S.choix.categorie];
-    const autre = !C.dons.includes(S.choix.don);
+    S.choix.don = 0; // Fonds retiré de l'application publique : aucun don dans l'inscription
     const tailles = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
     return `${entete('Choix de la course', null)}
       ${etapes(2)}
@@ -510,16 +509,12 @@
           ${S.choix.categorie === 'etudiant' ? `<div class="info j">${I.info}<span>Carte d'étudiant à présenter au retrait du dossard.</span></div>` : ''}
           <h2 class="titre-form">Taille du t-shirt</h2>
           <div class="tailles-ins" role="radiogroup" aria-label="Taille du t-shirt">${tailles.map((t) => `<button type="button" data-action="taille-ins" data-t="${t}" role="radio" aria-checked="${S.choix.taille === t}">${t}</button>`).join('')}</div>
-          <h2 class="titre-form">Un don au Fonds de solidarité ? <span class="note" style="font-weight:500">facultatif</span></h2>
-          <div class="puces">${C.dons.map((v) => `<button type="button" class="puce" data-action="don" data-v="${v}" aria-pressed="${S.choix.don === v}">${v ? fcfa(v).replace(' FCFA', '') : 'Non'}</button>`).join('')}
-            <button type="button" class="puce" data-action="don-autre" aria-pressed="${autre}">Autre</button></div>
-          ${autre ? `<label class="champ">Montant du don (FCFA)<input name="don_autre" type="number" min="100" max="1000000" step="100" inputmode="numeric" value="${S.choix.don || ''}"></label>` : ''}
           <label class="case"><input type="checkbox" name="reglement" required> <span>J'accepte le règlement de la course et je certifie être apte à la course à pied.</span></label>
           ${mineurLeJourJ((S.insData || {}).date_naissance) ? `<label class="case"><input type="checkbox" name="consentement_parental" required> <span><b>Moins de 18 ans le jour de la course :</b> un parent ou représentant légal autorise cette inscription et le traitement de ces données.</span></label>` : ''}
-          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement au Cameroun utilise mes données pour organiser la course (inscription, paiement, dossard, sécurité, résultats), conformément à la loi n° 2024/017. Elles sont hébergées sur des serveurs en Europe (Supabase). Elles ne sont jamais vendues ni louées, et ne sont communiquées qu'aux prestataires techniques nécessaires (hébergement, paiement). Mes coordonnées (nom complet, téléphone, e-mail, contact d'urgence, date de naissance précise) sont effacées au plus tard trois mois après la course. Sont alors conservés : pour les résultats, mon prénom, l'initiale de mon nom, mon année de naissance, mon sexe, mon épreuve, ma catégorie, mon dossard et mon résultat ; pour la comptabilité, la référence de l'inscription, son statut, les montants payés et leurs dates. Pour consulter, corriger ou faire supprimer mes données : contact@odyssee-env.org.</span></label>
+          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement utilise mes données pour organiser la course (inscription, paiement, dossard, sécurité, résultats), conformément au RGPD et aux lois de protection des données du pays où je me trouve. Elles sont hébergées sur des serveurs en Europe (Supabase). Elles ne sont jamais vendues ni louées, et ne sont communiquées qu'aux prestataires techniques nécessaires (hébergement, paiement). Mes coordonnées (nom complet, téléphone, e-mail, contact d'urgence, date de naissance précise) sont effacées au plus tard trois mois après la course. Sont alors conservés : pour les résultats, mon prénom, l'initiale de mon nom, mon année de naissance, mon sexe, mon épreuve, ma catégorie, mon dossard et mon résultat ; pour la comptabilité, la référence de l'inscription, son statut, les montants payés et leurs dates. Pour consulter, corriger ou faire supprimer mes données : contact@odyssee-env.org.</span></label>
           <p class="erreur" role="alert"></p>
           <div class="barre-bas" style="margin:0 -16px;bottom:72px">
-            <div class="recap"><span>${esc(d.km)} · ${CAT[S.choix.categorie]}${S.choix.taille ? ' · ' + S.choix.taille : ''}${S.choix.don ? ' + don' : ''}</span><b data-total>${fcfa(prix + (S.choix.don || 0))}</b></div>
+            <div class="recap"><span>${esc(d.km)} · ${CAT[S.choix.categorie]}${S.choix.taille ? ' · ' + S.choix.taille : ''}</span><b data-total>${fcfa(prix)}</b></div>
             <div style="display:flex;gap:8px"><button class="btn contour" type="button" data-action="ins-retour" style="flex:0 0 auto;width:auto">${I.retour}</button><button class="btn vert-fonce" type="submit">Continuer ${I.fleche}</button></div>
           </div>
         </form>
@@ -793,39 +788,41 @@
     <div class="pad pile">${S.annonces.length ? S.annonces.map((a) => carteAnnonce(a)).join('') : '<p class="vide">Aucune actualité pour le moment.</p>'}</div>`;
 
   const MISSIONS = [
-    ['ravitaillement', 'Ravitaillement des coureurs', "Servir l'eau et les fruits sur le parcours"],
-    ['retrait', 'Accueil et retrait des dossards', 'Remettre les dossards la veille et le matin'],
-    ['securite', 'Sécurité du parcours', 'Signaleur aux carrefours, avec un gilet'],
-    ['dechets', 'Tri et ramassage des déchets', 'Pour une course zéro déchet'],
-    ['village', 'Village de la course', 'Accueil du public, stands, boutique'],
-    ['animation', 'Animation et ambiance', 'Encourager les coureurs, musique']
+    ['retrait', 'Accueil et inscriptions', 'Accueillir le public, scanner les billets, remettre les badges ou les dossards'],
+    ['ravitaillement', 'Restauration et ravitaillement', "Servir l'eau, les repas et les collations"],
+    ['securite', 'Sécurité et orientation', 'Guider le public, signaler les parcours, aider les secours'],
+    ['dechets', 'Tri et ramassage des déchets', 'Pour des événements et des actions zéro déchet'],
+    ['village', 'Logistique et installation', 'Monter les stands, les salles, le matériel'],
+    ['animation', 'Animation, photo et communication', 'Animer, photographier, relayer sur les réseaux']
   ];
 
   V.benevoles = () => {
-    if (S.benevoleFait) return `${entete('Merci !', 'accueil')}<div class="pad pile">
-      <div class="info">${I.ok}<span>Votre candidature est enregistrée, référence <span class="ref">${esc(S.benevoleFait)}</span>. L'équipe vous appellera avant la course pour confirmer votre mission.</span></div>
+    if (S.benevoleFait) return `${entete('Merci !', 'communaute')}<div class="pad pile">
+      <div class="info">${I.ok}<span>Votre candidature est enregistrée, référence <span class="ref">${esc(S.benevoleFait)}</span>. L'équipe vous contactera pour confirmer votre mission.</span></div>
       <a class="btn" href="#accueil">Retour à l'accueil</a></div>`;
-    return `${entete('Devenir bénévole', 'accueil', C.evenement.nom)}
+    const evsOdy = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && !e.organisation_id);
+    return `${entete('Devenir bénévole', 'communaute', "L'Odyssée de l'environnement")}
       <div class="pad">
         <form data-form="benevole" novalidate>
-          <p class="note" style="margin:0">Sans les bénévoles, pas de course. Choisissez une ou plusieurs missions : l'équipe vous forme et vous équipe.</p>
+          <p class="note" style="margin:0">Événements, hackathons, courses, actions de terrain : partout où L'Odyssée agit, en Belgique, au Cameroun ou ailleurs. Choisissez où et comment aider ; l'équipe vous forme et vous accompagne.</p>
+          <label class="champ">Pour quel événement ?<select name="evenement"><option value="">Tous les événements et actions de L'Odyssée</option>${evsOdy.map((e) => `<option value="${esc(e.titre)}">${esc(e.titre)}${e.ville ? ' · ' + esc(e.ville) : ''}</option>`).join('')}</select></label>
           <fieldset style="border:0;padding:0;margin:0" class="pile"><legend style="font-size:13px;font-weight:700;margin-bottom:6px">Missions qui m'intéressent</legend>
             ${MISSIONS.map(([id, t, d]) => `<label class="case carte" style="padding:12px"><input type="checkbox" name="missions" value="${id}"><span><b>${t}</b><br><span class="note">${d}</span></span></label>`).join('')}
           </fieldset>
           <fieldset style="border:0;padding:0;margin:0" class="pile"><legend style="font-size:13px;font-weight:700;margin-bottom:6px">Mes disponibilités</legend>
-            ${['La veille (retrait des dossards)', 'Le jour J, le matin', 'Le jour J, toute la journée'].map((t) => `<label class="case"><input type="checkbox" name="dispo" value="${esc(t)}"><span>${t}</span></label>`).join('')}
+            ${['Avant l’événement (préparation)', 'Le jour J, une demi-journée', 'Le jour J, toute la journée', 'Régulièrement (actions de terrain)'].map((t) => `<label class="case"><input type="checkbox" name="dispo" value="${esc(t)}"><span>${t}</span></label>`).join('')}
           </fieldset>
           <div class="grille2">
             <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name"></label>
             <label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name"></label>
           </div>
-          <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+237"></label>
+          <label class="champ">Téléphone (avec l'indicatif du pays)<input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …"></label>
           <div class="grille2">
             <label class="champ">E-mail <small>facultatif</small><input name="email" type="email" maxlength="120" autocomplete="email"></label>
             <label class="champ">Taille de t-shirt<select name="taille_tshirt"><option value="">Choisir</option>${['XS', 'S', 'M', 'L', 'XL', 'XXL'].map((t) => `<option>${t}</option>`).join('')}</select></label>
           </div>
-          <label class="champ">Ville ou quartier<input name="ville" maxlength="80" value="Yaoundé"></label>
-          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement au Cameroun garde mes coordonnées pour organiser les bénévoles de la course, selon la loi n° 2024/017.</span></label>
+          <label class="champ">Ville ou quartier<input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…"></label>
+          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le bénévolat, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">Envoyer ma candidature</button>
         </form>
@@ -1322,6 +1319,7 @@
   // « En ligne » = drapeau en_ligne (quand il est connu) ou lieu « En ligne », que la base pose pour tout événement en ligne (026).
   const lieuComplet = (e) => (e.lieu && e.ville && normaliser(e.lieu).includes(normaliser(e.ville)) ? e.lieu : [e.lieu, e.ville].filter(Boolean).join(', '));
   const auCameroun = (e) => /cameroun|yaound|douala|bafoussam|garoua|kribi|bamenda|buea|limbe/i.test(normaliser([e.lieu, e.ville].join(' ')));
+  const telsContact = (e) => { const t = (C.contact && C.contact.telephones) || {}; return (auCameroun(e) ? t.cameroun : t.belgique) || []; };
   const estEnLigne = (e) => !!e && (e.en_ligne === true || /^en ligne/i.test(e.lieu || ''));
   function blocVisio(e) {
     if (billetExpire(e)) return `<div class="info j">${I.info}<span>Le webinaire est terminé.</span></div>`;
@@ -1407,7 +1405,7 @@
       <div class="carte pile" style="gap:6px">
         <b>Organisé par</b><span>${esc(orga)}</span>
         ${odyssee && C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
-        ${odyssee && auCameroun(e) && C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
+        ${odyssee && C.contact && telsContact(e).length ? telsContact(e).map((t) => `<a href="tel:${esc(t.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(t)}</a>`).join('') : ''}
       </div>
       ${e.slug && e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Équipe d'accueil : scanner les pass à l'entrée</a>` : ''}
       ${e.slug ? `<a class="lien-equipe" href="${lienOnglet(e, 'organisateur')}">Espace organisateur</a>` : ''}`;
@@ -1475,7 +1473,7 @@
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
         <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" type="email" maxlength="120"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon.</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
@@ -1582,8 +1580,8 @@
           <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail <small>facultatif</small><input name="email" type="email" maxlength="120"></label></div>
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
-            ? 'J\'accepte que L\'Odyssée de l\'environnement au Cameroun garde mes coordonnées pour organiser cette action (loi n° 2024/017).'
-            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée.`}</span></label>
+            ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.'
+            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.`}</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : enLigne ? 'M\'inscrire au webinaire' : 'M\'inscrire et recevoir mon pass QR'}</button>
         </form>`;
@@ -1713,7 +1711,7 @@
       ${champs}
       <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
       <label class="champ">E-mail <small>${type === 'partenaire' ? '' : 'facultatif'}</small><input name="email" type="email" maxlength="120" ${type === 'partenaire' ? 'required' : ''}></label>
-      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement au Cameroun garde ces informations pour traiter ma demande (loi n° 2024/017).</span></label>
+      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour traiter ma demande, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
       <p class="erreur" role="alert"></p>
       <button class="btn" type="submit">Envoyer</button>
     </form>`;
@@ -1732,7 +1730,7 @@
 
   V.partenariat = () => `${entete('Devenir partenaire', 'communaute')}
     <div class="pad pile">${S.candFaite && S.candFaite.type === 'partenaire' ? merciCandidature("L'équipe vous envoie le dossier de partenariat.") : `
-      <p style="margin:0">Soutenez les 10 KM de Yaoundé, le Fonds de solidarité et les actions environnementales d'Odyssée : sponsoring, mécénat, dons en nature ou appel à projets.</p>
+      <p style="margin:0">Soutenez les événements et les actions environnementales de L'Odyssée de l'environnement, en Belgique, au Cameroun et ailleurs — Brussels Green Hackathon, Green Hackathons, 10 KM, actions de terrain : sponsoring, mécénat, dons en nature, prêt de salle ou de matériel, appel à projets.</p>
       <a class="carte lien-carte" href="${esc(C.siteUrl)}#partenaires" rel="noopener"><b>Voir les offres de partenariat</b><span>Ouvrir</span></a>
       ${formCandidature('partenaire')}`}</div>`;
 
@@ -1750,8 +1748,8 @@
   V.partenaires = () => `${entete('Partenaires et financement', 'accueil')}
     <div class="pad pile">
       <div class="info">${I.poignee}<span>Les partenaires d'Odyssée seront présentés ici dès la signature des conventions.</span></div>
-      ${[['produits', 'Produits de la course', 'Les produits proposés au village et aux ravitaillements'],
-         ['partenariat', 'Sponsoring et mécénat', 'Soutenir la course, le Fonds et les actions'],
+      ${[['partenariat', 'Sponsoring et mécénat', 'Soutenir les événements et les actions de L’Odyssée'],
+         ['benevoles', 'Bénévolat', 'Donner de son temps lors des événements et des actions'],
          ['projet', 'Appel à projets', 'Proposer une action à financer ou accompagner']]
         .map(([h, t, d]) => `<a class="carte lien-carte" href="#${h}"><span class="pile" style="gap:2px"><b>${t}</b><span class="note">${d}</span></span><span>Voir</span></a>`).join('')}
     </div>`;
@@ -1880,7 +1878,6 @@
     return [
       ['Coureur solidaire', 'Inscrit à une course', S.mes.length > 0],
       ['Éco-citoyen', 'A participé à une action', S.parts.length > 0],
-      ['Cœur généreux', 'A déclaré un don au Fonds', !!(S.don && S.don.etape === 'fait')],
       ['Esprit vert', 'A réussi un quiz', Object.values(S.quizFaits).some((q) => q.score / q.total >= 0.7)],
       ['Engagé', 'Bénévole, ambassadeur ou porteur de projet', S.cands.length > 0 || !!S.benevoleFait]
     ];
@@ -1913,7 +1910,7 @@
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="effacer-local">Se déconnecter de ce téléphone</button></div>` : ''}
         ${(C.contact && (C.contact.email || C.contact.telephone)) ? `<div class="carte" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
           <b>Nous contacter</b>
-          ${C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
+          ${[['Belgique', 'belgique'], ['Cameroun', 'cameroun']].map(([pays, k]) => ((C.contact.telephones || {})[k] || []).map((t) => `<a href="tel:${esc(t.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span><span>${esc(t)} <span class="note">· ${pays}</span></span></a>`).join('')).join('')}
           ${C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
         </div>` : ''}
       </div>`;
@@ -2990,6 +2987,7 @@
       return 'accueil';                                 // événements pas encore chargés → Hub, puis nouvelle lecture du lien
     }
     // « Créer un événement » : choix de l'organisation (ou connexion, ou demande d'espace)
+    if (h === 'fonds' || h === 'don') { history.replaceState(null, '', '#accueil'); S.evContext = null; S.evOnglet = null; return 'accueil'; }
     if (h === 'creer') { S.orgPage = { slug: '__choix', mode: 'choix' }; S.evGarde = null; S.evContext = null; S.evOnglet = null; return 'organisation'; }
     // Page d'une organisation : #organisation/<slug>[/creer]
     if (h.indexOf('organisation/') === 0) {
@@ -3149,8 +3147,6 @@
     const restaurer = (vals) => { if (!vals) return; const f = vue.querySelector('form[data-form="inscription"]'); if (!f) return; for (const [k, v] of Object.entries(vals)) { const el = f.elements[k]; if (!el) continue; if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v; } };
     if (a === 'distance') { const vals = garderForm(); S.choix.distance = b.dataset.id; rendre(false); restaurer(vals); }
     else if (a === 'categorie') { const vals = garderForm(); S.choix.categorie = b.dataset.cat; rendre(false); restaurer(vals); }
-    else if (a === 'don') { const vals = garderForm(); S.choix.don = Number(b.dataset.v); rendre(false); restaurer(vals); }
-    else if (a === 'don-autre') { const vals = garderForm(); S.choix.don = S.choix.don && !C.dons.includes(S.choix.don) ? S.choix.don : 10000; rendre(false); restaurer(vals); }
     else if (a === 'op') { const f = vue.querySelector('form[data-form="declarer"]'); const tx = f ? f.elements.tx.value : ''; S.op = b.dataset.op; rendre(false); const g = vue.querySelector('form[data-form="declarer"]'); if (g) g.elements.tx.value = tx; }
     else if (a === 'oublier') { retirerMoi(); rendre(true); }
     else if (a === 'oublier-billet') {
@@ -3408,10 +3404,6 @@
     if (t.dataset.filtre === 'parEv' || t.dataset.filtre === 'candType') return;
     if (t.dataset.filtre) { S.adm[t.dataset.filtre] = t.value; document.getElementById('adm-liste').innerHTML = admListe(); return; }
     if (t.name === 'nom_attestation') { S.nomAttestation = t.value.slice(0, 80); const n = document.querySelector('[data-nom-attestation]'); if (n) n.textContent = S.nomAttestation || 'Votre nom'; return; }
-    if (t.name === 'don_autre') {
-      S.choix.don = Math.max(0, parseInt(t.value, 10) || 0);
-      const tot = vue.querySelector('[data-total]'); if (tot) tot.textContent = fcfa(distance(S.choix.distance).tarifs[S.choix.categorie] + S.choix.don);
-    }
   });
 
   // ---------- Double authentification à la volée (actions sensibles de l'équipe, migration 037) ----------
@@ -3553,7 +3545,7 @@
         S.insData = v; S.insEtape = 2; cleEnvoi(); rendre(true); return;
       }
       if (type === 'inscription') {
-        const don = v.don_autre !== undefined ? Math.max(0, parseInt(v.don_autre, 10) || 0) : S.choix.don;
+        const don = 0; // Fonds retiré de l'application publique (décision du 23/12/2026)
         const P = S.insData || {};
         if (!P.nom) { S.insEtape = 1; rendre(true); return; }
         const r = await D.creerInscription({
@@ -3606,7 +3598,7 @@
         if (!missions.length) return echec('Choisissez au moins une mission.');
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         S.benevoleFait = await D.creerBenevole({ nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, ville: v.ville,
-          missions, disponibilites: new FormData(f).getAll('dispo').join(' · '), taille_tshirt: v.taille_tshirt || null });
+          missions, disponibilites: [v.evenement ? 'Événement : ' + v.evenement : 'Tous les événements', ...new FormData(f).getAll('dispo')].join(' · ').slice(0, 300), taille_tshirt: v.taille_tshirt || null });
         rendre(true);
       } else if (type === 'resultats') {
         S.resTout = false; await chercherResultats(String(v.q || '').trim()); rendre(false);

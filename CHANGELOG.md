@@ -8,6 +8,14 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Cadre général : consentement, bénévolat, partenariat, Fonds, contacts (23/12)
+- Consentement des formulaires (course, bénévolat, actions, ambassadeurs, projet, partenaire) : au nom de L'Odyssée de l'environnement, « conformément au RGPD et aux lois de protection des données du pays où je me trouve », droit de consultation et de suppression (contact@odyssee-env.org). Plus de référence à l'association camerounaise ni à la loi 2024/017 seule.
+- Bénévolat pour toute L'Odyssée : choix de l'événement (ou tous), missions générales, disponibilités générales, sans Yaoundé ni +237 imposés.
+- Partenariat et partenaires : cadre général (Brussels Green Hackathon, Green Hackathons, 10 KM, actions).
+- Fonds de solidarité retiré de l'application publique : pages Fonds et Don redirigées vers l'accueil, don retiré de l'inscription à la course, mention retirée de la page de la course, badge retiré. Espace organisateurs inchangé.
+- Contacts par pays : Belgique +32 465 33 94 48 ; Cameroun +237 697 89 47 34 et +237 678 93 24 34 (événements au Cameroun, Profil).
+- Cache de l'application : odc-v67.
+
 ### Revue de la plateforme, lot 5 (23/12)
 - 10 KM : les pages de la course restent toujours dans l'espace de la course ; une seule entrée « 10 KM de Yaoundé » dans les services (plus de Parcours, Résultats, Mon dossard, Produits de la course mêlés au général) ; bannière sur l'accueil de l'espace.
 - Général : Paramètres sans Boutique ni Don ; création de compte sans Yaoundé ni +237 imposés ; numéro camerounais affiché seulement pour les événements au Cameroun ; impact : message d'attente au lieu de zéros.

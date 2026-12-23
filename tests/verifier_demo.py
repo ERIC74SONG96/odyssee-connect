@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 URL = "http://localhost:8765/index.html"
 ECRANS = ["accueil", "services", "course", "inscription", "parcours", "resultats", "evenements",
-          "actions", "impact", "communaute", "carte", "fil", "fonds", "don", "boutique",
+          "actions", "impact", "communaute", "carte", "fil", "boutique",
           "formations", "profil", "inscriptions", "benevoles", "actualites", "admin", "event/demo-journees-innovation", "event/demo-journees-innovation/organisateur", "event/cmci-nouvel-an-2027/organisateur"]
 
 def main():
