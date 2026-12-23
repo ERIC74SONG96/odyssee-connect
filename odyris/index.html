@@ -226,6 +226,7 @@
   .msg-sup{background:none;border:0;color:var(--rouge);font-size:11px;cursor:pointer;padding:2px 0 0}
   .msg-saisie{display:flex;gap:10px;margin-top:12px;align-items:flex-end}
   .msg-saisie textarea{flex:1;padding:10px 12px;border:1px solid var(--bord);border-radius:10px;background:#fff;font:inherit;resize:vertical;min-height:44px}
+.direct-neuf{background:var(--vert-clair,#e6f4ea);transition:background 1s}
 </style>
 </head>
 <body>
@@ -295,6 +296,7 @@
       <a data-vue="journal" class="interne" id="tab-journal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Journal</a>
       <a data-vue="personnel" class="interne" id="tab-personnel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="8" r="3.2"/><path d="M4 21a7 7 0 0 1 14 0"/><circle cx="19" cy="6" r="2"/></svg>Personnel</a>
       <a data-vue="obord" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Tableau de bord</a>
+      <a data-vue="odirect" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/></svg>Accueil en direct</a>
       <a data-vue="opersonnes" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4 4 0 0 1 7 0"/></svg>Personnes</a>
       <a data-vue="oequipe" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="8" r="3.2"/><path d="M4 21a7 7 0 0 1 14 0"/><circle cx="19" cy="6" r="2"/></svg>Équipe</a>
       <a data-vue="ojournal" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Journal</a>
@@ -456,6 +458,7 @@
     <!-- Vue Journal -->
     <!-- ===== Espace organisation (041) ===== -->
     <section id="vue-obord" class="cache"><div id="obord-contenu"></div></section>
+    <section id="vue-odirect" class="cache"><div id="odirect-contenu"></div></section>
     <section id="vue-opersonnes" class="cache">
       <div class="barre">
         <div class="recherche">
@@ -661,7 +664,7 @@ async function activerMfaDepuisApp(){
 }
 
 /* ------------------- ONGLETS ------------------- */
-const VUES=['bord','avalider','personnes','messages','dons','commandes','benevoles','candidatures','ambassadeurs','hackathons','journal','personnel','obord','opersonnes','oequipe','ojournal'];
+const VUES=['bord','avalider','personnes','messages','dons','commandes','benevoles','candidatures','ambassadeurs','hackathons','journal','personnel','obord','odirect','opersonnes','oequipe','ojournal'];
 function ouvrirVue(v){
   document.querySelectorAll('.side .nav a').forEach(x=>x.classList.toggle('actif', x.dataset.vue===v));
   VUES.forEach(x=> el('vue-'+x).classList.toggle('cache', x!==v));
