@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Brussels Green Hackathon 2027 à jour (23/12)
+- Informations reprises de la page officielle (odyssee-env.org/hackathon-bruxelles) : candidatures jusqu'au 15 février 2027 sur le formulaire officiel, étudiants de toute la Belgique (non-étudiants : coach, jury, bénévole), 10 équipes de 5, finale le 24 avril 2027 à l'ULB (Campus du Solbosch), calendrier, évaluation sur 100 points.
+- L'illustration générée par IA de l'en-tête est retirée (en-tête aux couleurs de l'événement).
+- Migration 044 : titre, résumé, lieu et ville de l'événement en base ; aucune image.
+- Cache de l'application : odc-v62.
+
 ### Revue en 100 zones — lot 4 (23/12)
 - Migration 043 : quand une déclaration de paiement encore en vérification (inscription ou don) est corrigée avec un autre identifiant de transaction, l'ancienne est gardée dans `historique_declarations` (rapprochement Mobile Money, audit) au lieu d'être perdue (zones 18, 83).
 - Rejoindre une équipe : une coupure réseau n'est plus présentée comme un lien invalide (message clair et bouton « Réessayer ») ; un responsable ou administrateur qui rejoint son équipe voit le lien vers Odyris (zone 68).
