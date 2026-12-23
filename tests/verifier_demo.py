@@ -964,11 +964,13 @@ def main():
         retrouve = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').some(p=>p.reference==='%s' && p.jeton && p.jeton.length===64)" % ref_avant)
         # Déconnexion depuis l'accueil des invités : le compte et ses billets quittent aussi l'appareil
         p14.goto(f"{URL}#event/cmci-nouvel-an-2027/pointage"); p14.wait_for_timeout(1000)
-        if p14.locator("button[data-action=pt-deconnexion]").count(): p14.click("button[data-action=pt-deconnexion]"); p14.wait_for_timeout(900)
-        else:
-            p14.evaluate("window.ODC_OUBLIER_COMPTE && window.ODC_OUBLIER_COMPTE()")
+        if p14.locator("form[data-form=connexion-pointage]").count():   # connexion de l'équipe d'accueil (démo)
+            p14.fill("form[data-form=connexion-pointage] input[name=email]", "accueil@exemple.org"); p14.fill("form[data-form=connexion-pointage] input[name=mdp]", "odyssee2027")
+            p14.click("form[data-form=connexion-pointage] button[type=submit]"); p14.wait_for_timeout(1200)
+        bouton_sortie = p14.locator("button[data-action=pt-deconnexion]").count() == 1
+        if bouton_sortie: p14.click("button[data-action=pt-deconnexion]"); p14.wait_for_timeout(900)
         p14.goto(f"{URL}#profil"); p14.wait_for_timeout(900)
-        sortie_equipe = "awa@exemple.be" not in p14.inner_text("main")
+        sortie_equipe = bouton_sortie and "awa@exemple.be" not in p14.inner_text("main")
         compte_ok = bool(cpt_cree and ref_avant and vide_apres and retrouve and sortie_equipe)
         p14.goto(f"{URL}#creer"); p14.wait_for_timeout(900)
         creer_ok = p14.locator("form[data-form=cre-connexion]").count() == 1 and p14.locator("a[href='#partenariat']").count() >= 1

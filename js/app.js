@@ -170,7 +170,7 @@
   }
   // Même session pour l'équipe et le compte personnel : toute déconnexion passe par ici.
   function oublierCompteLocal() {
-    S.cpt = null;
+    S.cpt = null; S.cptUid = null;
     S.parts = S.parts.filter((p) => !p.compte); S.mes = S.mes.filter((m) => !m.compte); S.moi = S.mes[0] || null; S.billetEtat = {};
     stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
   }
@@ -3812,11 +3812,14 @@
     if (route() === 'profil') majCompteEquipe();
     if (D.surSession && !S.sessionSuivie) {
       S.sessionSuivie = true;
-      D.surSession(async (ev) => {
-        if (ev === 'SIGNED_OUT') { if (S.cpt) { oublierCompteLocal(); rendre(false); } return; }
+      D.surSession(async (ev, uid) => {
+        if (ev === 'SIGNED_OUT') { S.cptUid = null; if (S.cpt) { oublierCompteLocal(); rendre(false); } return; }
+        // Autre compte sur cette session (même navigateur) : on efface d'abord tout ce qui venait de l'ancien.
+        if (S.cptUid && uid && uid !== S.cptUid) { oublierCompteLocal(); S.cptLu = 0; }
         const avant = S.cpt;
-        if (avant && Date.now() - (S.cptLu || 0) < 30000) return;   // SIGNED_IN répété (retour sur l'onglet) : pas de relecture
-        S.cptLu = Date.now();
+        // Même compte, SIGNED_IN répété (retour sur l'onglet) dans les 30 s : pas de relecture.
+        if (avant && uid && uid === S.cptUid && Date.now() - (S.cptLu || 0) < 30000) return;
+        S.cptUid = uid || null; S.cptLu = Date.now();
         await lireCompte();
         if (S.cpt && !S.cpt.profil && S.profil && S.profil.prenom && S.profil.nom) { try { await D.enregistrerMonProfil(S.profil); await lireCompte(); } catch (e) { /* profil incomplet */ } }
         if (S.cpt && !avant && /(^|&)type=signup/.test(String(window.ODC_HASH_INITIAL || '').replace('#', ''))) {
