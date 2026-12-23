@@ -924,6 +924,31 @@ def main():
             echecs.append(f"Profil : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  profil général (pas de dossard / 10 KM) ; « Mes inscriptions » liste course et billets, chaque ligne ouvre le pass dans son événement ; billet annulé signalé sans ouvrir l'événement")
+        # Trouver un événement : recherche, filtres, ouverture d'un événement ; version ordinateur
+        erreurs = []
+        p14 = nav.new_page(viewport={"width": 1366, "height": 860}); p14.on("pageerror", lambda e: erreurs.append(str(e))); p14.route("**/js/config.js*", config_demo)
+        p14.goto(f"{URL}#explorer"); p14.wait_for_timeout(1500)
+        n_tout = p14.locator(".ex-carte").count()
+        p14.fill("input[data-ex=exQ]", "nouvel an"); p14.wait_for_timeout(300)
+        n_q = p14.locator(".ex-carte").count()
+        p14.fill("input[data-ex=exQ]", ""); p14.select_option("select[data-ex=exType]", "hackathon"); p14.wait_for_timeout(300)
+        types = p14.eval_on_selector_all(".ex-type", "e => [...new Set(e.map(x => x.textContent))]")
+        barre = p14.is_visible(".pc-barre"); onglets_haut = p14.evaluate("document.querySelector('.tabs').getBoundingClientRect().top < 200")
+        p14.select_option("select[data-ex=exType]", ""); p14.fill(".pc-cherche input", "Yaoundé"); p14.press(".pc-cherche input", "Enter"); p14.wait_for_timeout(400)
+        n_pc = p14.locator(".ex-carte").count(); villes = p14.eval_on_selector_all(".ex-lieu", "e => e.map(x => x.textContent).join(' | ')")
+        p14.locator(".ex-carte").first.click(); p14.wait_for_timeout(800); h = p14.evaluate("location.hash")
+        p14.set_viewport_size({"width": 400, "height": 860}); p14.wait_for_timeout(200); barre_mobile = p14.is_visible(".pc-barre")
+        p14.close()
+        if not n_tout or n_q != 1 or types != ["Hackathon"] or not n_pc or "Yaoundé" not in villes:
+            echecs.append(f"Trouver un événement : recherche ou filtres incorrects ({n_tout}, {n_q}, {types}, {n_pc}, {villes})")
+        elif not h.startswith("#event") and h != "#evenement":
+            echecs.append(f"Trouver un événement : la carte n'ouvre pas l'événement ({h})")
+        elif not barre or not onglets_haut or barre_mobile:
+            echecs.append(f"Version ordinateur : barre {barre}, onglets en haut {onglets_haut}, barre visible sur téléphone {barre_mobile}")
+        elif erreurs:
+            echecs.append(f"Trouver un événement : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  « Trouver un événement » : recherche, filtres, recherche de la barre ordinateur, ouverture ; version ordinateur (barre en haut) et téléphone inchangé")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
