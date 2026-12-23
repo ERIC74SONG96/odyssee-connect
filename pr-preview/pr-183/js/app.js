@@ -1138,7 +1138,7 @@
   const quand = (e) => e.date_texte || (e.date_debut ? dateFr(e.date_debut) + (e.date_fin && e.date_fin !== e.date_debut ? ' au ' + dateFr(e.date_fin) : '') : 'Date à confirmer');
 
   async function chargerListe(cle, fn) {
-    try { S[cle] = await fn(); S[cle + 'Err'] = null; } catch (e) { S[cle + 'Err'] = e.message; }
+    try { S[cle] = await fn(); S[cle + 'Err'] = null; } catch (e) { S[cle + 'Err'] = (e && e.message) || 'erreur réseau'; }
     rendre(false);
   }
   // Pendant un chargement : « Chargement… » ; après un échec : le message et un bouton Réessayer
@@ -3115,8 +3115,11 @@
     else if (a === 'quiz-recommencer') { S.quiz = null; rendre(true); }
     else if (a === 'effacer-local') {
       if (b.dataset.confirme !== '1') { b.dataset.confirme = '1'; b.textContent = 'Confirmer : tout effacer de ce téléphone'; return; }
-      ['odc_mes', 'odc_moi', 'odc_don', 'odc_parts', 'odc_cands', 'odc_quiz', 'odc_profil', 'odc_vu', 'odc_photo'].forEach((k) => stockage.effacer(k));
-      Object.assign(S, { profil: null, mes: [], moi: null, don: null, parts: [], cands: [], quizFaits: {}, consult: null, benevoleFait: null });
+      if (carteEtat.suivi) await arreterPosition();   // partage de position arrêté avant d'annoncer l'effacement
+      // Toutes les données de l'appli sur ce téléphone (y compris l'identifiant d'appareil et les préférences du visuel)
+      ['odc_mes', 'odc_moi', 'odc_don', 'odc_parts', 'odc_cands', 'odc_quiz', 'odc_profil', 'odc_vu', 'odc_photo', 'odc_genre_visuel', 'odc_appareil'].forEach((k) => stockage.effacer(k));
+      try { Object.keys(sessionStorage).filter((k) => /^odc_/.test(k)).forEach((k) => sessionStorage.removeItem(k)); } catch (e) { /* stockage indisponible */ }
+      Object.assign(S, { profil: null, mes: [], moi: null, don: null, parts: [], cands: [], quizFaits: {}, consult: null, benevoleFait: null, cadre: null, billetEtat: {} });
       toast('Vous êtes déconnecté : données effacées de ce téléphone'); rendre(true);
     }
     else if (a === 'ev-nouveau') { S.adm.evEdit = 'nouveau'; majAdm(); window.scrollTo(0, 0); }
