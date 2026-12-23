@@ -177,6 +177,7 @@
       }
       S.parts = S.parts.slice(0, 50); S.mes = S.mes.slice(0, 10); S.moi = S.moi || S.mes[0] || null; S.billetEtat = {};
       stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
+      if (S.cptUid) stockage.ecrire('odc_cpt_uid', S.cptUid);   // propriétaire des données du compte gardées ici
     } catch (e) { /* hors ligne : on garde ce qui est sur l'appareil */ }
   }
   // Même session pour l'équipe et le compte personnel : toute déconnexion passe par ici.
@@ -184,7 +185,7 @@
     S.cptGen = (S.cptGen || 0) + 1;
     S.cpt = null; S.cptUid = null;
     S.parts = S.parts.filter((p) => !p.compte); S.mes = S.mes.filter((m) => !m.compte); S.moi = S.mes[0] || null; S.billetEtat = {};
-    stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes);
+    stockage.ecrire('odc_parts', S.parts); stockage.ecrire('odc_mes', S.mes); stockage.effacer('odc_cpt_uid');
   }
   window.ODC_OUBLIER_COMPTE = oublierCompteLocal;   // utilisé par l'espace organisateur (js/organisateur.js)
   async function quitterCompte() {
@@ -3827,7 +3828,14 @@
       D.surSession(async (ev, uid) => {
         if (ev === 'SIGNED_OUT') { const avait = !!S.cpt; oublierCompteLocal(); if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
         // Identité de la session dès le démarrage : sert à reconnaître un changement de compte.
-        if (ev === 'INITIAL_SESSION') { if (uid !== S.cptUid) S.cptGen = (S.cptGen || 0) + 1; S.cptUid = uid || null; if (uid) lireCompte().then(() => rendre(false)); return; }
+        if (ev === 'INITIAL_SESSION') {
+          // Données du compte gardées sur l'appareil : propriétaire noté (odc_cpt_uid). Autre identité
+          // (ou plus de session) au démarrage : on les retire avant de charger quoi que ce soit.
+          const proprietaire = stockage.lire('odc_cpt_uid');
+          if (proprietaire && proprietaire !== uid) { oublierCompteLocal(); rendre(false); }
+          if (uid !== S.cptUid) S.cptGen = (S.cptGen || 0) + 1;
+          S.cptUid = uid || null; if (uid) lireCompte().then(() => rendre(false)); return;
+        }
         // Autre compte (ou premier compte connu) sur cette session : toute lecture en cours devient périmée,
         // et ce qui venait de l'ancien compte est effacé de l'appareil.
         if (uid !== S.cptUid) { if (S.cpt) oublierCompteLocal(); else S.cptGen = (S.cptGen || 0) + 1; S.cptLu = 0; }
