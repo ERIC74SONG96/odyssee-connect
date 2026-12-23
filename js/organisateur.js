@@ -99,6 +99,40 @@ window.ODC_ORGANISATEUR = function (x) {
       </div>`;
   }
 
+  // ---------- Accueil en direct (046) : mise à jour toutes les 2 secondes ----------
+  // Pendant que l'accueil scanne, la tablette ou l'ordinateur du responsable affiche les
+  // compteurs et les dernières arrivées. S'arrête dès que le bloc n'est plus à l'écran.
+  function htmlDirect(o) {
+    const c = o.dCompteurs || {}; const arr = o.dArrivees || [];
+    const h = (x) => new Date(x).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    return `<b style="display:flex;align-items:center;gap:8px"><span class="org-pastille-direct${o.dErreur ? ' ko' : ''}"></span>Accueil en direct</b>
+      <div class="stats"><div class="stat"><b>${esc(c.presents != null ? c.presents : '…')}</b><span>présents</span></div>
+        <div class="stat"><b>${esc(c.inscrits != null ? c.inscrits : '…')}</b><span>inscrits</span></div>
+        <div class="stat"><b>${esc(c.inscrits != null ? Math.max(0, c.inscrits - (c.presents || 0)) : '…')}</b><span>encore attendus</span></div></div>
+      ${arr.length ? arr.slice(0, 12).map((a) => `<div class="org-ligne${Date.now() - a.neuf < 6000 ? ' org-neuf' : ''}"><span><b>${esc(((a.prenom || '') + ' ' + (a.nom || '')).trim())}</b>${a.personnes > 1 ? ` · ${esc(a.personnes)} personnes` : ''}</span><span class="note">${esc(h(a.arrivee_le))}</span></div>`).join('')
+        : '<span class="note">Les personnes scannées à l\'entrée apparaissent ici toutes seules.</span>'}
+      <span class="note" style="margin:0">${o.dErreur ? 'Connexion perdue : nouvel essai dans 2 secondes.' : o.dMaj ? 'Mis à jour à ' + esc(o.dMaj.toLocaleTimeString('fr-FR')) : 'Chargement…'}</span>`;
+  }
+  function demarrerDirect(e, o) {
+    if (o.dMinuterie || !D.accueilDirect) return;
+    if (o.dEv !== e.id) { o.dEv = e.id; o.dCurseur = null; o.dArrivees = []; o.dVus = new Set(); o.dCompteurs = null; }
+    const tick = async () => {
+      o.dMinuterie = null;
+      const z = document.getElementById('org-direct'); if (!z || z.dataset.ev !== e.id) return;   // bloc quitté : on s'arrête
+      if (!document.hidden) {
+        try {
+          const r = await D.accueilDirect(e.id, o.dCurseur);
+          o.dCurseur = r.curseur; o.dCompteurs = r.compteurs; o.dErreur = null; o.dMaj = new Date();
+          (r.arrivees || []).filter((a) => !o.dVus.has(a.reference)).reverse().forEach((a) => { o.dVus.add(a.reference); o.dArrivees.unshift(Object.assign({ neuf: Date.now() }, a)); });
+          o.dArrivees = o.dArrivees.slice(0, 60);
+        } catch (x) { o.dErreur = x.message || 'erreur'; }
+        const z2 = document.getElementById('org-direct'); if (z2 && z2.dataset.ev === e.id) z2.innerHTML = htmlDirect(o); else return;
+      }
+      o.dMinuterie = setTimeout(tick, 2000);
+    };
+    o.dMinuterie = setTimeout(tick, 300);
+  }
+
   // ---------- Tableau de bord ----------
   function tableau(e, t) {
     const tot = t.totaux || {};
@@ -118,6 +152,7 @@ window.ODC_ORGANISATEUR = function (x) {
         ${places ? `<div class="stat"><b>${esc(Math.max(0, places - (tot.personnes || 0)))}</b><span>places restantes sur ${esc(places)}</span></div>` : ''}
         ${tot.annulees ? `<div class="stat"><b>${esc(tot.annulees)}</b><span>annulées</span></div>` : ''}
       </div>
+      ${enLigne(t) ? '' : `<div class="carte pile" id="org-direct" data-ev="${esc(e.id)}" aria-live="polite" style="gap:8px">${htmlDirect(etat(e))}</div>`}
       ${statistiques(S.org && S.org.stats, t)}
       ${acts.length ? `<div class="carte pile" style="gap:8px"><b>Par activité</b>
         ${acts.map((a) => `<div class="org-ligne"><span>${esc(a.titre)}${a.publie ? '' : ' <em class="note">(brouillon)</em>'}</span><span class="note">${a.places ? esc(a.inscrits) + ' / ' + esc(pl(a.places, 'place')) : esc(pl(a.inscrits, 'inscrit'))} · ${esc(pl(a.presents, 'présent'))}</span></div>`).join('')}
@@ -373,6 +408,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     if (peutEcrire()) onglets.push(['espace', 'Espace'], ['equipe', 'Équipe']);
     if (!onglets.some(([k]) => k === S.orgOnglet)) S.orgOnglet = 'tableau';
     let contenu;
+    if (t && !o.erreur && S.orgOnglet === 'tableau' && !enLigne(t)) demarrerDirect(e, o);
     if (o.erreur) contenu = `<p class="vide">${esc(o.erreur)}</p><button class="btn contour" type="button" data-action="org-actualiser">Réessayer</button>`;
     else if (!t) contenu = '<p class="vide">Chargement…</p>';
     else contenu = { tableau: () => (enLigne(t) ? carteVisio(o) : '') + tableau(e, t), inscrits: () => inscrits(o), programme: () => programme(e, t, o), espace: () => espace(t), equipe: () => equipe(o) }[S.orgOnglet]();

@@ -16,8 +16,9 @@
  * confirmer, initiales, dateCourte, dateHeure, ouvrirVue, reauthMfa, majPillMfa.
  */
 const APPLI_URL = 'https://inscription.odyssee-env.com/';
-const ORG = { contexte: null, courante: null, personnes: [], timer: null, logoDefaut: null };
-const ORG_VUES = ['obord', 'opersonnes', 'oequipe', 'ojournal'];
+const ORG = { contexte: null, courante: null, personnes: [], timer: null, logoDefaut: null,
+  direct: { ev: null, minuterie: null, curseur: null, arrivees: [], vus: new Set(), compteurs: null, erreur: null, maj: null } };
+const ORG_VUES = ['obord', 'odirect', 'opersonnes', 'oequipe', 'ojournal'];
 const LIB_ROLE_ORG = { owner: 'Responsable', admin: 'Administrateur', scanner: 'Accueil (scan)', lecteur: 'Lecteur', staff: "Équipe L'Odyssée" };
 const LIB_STATUT_ORG = { inscrit: 'Inscrit', present: 'Présent', absent: 'Absent', annule: 'Annulé', en_attente: 'En attente' };
 const LIB_ACTION_ORG = {
@@ -113,7 +114,9 @@ function appliquerEspace(org) {
 // Appelée par ouvrirVue pour les écrans de l'espace organisation.
 function ouvrirVueOrg(v) {
   if (ORG.timer) { clearTimeout(ORG.timer); ORG.timer = null; }
+  arreterDirect();
   if (v === 'obord') chargerOrgBord();
+  else if (v === 'odirect') ouvrirDirect();
   else if (v === 'opersonnes') chargerOrgPersonnes();
   else if (v === 'oequipe') chargerOrgEquipe();
   else if (v === 'ojournal') chargerOrgJournal();
@@ -146,6 +149,73 @@ async function chargerOrgBord() {
         <td>${e.slug ? `<a class="mini" target="_blank" rel="noopener" href="${APPLI_URL}#event/${encodeURIComponent(e.slug)}/organisateur">Ouvrir l'espace</a>` : ''}</td>
       </tr>`).join('')}</tbody></table>` : '<div class="vide">Aucun événement pour l\'instant.</div>'}`;
 }
+
+/* ------------------- Accueil en direct (046) ------------------- */
+// Pendant que l'accueil scanne au téléphone, la tablette ou l'ordinateur se met à jour
+// toutes les 2 secondes : compteurs et dernières arrivées. Une seule lecture légère
+// (accueil_direct), suspendue quand l'onglet est caché ou quand on change de vue.
+const DIRECT_MS = 2000;
+function arreterDirect() { const d = ORG.direct; if (d.minuterie) { clearTimeout(d.minuterie); d.minuterie = null; } }
+async function ouvrirDirect() {
+  chargement('odirect-contenu');
+  let b; try { b = await orgRpc('odyris_org_tableau', { p_org: orgId() }); } catch (e) { return erreurDans('odirect-contenu', e); }
+  const evs = (b.evenements || []).filter(e => e.id);
+  if (!evs.length) { el('odirect-contenu').innerHTML = '<div class="vide">Aucun événement pour l\'instant.</div>'; return; }
+  // Par défaut : l'événement du jour, sinon le prochain, sinon le plus récent.
+  const auj = new Date().toISOString().slice(0, 10);
+  const tri = evs.slice().sort((x, y) => String(x.date_debut || '').localeCompare(String(y.date_debut || '')));
+  const defaut = tri.find(e => String(e.date_debut || '') >= auj) || tri[tri.length - 1];
+  const d = ORG.direct;
+  if (!d.ev || !evs.some(e => e.id === d.ev)) d.ev = defaut.id;
+  el('odirect-contenu').innerHTML = `
+    <div class="barre" style="gap:10px;flex-wrap:wrap">
+      <select id="odirect-ev" style="min-width:240px">${evs.map(e => `<option value="${echap(e.id)}" ${e.id === d.ev ? 'selected' : ''}>${echap(e.titre)}${e.date_debut ? ' · ' + echap(dateCourte(e.date_debut)) : ''}</option>`).join('')}</select>
+      <span class="compte" id="odirect-etat" aria-live="polite"></span>
+    </div>
+    <div class="tuiles" id="odirect-tuiles"></div>
+    <div class="grp-titre">Dernières arrivées</div>
+    <div id="odirect-liste" class="liste"></div>`;
+  el('odirect-ev').onchange = () => { d.ev = el('odirect-ev').value; reinitDirect(); tickDirect(); };
+  reinitDirect(); tickDirect();
+}
+function reinitDirect() { const d = ORG.direct; d.curseur = null; d.arrivees = []; d.vus = new Set(); d.compteurs = null; d.erreur = null; }
+async function tickDirect() {
+  const d = ORG.direct; arreterDirect();
+  if (!el('odirect-tuiles')) return;
+  const ev = d.ev;
+  if (!document.hidden) {
+    try {
+      const r = await orgRpc('accueil_direct', { p_evenement: ev, p_depuis: d.curseur });
+      if (ev !== d.ev || !el('odirect-tuiles')) return;          // événement changé pendant la lecture
+      d.curseur = r.curseur; d.compteurs = r.compteurs; d.erreur = null; d.maj = new Date();
+      const nouvelles = (r.arrivees || []).filter(a => !d.vus.has(a.reference)).reverse();
+      nouvelles.forEach(a => { d.vus.add(a.reference); d.arrivees.unshift(Object.assign({ neuf: Date.now() }, a)); });
+      d.arrivees = d.arrivees.slice(0, 60);
+    } catch (e) { d.erreur = e.message || 'connexion perdue'; }
+    rendreDirect();
+  }
+  d.minuterie = setTimeout(tickDirect, DIRECT_MS);
+}
+function rendreDirect() {
+  const d = ORG.direct, c = d.compteurs || {};
+  const t = el('odirect-tuiles'); if (!t) return;
+  t.innerHTML = `
+    <div class="tuile accent"><div class="n">${c.presents || 0}</div><div class="l">présents</div></div>
+    <div class="tuile"><div class="n">${c.inscrits || 0}</div><div class="l">inscrits</div></div>
+    <div class="tuile"><div class="n">${Math.max(0, (c.inscrits || 0) - (c.presents || 0))}</div><div class="l">encore attendus</div></div>
+    <div class="tuile"><div class="n">${c.inscrits ? Math.round(100 * (c.presents || 0) / c.inscrits) : 0} %</div><div class="l">taux de présence</div></div>`;
+  el('odirect-etat').textContent = d.erreur ? 'Connexion perdue : nouvel essai dans 2 s (' + d.erreur + ')'
+    : 'En direct · mis à jour à ' + (d.maj ? d.maj.toLocaleTimeString('fr-FR') : '—');
+  el('odirect-etat').style.color = d.erreur ? 'var(--rouge)' : '';
+  el('odirect-liste').innerHTML = d.arrivees.length ? d.arrivees.map(a => `
+    <div class="pers${Date.now() - a.neuf < 6000 ? ' direct-neuf' : ''}">
+      <div class="av">${initiales(((a.prenom || '') + ' ' + (a.nom || '')).trim())}</div>
+      <div class="info"><div class="nom">${echap(((a.prenom || '') + ' ' + (a.nom || '')).trim()) || '(sans nom)'}</div>
+        <div class="sub">${echap(a.reference)}${a.personnes > 1 ? ' · ' + a.personnes + ' personnes' : ''}</div></div>
+      <div class="chiffre"><b>${echap(new Date(a.arrivee_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</b>arrivé·e</div>
+    </div>`).join('') : '<div class="vide">Aucune arrivée depuis l\'ouverture de cet écran. Les personnes scannées à l\'entrée apparaissent ici toutes seules.</div>';
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && el('odirect-tuiles') && !ORG.direct.minuterie) tickDirect(); });
 
 /* ------------------- Personnes ------------------- */
 el('oq').addEventListener('input', () => {
@@ -365,6 +435,16 @@ const DEMO_ORG = (() => {
         case 'odyris_org_inviter': return { id: 'i-demo', jeton: 'demo'.repeat(16), expire_le: new Date(Date.now() + 7 * 864e5).toISOString() };
         case 'odyris_org_changer_role': { const x = equipe.find(e => e.user_id === a.p_user); if (x) x.role = a.p_role; return null; }
         case 'odyris_org_retirer': { const k = equipe.findIndex(e => e.user_id === a.p_user); if (k >= 0) equipe.splice(k, 1); return null; }
+        case 'accueil_direct': {
+          // Démonstration : une arrivée simulée toutes les ~6 secondes.
+          if (!this._t0) this._t0 = Date.now();
+          const n = Math.min(40, Math.floor((Date.now() - this._t0) / 6000));
+          const noms = [['Awa', 'Mbarga'], ['Paul', 'Essomba'], ['Inès', 'Nkolo'], ['Jean', 'Fotso'], ['Marie', 'Ngo'], ['Yves', 'Tchami']];
+          const arr = Array.from({ length: n }, (_, i) => ({ reference: 'PAR-DEM' + String(i).padStart(3, '0'), prenom: noms[i % 6][0], nom: noms[i % 6][1], personnes: 1 + (i % 3 === 0), arrivee_le: new Date(this._t0 + (i + 1) * 6000).toISOString() }));
+          const depuis = a.p_depuis ? new Date(a.p_depuis).getTime() : 0;
+          return { curseur: new Date(Date.now() - 15000).toISOString(), compteurs: { inscrits: 120, presents: arr.reduce((s, x) => s + x.personnes, 0), billets: 80, pointes: n },
+            arrivees: arr.filter(x => new Date(x.arrivee_le).getTime() > depuis).reverse().slice(0, 30) };
+        }
         case 'odyris_org_journal': return [{ at: '2026-12-31T21:12:00Z', acteur: 'accueil@cmci.be', action: 'organisateur_liste_inscrits', cible: null, aal: 'aal1' }];
         default: return null;
       }

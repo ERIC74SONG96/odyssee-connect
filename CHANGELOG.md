@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Accueil en direct (migration 046)
+- Odyris (espace organisation) : nouvel écran « Accueil en direct » : présents, inscrits, encore attendus, taux de présence et dernières arrivées, mis à jour toutes les 2 secondes pendant que l'accueil scanne au téléphone. Choix de l'événement (celui du jour par défaut).
+- Espace organisateur de l'application (onglet Tableau) : bloc « Accueil en direct », même mise à jour toutes les 2 secondes.
+- Base : accueil_direct(événement, depuis) — lecture légère (compteurs + 30 dernières arrivées, sans téléphone ni e-mail), réservée au responsable, à l'administrateur, au lecteur et à l'équipe L'Odyssée ; pas de journal (appelée toutes les 2 s) ; index sur les arrivées. La mise à jour s'arrête quand l'écran est quitté ou l'onglet caché.
+- Cache de l'application : odc-v69.
+
 ### Comptes personnels (migration 045)
 - Créer un compte (e-mail + mot de passe, confirmation par e-mail) et se connecter sur n'importe quel appareil : les billets (QR codes) des événements et les inscriptions à la course suivent le compte.
 - À la connexion, les billets déjà sur le téléphone sont rattachés au compte (preuve : jeton du billet) ; les inscriptions à la course faites avec la même adresse e-mail, une fois cette adresse confirmée. À la déconnexion, ce qui vient du compte est retiré de l'appareil.
