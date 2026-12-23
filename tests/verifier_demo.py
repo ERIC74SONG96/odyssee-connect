@@ -948,7 +948,7 @@ def main():
         p14.goto(f"{URL}#compte"); p14.wait_for_timeout(700)
         p14.fill("form[data-form=compte-creer] input[name=prenom]", "Awa"); p14.fill("form[data-form=compte-creer] input[name=nom]", "Compte")
         p14.fill("form[data-form=compte-creer] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-creer] input[name=mdp]", "motdepasse45")
-        p14.check("form[data-form=compte-creer] input[name=consentement]"); p14.click("form[data-form=compte-creer] button[type=submit]"); p14.wait_for_timeout(1200)
+        p14.check("form[data-form=compte-creer] input[name=consentement]"); p14.click("form[data-form=compte-creer] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
         cpt_cree = "awa@exemple.be" in p14.inner_text("main")
         p14.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); p14.wait_for_timeout(1200)
         f = "form[data-form=participation]"
@@ -960,7 +960,7 @@ def main():
         vide_apres = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').filter(p=>p.reference==='%s').length" % ref_avant) == 0
         p14.goto(f"{URL}#connexion"); p14.wait_for_timeout(700)
         p14.fill("form[data-form=compte-connexion] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-connexion] input[name=mdp]", "motdepasse45")
-        p14.click("form[data-form=compte-connexion] button[type=submit]"); p14.wait_for_timeout(1500)
+        p14.click("form[data-form=compte-connexion] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
         retrouve = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').some(p=>p.reference==='%s' && p.jeton && p.jeton.length===64)" % ref_avant)
         compte_ok = bool(cpt_cree and ref_avant and vide_apres and retrouve)
         p14.goto(f"{URL}#creer"); p14.wait_for_timeout(900)
