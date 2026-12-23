@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Revue en 100 zones — lot 3 (23/12)
+- Formations, groupes, impact : en cas d'échec du chargement, le message s'affiche avec un bouton « Réessayer » au lieu d'un « Chargement… » sans fin (zones 29, 42, 45).
+- Formulaires : un envoi déjà en cours ne peut plus être relancé (double clic, touche Entrée) (zone 62).
+- Textes honnêtes : « Imprimer ou enregistrer en PDF » pour le dossard (zone 20) ; badge « Cœur généreux » décrit comme un don déclaré (zone 48).
+- Cache de l'application : odc-v60.
+
 ### Revue en 100 zones — lot 2 (23/12)
 - Migration 042 : l'accord pour la transmission des coordonnées à l'organisateur est exigé par le serveur pour toute inscription à un événement (`creer_participation`, et donc `creer_billet`) ; il n'était qu'enregistré (zone 33).
 - Pointage : une référence d'un autre événement tapée à la main répond « invalide » ; la saisie manuelle ne permet plus de savoir quelles références existent ailleurs. Le scan d'un QR d'un autre événement garde son message (zone 64).
