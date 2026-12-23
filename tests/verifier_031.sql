@@ -16,7 +16,7 @@ grant all on t31 to anon, authenticated;
 -- Inscription anonyme, puis lecture du billet par le lien personnel
 set local role anon;
 do $t$ declare b jsonb; r jsonb; begin
-  b := public.creer_billet(jsonb_build_object('evenement_id', '00000000-0000-0000-0000-000000310e01', 'nom', 'Test', 'prenom', 'Awa', 'telephone', '+32470310031', 'personnes', 2));
+  b := public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id', '00000000-0000-0000-0000-000000310e01', 'nom', 'Test', 'prenom', 'Awa', 'telephone', '+32470310031', 'personnes', 2));
   insert into t31 values ('ref', b ->> 'reference'), ('jeton', b ->> 'jeton');
   r := public.billet_public(b ->> 'reference', b ->> 'jeton');
   if (r ->> 'valide')::boolean is not true or r ->> 'prenom' <> 'Awa' or (r ->> 'personnes')::int <> 2 or r -> 'evenement' ->> 'slug' <> 'soiree-31' then raise exception 'ÉCHEC : billet_public %', r; end if;
