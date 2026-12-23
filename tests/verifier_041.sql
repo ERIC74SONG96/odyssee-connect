@@ -191,6 +191,11 @@ do $t$ begin
   exception when raise_exception then if sqlerrm not like 'Accès réservé%' then raise; end if; end;
   perform set_config('request.jwt.uid', '00000000-0000-0000-0000-0000000041a5', true);
   perform public.odyris_org_tableau('00000000-0000-0000-0000-00000041a000');
+  -- Un membre d'une organisation suspendue ne modifie plus l'équipe
+  perform set_config('request.jwt.uid', '00000000-0000-0000-0000-0000000041a1', true);
+  perform set_config('request.jwt.aal', 'aal2', true);
+  begin perform public.odyris_org_inviter('00000000-0000-0000-0000-00000041a000', 'lecteur'); raise exception 'ÉCHEC : invitation dans une organisation suspendue';
+  exception when raise_exception then if sqlerrm not like 'Accès réservé%' then raise; end if; end;
 end $t$;
 reset role;
 

@@ -317,7 +317,8 @@ declare v_role text := public._odyris_exiger_org(p_org); v_inv text;
 begin
   perform public._odyris_exiger_mfa_fraiche(15);
   perform 1 from public.organisations where id = p_org for update;
-  v_role := public._odyris_exiger_org(p_org);
+  if not found then raise exception 'Organisation introuvable'; end if;
+  v_role := public._odyris_exiger_org(p_org);   -- refuse aussi un membre d'une organisation suspendue
   perform public._odyris_exiger_mfa_fraiche(15);
   select role into v_inv from public.invitations_equipe
    where id = p_id and organisation_id = p_org and utilisee_le is null and annulee_le is null for update;
