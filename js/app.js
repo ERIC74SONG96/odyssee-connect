@@ -1205,6 +1205,7 @@
       ${typeCarte('forum', 'Forums et conférences', 'Échanges et sensibilisation', I.groupe)}
       ${typeCarte('action', "Campagnes d'action", 'Actions terrain et engagement citoyen', I.feuille)}
       ${typeCarte('espaces', 'Espaces des organisations', 'Webinaires, ateliers, hackathons de nos partenaires', I.poignee)}
+      <a class="btn contour" href="#creer">${I.plus} Vous organisez ? Créer un événement</a>
     </div>`;
 
   V.evliste = () => {
@@ -2907,6 +2908,8 @@
       if (S.evs) { S.evSel = null; S.evOnglet = null; return 'evenement'; }   // slug inconnu : « Événement introuvable »
       return 'accueil';                                 // événements pas encore chargés → Hub, puis nouvelle lecture du lien
     }
+    // « Créer un événement » : choix de l'organisation (ou connexion, ou demande d'espace)
+    if (h === 'creer') { S.orgPage = { slug: '__choix', mode: 'choix' }; S.evGarde = null; S.evContext = null; S.evOnglet = null; return 'organisation'; }
     // Page d'une organisation : #organisation/<slug>[/creer]
     if (h.indexOf('organisation/') === 0) {
       const m = h.slice(13).split('/'); let slug = m[0] || 'odyssee'; try { slug = decodeURIComponent(slug); } catch (e) { /* lien abîmé */ }
