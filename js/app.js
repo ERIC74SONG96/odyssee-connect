@@ -1138,7 +1138,7 @@
   const quand = (e) => e.date_texte || (e.date_debut ? dateFr(e.date_debut) + (e.date_fin && e.date_fin !== e.date_debut ? ' au ' + dateFr(e.date_fin) : '') : 'Date à confirmer');
 
   async function chargerListe(cle, fn) {
-    try { S[cle] = await fn(); S[cle + 'Err'] = null; } catch (e) { S[cle + 'Err'] = e.message; }
+    try { S[cle] = await fn(); S[cle + 'Err'] = null; } catch (e) { S[cle + 'Err'] = (e && e.message) || 'erreur réseau'; }
     rendre(false);
   }
   // Pendant un chargement : « Chargement… » ; après un échec : le message et un bouton Réessayer
