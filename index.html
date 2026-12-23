@@ -16,6 +16,16 @@
 <body>
 <div class="app">
   <div id="bandeau-demo" class="demo" hidden></div>
+  <!-- Barre de navigation de la version ordinateur (affichée seulement sur grand écran, voir app.css) -->
+  <header class="pc-barre">
+    <a class="pc-marque" href="#accueil"><img src="icons/icon-192.png" alt="" width="34" height="34"><span>Odyssée <b>Event-Connect</b></span></a>
+    <form class="pc-cherche" data-pc-cherche role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" name="q" placeholder="Rechercher un événement, une ville, une organisation" aria-label="Rechercher un événement" maxlength="80"></form>
+    <nav class="pc-liens" aria-label="Accès rapides">
+      <a href="#explorer">Trouver un événement</a>
+      <a href="#organisation">Créer un événement</a>
+      <a class="pc-compte" href="#profil">Mon compte</a>
+    </nav>
+  </header>
   <div id="ecran-indisponible" hidden style="padding:28px 20px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0b2e1c;max-width:34rem;margin:0 auto;line-height:1.55">
     <h1 style="font-size:1.35rem;margin:0 0 .6rem">Connexion au serveur impossible</h1>
     <p style="margin:0 0 .9rem">L'application n'a pas pu charger ses r&eacute;glages. Vos inscriptions et vos paiements ne seraient pas enregistr&eacute;s&nbsp;: nous pr&eacute;f&eacute;rons donc ne rien afficher plut&ocirc;t que de vous laisser croire le contraire.</p>

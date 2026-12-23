@@ -195,7 +195,7 @@
       if (evs) S.evs = evs;
       else { clearTimeout(S.relanceEvs); S.relanceEvs = setTimeout(chargerEtat, 6000); }
       const v = route();
-      if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement', 'espace', 'organisation'].includes(v)) rendre(false);
+      if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'explorer', 'actions', 'evenement', 'espace', 'organisation'].includes(v)) rendre(false);
     } catch (e) { /* hors ligne : les écrans affichent sans chiffres */ }
   }
 
@@ -1198,6 +1198,7 @@
   }
   V.evenements = () => `${entete('Événements', 'accueil')}
     <div class="pad pile">
+      <a class="btn" href="#explorer">${I.loupe || ''} Rechercher parmi tous les événements</a>
       <h2 class="titre-centre" style="margin:2px 0 6px">Choisissez un type d'événement</h2>
       ${typeCarte('course', 'Courses et marches vertes', 'Sport, santé et environnement', I.coureur)}
       ${typeCarte('hackathon', 'Hackathons', 'Innovation et solutions durables', I.appareil)}
@@ -1218,6 +1219,59 @@
       <div class="pad pile">
         ${!S.evs ? '<p class="vide">Chargement…</p>' : (l.length ? l.map(carte).join('') : '<p class="vide">Rien de prévu pour le moment. Revenez bientôt.</p>')}
       </div>`;
+  };
+
+  // ---------------------------------------------------------------
+  // Explorer : tous les événements publiés, avec recherche et filtres (type, ville, période).
+  // Sur ordinateur : grille de cartes façon plateforme d'événements ; sur téléphone : liste.
+  // ---------------------------------------------------------------
+  const normaliser = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function exFiltrer() {
+    const q = normaliser(S.exQ), v = S.exVille || '', ty = S.exType || '', p = S.exQuand || 'avenir', auj = aujourdhui();
+    return (S.evs || []).filter((e) => e.rubrique === 'evenement').filter((e) => {   // les actions environnementales ont leur page « Nos actions »
+      const fin = e.date_fin || e.date_debut;
+      if (p === 'avenir' && fin && fin < auj) return false;
+      if (p === 'passes' && (!fin || fin >= auj)) return false;
+      if (v && normaliser(e.ville).indexOf(normaliser(v)) !== 0) return false;
+      if (ty && e.type !== ty) return false;
+      if (q && normaliser([e.titre, e.resume, e.lieu, e.ville, e.organisation_nom, (TYPES[e.type] || TYPES.autre)[0]].join(' ')).indexOf(q) < 0) return false;
+      return true;
+    }).sort((a, b) => (p === 'passes' ? -1 : 1) * String(a.date_debut || '9999').localeCompare(String(b.date_debut || '9999')));
+  }
+  function exCarte(e) {
+    const [lib] = TYPES[e.type] || TYPES.autre;
+    const lien = e.slug ? `href="#event/${encodeURIComponent(e.slug)}"` : `href="#evenement" data-action="ouvrir-ev" data-id="${esc(e.id)}"`;
+    const plein = e.places && e.inscrits >= e.places;
+    return `<a class="ex-carte" ${lien}>
+        <span class="ex-visuel">${visuelEv(e, 'ex-img')}<span class="ex-type">${esc(lib)}</span></span>
+        <span class="ex-corps">
+          <span class="ex-date">${esc(quand(e))}</span>
+          <b class="ex-titre">${esc(e.titre)}</b>
+          <span class="ex-lieu">${esc([e.lieu, e.ville].filter(Boolean).join(', ') || 'Lieu à confirmer')}</span>
+          <span class="ex-orga">${esc(e.organisation_nom || "L'Odyssée de l'environnement")}${plein ? ' · <b>Complet</b>' : ''}</span>
+        </span></a>`;
+  }
+  function exResultats() {
+    if (!S.evs) return '<p class="vide">Chargement…</p>';
+    const l = exFiltrer();
+    return `<p class="ex-compte">${l.length} événement${l.length > 1 ? 's' : ''}</p>${l.length ? `<div class="ex-grille">${l.map(exCarte).join('')}</div>`
+      : '<p class="vide">Aucun événement ne correspond. Essayez une autre ville ou une autre période.</p>'}`;
+  }
+  V.explorer = () => {
+    const villes = [...new Set((S.evs || []).map((e) => String(e.ville || '').split(',')[0].trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const types = [...new Set((S.evs || []).filter((e) => e.rubrique === 'evenement').map((e) => e.type))].filter((t) => TYPES[t]);
+    const sel = (k, val) => (S[k] || '') === val ? ' selected' : '';
+    return `${entete('Trouver un événement', 'evenements')}
+      <div class="ex-recherche">
+        <h2>Trouvez votre prochain événement</h2>
+        <div class="ex-champs">
+          <label class="ex-champ ex-q"><span>Quoi</span><input type="search" data-ex="exQ" value="${esc(S.exQ || '')}" placeholder="Hackathon, course, conférence…" maxlength="80"></label>
+          <label class="ex-champ"><span>Où</span><select data-ex="exVille"><option value="">Toutes les villes</option>${villes.map((v) => `<option value="${esc(v)}"${sel('exVille', v)}>${esc(v)}</option>`).join('')}</select></label>
+          <label class="ex-champ"><span>Type</span><select data-ex="exType"><option value="">Tous les types</option>${types.map((t) => `<option value="${esc(t)}"${sel('exType', t)}>${esc(TYPES[t][0])}</option>`).join('')}</select></label>
+          <label class="ex-champ"><span>Quand</span><select data-ex="exQuand"><option value="avenir"${(S.exQuand || 'avenir') === 'avenir' ? ' selected' : ''}>À venir</option><option value="tout"${sel('exQuand', 'tout')}>Tous</option><option value="passes"${sel('exQuand', 'passes')}>Passés</option></select></label>
+        </div>
+      </div>
+      <div class="pad" id="ex-res">${exResultats()}</div>`;
   };
 
   V.actions = () => `${entete('Nos actions', 'accueil')}
@@ -1549,7 +1603,7 @@
         : ouvert ? `<a class="btn j" href="${lienOnglet(e, 'pass')}">${e.inscription === 'externe' ? 'Comment s\'inscrire' : e.rubrique === 'action' ? 'Je participe' : 'Je m\'inscris gratuitement'} ${I.fleche}</a>` : '';
       const sec = {
         accueil: () => `${entete(e.titre, 'accueil', lib)}
-          <div class="pad pile">
+          <div class="pad pile ev-accueil">
             ${e.image || HEROS[e.slug] ? `<img class="affiche-ev" src="${esc(e.image || HEROS[e.slug])}" alt="Affiche : ${esc(e.titre)}" width="1086" height="1448">` : ''}
             ${e.organisation_nom && e.organisation_slug !== 'odyssee' ? `<span class="note" style="margin:0">${esc(e.organisation_nom)}</span>` : ''}
             <h2 style="margin:0;font-size:24px;line-height:1.2">${esc(e.titre)}</h2>
@@ -2910,7 +2964,7 @@
     const enEv = majNav(r);
     if (!enEv) document.querySelectorAll('.tabs a').forEach((a) => {
       const groupes = { accueil: ['accueil', 'services', 'actualites', 'partenaires', 'formations', 'contenu', 'boutique', 'produits', 'fonds', 'don'],
-        evenements: ['evenements', 'course', 'inscription', 'paiement', 'confirmation', 'parcours', 'resultats', 'carte'], actions: ['actions', 'impact'],
+        evenements: ['evenements', 'explorer', 'course', 'inscription', 'paiement', 'confirmation', 'parcours', 'resultats', 'carte'], actions: ['actions', 'impact'],
         communaute: ['communaute', 'benevoles', 'ambassadeurs', 'projet', 'groupes', 'partenariat', 'fil', 'publier'], profil: ['profil', 'inscriptions', 'dossard', 'admin', 'compte', 'connexion', 'badges', 'ecoactions', 'parametres'] };
       const t = a.dataset.tab; let actif = (groupes[t] || []).includes(r);
       if (r === 'espace') actif = t === 'evenements';
@@ -2968,7 +3022,7 @@
     rendre(true);
     if (r === 'profil') majCompteEquipe();
     if (r === 'admin' && S.staff) admCharger();
-    if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'actions', 'evenement', 'organisation'].includes(r)) chargerEtat();
+    if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'explorer', 'actions', 'evenement', 'organisation'].includes(r)) chargerEtat();
     if (r === 'impact') { S.impact = null; S.impactCharge = false; rendre(false); }
     if (r === 'groupes') { S.groupesCharge = true; chargerListe('groupes', D.groupes); }
     if (r === 'formations') { S.contenusCharge = true; chargerListe('contenus', D.contenus); }
@@ -3255,6 +3309,7 @@
     const t = ev.target;
     if (t.dataset.cadre === 'zoom' && S.cadre) { S.cadre.zoom = parseFloat(t.value) || 1; dessinerCadre(); return; }
     if (t.dataset.cadre === 'prenom' && S.cadre) { S.cadre.prenom = t.value.slice(0, 40); dessinerCadre(); return; }
+    if (t.dataset.ex === 'exQ') { S.exQ = t.value.slice(0, 80); const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
     if (t.dataset.hub === 'q') {
       S.hubQ = t.value.slice(0, 80); S.hubTout = false;
       const r = document.getElementById('hub-res'); if (r) r.innerHTML = hubCatalogue();
@@ -3311,6 +3366,7 @@
 
   document.addEventListener('change', async (ev) => {
     const t = ev.target;
+    if (t.dataset && ['exVille', 'exType', 'exQuand'].includes(t.dataset.ex)) { S[t.dataset.ex] = t.value; const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
     if (t.matches && t.matches('input[data-cadre-photo]') && t.files && t.files[0] && S.cadre) {
       // Lecture locale uniquement : l'image n'est envoyée nulle part.
       // Les photos de téléphone (12 Mpx et plus) sont réduites à 1 600 px : le visuel reste net et la mémoire tient sur les petits téléphones.
@@ -3368,6 +3424,12 @@
   // ---------------------------------------------------------------
   // Formulaires
   // ---------------------------------------------------------------
+  // Barre de l'ordinateur : la recherche ouvre « Trouver un événement » avec le texte saisi.
+  document.addEventListener('submit', (ev) => {
+    const f = ev.target; if (!f.matches || !f.matches('form[data-pc-cherche]')) return;
+    ev.preventDefault(); S.exQ = String(new FormData(f).get('q') || '').slice(0, 80);
+    if (route() === 'explorer') rendre(false); else location.hash = 'explorer';
+  });
   document.addEventListener('submit', async (ev) => {
     const f = ev.target; const type = f.dataset.form; if (!type) return;
     ev.preventDefault();
