@@ -641,3 +641,99 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 /* Fenêtre « Double authentification » (actions sensibles de l'équipe) */
 .mfa-fond{position:fixed;inset:0;z-index:1000;background:rgba(10,20,15,.55);display:flex;align-items:center;justify-content:center;padding:18px}
 .mfa-boite{width:min(420px,100%);background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+
+/* =====================================================================
+   Trouver un événement (#explorer) : recherche, filtres, cartes
+   ===================================================================== */
+.ex-recherche{background:radial-gradient(120% 120% at 20% 0%,#17683b,#0b4d2c 60%,#083b22);color:#fff;padding:20px 16px 22px}
+.ex-recherche h2{margin:0 0 12px;font-size:22px;line-height:1.2;font-weight:800}
+.ex-champs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ex-champ{display:flex;flex-direction:column;gap:4px;background:#fff;border-radius:12px;padding:8px 12px;color:var(--encre)}
+.ex-champ>span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--doux)}
+.ex-champ input,.ex-champ select{border:0;background:transparent;padding:2px 0;font-size:15px;outline:none;width:100%}
+.ex-q{grid-column:1 / -1}
+.ex-compte{margin:0 0 10px;color:var(--doux);font-size:14px;font-weight:600}
+.ex-grille{display:grid;grid-template-columns:1fr;gap:14px}
+.ex-carte{display:flex;flex-direction:column;background:var(--carte);border:1px solid var(--ligne);border-radius:var(--r);overflow:hidden;text-decoration:none;color:inherit;transition:box-shadow .15s,transform .15s}
+.ex-carte:hover{box-shadow:var(--ombre);transform:translateY(-2px)}
+.ex-carte:focus-visible{outline:3px solid var(--jaune);outline-offset:2px}
+.ex-visuel{position:relative;display:block;aspect-ratio:16/9;background:var(--vert-c);overflow:hidden}
+.ex-visuel .ex-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;display:flex}
+.ex-type{position:absolute;left:10px;top:10px;background:rgba(255,255,255,.94);color:var(--vert-f);font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px}
+.ex-corps{display:flex;flex-direction:column;gap:3px;padding:12px 14px 14px}
+.ex-date{color:var(--rouge);font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+.ex-titre{font-size:17px;line-height:1.25}
+.ex-lieu,.ex-orga{color:var(--doux);font-size:14px}
+.ex-orga{font-size:13px}
+
+/* Barre de l'ordinateur : masquée sur téléphone et tablette */
+.pc-barre{display:none}
+
+/* =====================================================================
+   Version ordinateur (écran de 1024 px et plus)
+   Même appli et mêmes écrans ; la mise en page s'élargit : barre en haut,
+   onglets sous la barre, contenus centrés, listes en grille, bouton
+   d'inscription dans un encadré fixe à droite. Le téléphone ne change pas.
+   ===================================================================== */
+@media (min-width:1024px){
+  body{background:var(--fond)}
+  .app{max-width:none;box-shadow:none;display:flex;flex-direction:column}
+  .app>.demo{order:-4}
+  .app>.pc-barre{order:-3}
+  .app>.tabs{order:-2}
+  /* Toutes les pages : contenu centré sur 1 240 px au plus */
+  main{padding:20px 32px 48px;width:100%;max-width:1304px;margin:0 auto}
+
+  /* Barre du haut */
+  .pc-barre{display:flex;align-items:center;gap:24px;position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--ligne);padding:0 max(32px,calc((100vw - 1240px) / 2));height:68px}
+  .pc-marque{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--vert-f);font-size:18px;white-space:nowrap}
+  .pc-marque img{width:34px;height:34px;border-radius:8px}
+  .pc-cherche{flex:1;max-width:520px;display:flex;flex-direction:row;align-items:center;gap:8px;background:var(--fond);border:1px solid var(--ligne);border-radius:999px;padding:0 16px;height:44px;margin:0}
+  .pc-cherche svg{width:18px;height:18px;color:var(--doux);flex:none;display:block}
+  .pc-cherche input{flex:1;min-width:0;border:0;background:transparent;outline:none;font-size:15px;padding:0;height:42px}
+  .pc-cherche:focus-within{border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-c)}
+  .pc-liens{display:flex;align-items:center;gap:6px;margin-left:auto}
+  .pc-liens a{text-decoration:none;color:var(--encre);font-weight:600;font-size:15px;padding:10px 14px;border-radius:10px;white-space:nowrap}
+  .pc-liens a:hover{background:var(--vert-c);color:var(--vert-f)}
+  .pc-liens a.pc-compte{background:var(--vert);color:#fff}
+  .pc-liens a.pc-compte:hover{background:var(--vert-f);color:#fff}
+  body.plein-ecran .pc-barre{display:none}
+
+  /* Onglets : sous la barre, en ligne (au lieu du bas de l'écran) */
+  .tabs{position:sticky;top:68px;bottom:auto;left:auto;right:auto;max-width:none;margin:0;display:flex;justify-content:center;gap:6px;padding:6px 32px;border-top:0;border-bottom:1px solid var(--ligne);z-index:15}
+  .tabs a{flex-direction:row;gap:8px;min-height:44px;padding:0 14px;font-size:14px;border-radius:12px}
+  .tabs a .tab-ico,.tabs a[aria-current=page] .tab-ico{width:auto;height:auto;background:none;color:inherit}
+  .tabs a .tab-ico svg,.tabs a[aria-current=page] .tab-ico svg{width:20px;height:20px}
+  .tabs a[aria-current=page]{background:var(--vert-c)}
+
+  /* En-tête de page : bandeau arrondi dans la page */
+  .entete{position:static;padding:20px 24px;border-radius:var(--r)}
+  .entete h1{font-size:26px;text-align:left;padding-right:0}
+  main .pad{padding:24px 0}
+
+  /* Pages de lecture et formulaires : colonne lisible ; listes : grille */
+  main>.pad.pile,main>div>.pad.pile{max-width:860px;margin-left:auto;margin-right:auto;width:100%}
+  main .pad.pile:has(> .lien-carte + .lien-carte),main .pad.pile:has(> .carte.ev + .carte.ev){max-width:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));align-items:start}
+  main .pad.pile:has(> .lien-carte + .lien-carte)>:not(.lien-carte):not(.carte.ev),main .pad.pile:has(> .carte.ev + .carte.ev)>:not(.lien-carte):not(.carte.ev){grid-column:1 / -1}
+
+  /* Page d'un événement : affiche à gauche (qui suit le défilement), informations à droite */
+  main .pad.pile.ev-accueil:has(> .affiche-ev){max-width:none;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);column-gap:40px;align-items:start}
+  .ev-accueil>.affiche-ev{grid-column:1;grid-row:1 / span 30;position:sticky;top:140px}
+  .ev-accueil:has(> .affiche-ev)>:not(.affiche-ev){grid-column:2}
+
+  /* Bouton d'inscription : barre collée en bas de la page, bouton à droite */
+  .barre-bas{position:sticky;bottom:0;border-radius:var(--r) var(--r) 0 0;flex-direction:row;justify-content:flex-end;align-items:center;padding:12px 24px;box-shadow:0 -6px 20px rgba(19,36,26,.08)}
+  .barre-bas>.btn,.barre-bas>a,.barre-bas>button{width:auto;min-width:320px}
+
+  /* Trouver un événement */
+  .ex-recherche{padding:36px 40px;border-radius:var(--r);margin-top:16px}
+  .ex-recherche h2{font-size:34px;margin-bottom:18px}
+  .ex-champs{grid-template-columns:2fr 1fr 1fr 1fr;gap:10px}
+  .ex-q{grid-column:auto}
+  #ex-res{padding:28px 0}
+  .ex-grille{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px}
+}
+
+/* Le contenu reçoit le focus à chaque changement d'écran (lecteurs d'écran) : pas de cadre visible autour de toute la page */
+main#vue:focus{outline:none}
+@media (min-width:1024px) and (max-width:1199px){.pc-liens a[href="#explorer"]{display:none}.pc-marque span{display:none}}
