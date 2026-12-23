@@ -246,7 +246,7 @@ begin
               and p.proname not in ('mes_evenements_organisateur', 'mon_role_evenement', 'mes_organisations', 'accepter_invitation_equipe', 'odyris_org_contexte',
                                      -- Compte personnel (045) : chaque fonction n'agit que sur le compte connecté.
                                      'mon_compte', 'enregistrer_mon_profil', 'mes_billets', 'mes_courses', 'rattacher_billets',
-                                     'rattacher_course', 'detacher_mes_inscriptions', 'supprimer_mon_compte') loop
+                                     'rattacher_mes_courses', 'detacher_mes_inscriptions', 'supprimer_mon_compte') loop
     select string_agg('null::' || format_type(t, null), ',') into argl from unnest(f.proargtypes::oid[]) t;
     begin
       perform set_config('request.jwt.uid', '00000000-0000-0000-0000-0000000000bb', true);

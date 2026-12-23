@@ -100,18 +100,26 @@ do $t$ declare base jsonb := '{"nom":"Quarante","prenom":"Bob","telephone":"+237
   insert into b45 values ('course-bob', r.reference, null);
 end $t$;
 reset role;
+-- Rattachement par l'adresse e-mail CONFIRMÉE du compte : Bob (b@exemple.cm) n'a pas encore confirmé
+update auth.users set email = 'b@exemple.cm', email_confirmed_at = null where id = '00000000-0000-0000-0000-0000000045a2';
 set local role authenticated;
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000045a2';
 do $t$ begin
-  begin perform public.rattacher_course((select ref from b45 where nom = 'course-bob'), '+237690459999'); raise exception 'ÉCHEC : mauvais téléphone accepté';
-  exception when others then if sqlerrm like 'ÉCHEC%' then raise; end if; end;
-  perform public.rattacher_course((select ref from b45 where nom = 'course-bob'), '+237 690 45 00 03');
-  if jsonb_array_length(public.mes_courses()) <> 1 then raise exception 'ÉCHEC : course de Bob non rattachée'; end if;
+  if public.rattacher_mes_courses() <> 0 then raise exception 'ÉCHEC : rattachement sans e-mail confirmé'; end if;
 end $t$;
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000045a2';
+set local role authenticated;
+set local request.jwt.uid = '00000000-0000-0000-0000-0000000045a2';
+do $t$ begin
+  if public.rattacher_mes_courses() <> 1 then raise exception 'ÉCHEC : course de Bob non rattachée par son e-mail confirmé'; end if;
+  if jsonb_array_length(public.mes_courses()) <> 1 then raise exception 'ÉCHEC : course de Bob absente'; end if;
+end $t$;
+-- Awa (autre adresse) ne prend rien, même avec la référence et le bon téléphone : la fonction n'existe plus
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000045a1';
 do $t$ begin
-  begin perform public.rattacher_course((select ref from b45 where nom = 'course-bob'), '+237690450003'); raise exception 'ÉCHEC : course d''un autre compte reprise';
-  exception when others then if sqlerrm like 'ÉCHEC%' then raise; end if; end;
+  if to_regprocedure('public.rattacher_course(text,text)') is not null then raise exception 'ÉCHEC : rattachement par téléphone encore présent'; end if;
+  if jsonb_array_length(public.mes_courses()) <> 1 then raise exception 'ÉCHEC : Awa voit une course qui n''est pas à elle'; end if;
 end $t$;
 
 -- 5. Profil

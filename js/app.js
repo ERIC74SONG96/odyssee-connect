@@ -153,7 +153,7 @@
     try {
       const locaux = S.parts.filter((p) => p.jeton && !p.compte).slice(0, 20).map((p) => ({ reference: p.reference, jeton: p.jeton, prenom: p.prenom, personnes: p.personnes, evenement_id: p.evenement_id }));
       if (locaux.length) await D.rattacherBillets(locaux);
-      for (const m of S.mes.filter((x) => !x.compte && x.telephone).slice(0, 10)) { try { await D.rattacherCourse(m.reference, m.telephone); } catch (e) { /* déjà à un autre compte, ou introuvable */ } }
+      try { await D.rattacherMesCourses(); } catch (e) { /* adresse pas encore confirmée */ }
       const [billets, courses] = await Promise.all([D.mesBillets(), D.mesCourses()]);
       for (const b of billets || []) {
         const ev = b.evenement || {}; const x = S.parts.find((p) => p.reference === b.reference);

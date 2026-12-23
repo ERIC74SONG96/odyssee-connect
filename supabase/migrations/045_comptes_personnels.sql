@@ -16,7 +16,7 @@
 --    rendu seulement à son propriétaire. Un renvoi de billet par l'organisateur
 --    (nouveau jeton) met cette ligne à jour.
 -- 4. Fonctions « sur soi-même » : mon_compte, enregistrer_mon_profil,
---    mes_billets, mes_courses, rattacher_billets, rattacher_course,
+--    mes_billets, mes_courses, rattacher_billets, rattacher_mes_courses,
 --    detacher_mes_inscriptions, supprimer_mon_compte. Un compte sans rien
 --    reçoit des listes vides (pas d'erreur).
 -- Non destructif, relançable.
@@ -55,7 +55,7 @@ comment on table public.billets_comptes is 'Jeton du QR des billets rattachés �
 -- Le billet d'un compte change de propriétaire ou de jeton : la ligne suit.
 -- (Si l'inscription quitte le compte, le jeton gardé est effacé.)
 create or replace function public._billets_comptes_suivre() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if new.compte_id is distinct from old.compte_id then
     delete from public.billets_comptes where participation_id = new.id and compte_id is distinct from new.compte_id;
@@ -93,7 +93,7 @@ end $$;
 revoke all on function public._creer_billet_coeur(jsonb) from public, anon, authenticated;
 
 create or replace function public.creer_billet(p jsonb)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare r jsonb; v_id uuid; v_uid uuid := auth.uid();
 begin
   r := public._creer_billet_coeur(p - 'lier_compte');
@@ -131,7 +131,7 @@ revoke all on function public._creer_inscription_v040(jsonb) from public, anon, 
 
 create or replace function public.creer_inscription(p jsonb)
 returns table (reference text, montant integer, don integer)
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare r record; v_uid uuid := auth.uid();
 begin
   for r in select * from public._creer_inscription_v040(p - 'lier_compte') loop
@@ -146,7 +146,7 @@ grant execute on function public.creer_inscription(jsonb) to anon, authenticated
 
 -- ---------- 5. Renvoi d'un billet par l'organisateur : le compte suit ----------
 create or replace function public.org_renvoyer_billet(p_evenement uuid, p_reference text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_role text := public._exiger_role_evenement(p_evenement, array['owner','admin']);
         v public.participations; v_jeton text;
 begin
@@ -169,7 +169,7 @@ grant execute on function public.org_renvoyer_billet(uuid, text) to authenticate
 
 -- ---------- 6. Fonctions du compte (sur soi-même) ----------
 create or replace function public._exiger_compte() returns uuid
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v uuid := auth.uid();
 begin
   if v is null then raise exception 'Connectez-vous à votre compte'; end if;
@@ -178,7 +178,7 @@ end $$;
 revoke all on function public._exiger_compte() from public, anon, authenticated;
 
 create or replace function public.mon_compte()
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_uid uuid := auth.uid(); p public.profils_publics;
 begin
   if v_uid is null then return null; end if;
@@ -188,7 +188,7 @@ begin
 end $$;
 
 create or replace function public.enregistrer_mon_profil(p jsonb)
-returns void language plpgsql volatile security definer set search_path = public as $$
+returns void language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_uid uuid := public._exiger_compte(); v_tel text := nullif(btrim(coalesce(p ->> 'telephone', '')), '');
 begin
   if v_tel is not null and not public._tel_valide(v_tel) then raise exception 'Numéro de téléphone invalide'; end if;
@@ -200,7 +200,7 @@ end $$;
 
 -- Billets du compte (événements), avec le jeton du QR quand il est connu.
 create or replace function public.mes_billets()
-returns jsonb language sql stable security definer set search_path = public as $$
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object(
       'reference', pa.reference, 'prenom', pa.prenom, 'personnes', pa.personnes, 'statut', pa.statut,
       'present', pa.arrivee_le is not null, 'jeton', b.jeton, 'cree_le', pa.created_at,
@@ -215,7 +215,7 @@ $$;
 
 -- Inscriptions du compte à la course.
 create or replace function public.mes_courses()
-returns jsonb language sql stable security definer set search_path = public as $$
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object(
       'reference', i.reference, 'prenom', i.prenom, 'nom', i.nom, 'distance', i.distance, 'categorie', i.categorie,
       'montant', i.montant, 'statut', i.statut, 'dossard', i.dossard, 'retire', i.retire, 'cree_le', i.created_at, 'telephone', i.telephone)
@@ -227,7 +227,7 @@ $$;
 -- Rattacher au compte des billets déjà sur l'appareil : preuve = référence + jeton.
 -- 20 billets au plus par appel. Un billet déjà rattaché à un AUTRE compte est ignoré.
 create or replace function public.rattacher_billets(p jsonb)
-returns integer language plpgsql volatile security definer set search_path = public as $$
+returns integer language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_uid uuid := public._exiger_compte(); x jsonb; v public.participations; n integer := 0;
 begin
   if jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 20 then raise exception 'Liste de billets invalide'; end if;
@@ -237,7 +237,10 @@ begin
     select * into v from public.participations
      where reference = upper(btrim(x ->> 'reference')) and jeton_hash = public._empreinte(x ->> 'jeton') for update;
     continue when v.id is null or (v.compte_id is not null and v.compte_id <> v_uid);
-    update public.participations set compte_id = v_uid where id = v.id and compte_id is null;
+    if v.compte_id is null then
+      update public.participations set compte_id = v_uid where id = v.id and compte_id is null;
+      continue when not found;   -- propriété non acquise : on n'écrit pas le jeton
+    end if;
     insert into public.billets_comptes (participation_id, compte_id, jeton) values (v.id, v_uid, x ->> 'jeton')
     on conflict (participation_id) do update set jeton = excluded.jeton, compte_id = excluded.compte_id, maj_le = now();
     n := n + 1;
@@ -245,24 +248,25 @@ begin
   return n;
 end $$;
 
--- Rattacher une inscription à la course : preuve = référence + téléphone de l'inscription
--- (la même preuve que consulter_inscription). Déjà rattachée à un autre compte : refus.
-create or replace function public.rattacher_course(p_reference text, p_telephone text)
-returns boolean language plpgsql volatile security definer set search_path = public as $$
-declare v_uid uuid := public._exiger_compte(); v public.inscriptions;
+-- Rattacher ses inscriptions à la course : preuve = l'adresse e-mail du compte, CONFIRMÉE
+-- (lien reçu par e-mail), identique à celle donnée à l'inscription. Référence et téléphone
+-- ne suffisent pas (relectures ChatGPT et Gemini) : ils peuvent être connus d'un tiers.
+-- Seules les inscriptions sans compte sont rattachées.
+create or replace function public.rattacher_mes_courses()
+returns integer language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare v_uid uuid := public._exiger_compte(); v_mail text; n integer;
 begin
-  select * into v from public.inscriptions i
-   where i.reference = upper(btrim(coalesce(p_reference, '')))
-     and public._chiffres(i.telephone) = public._chiffres(coalesce(p_telephone, '')) for update;
-  if v.id is null then raise exception 'Référence ou téléphone incorrect'; end if;
-  if v.compte_id is not null and v.compte_id <> v_uid then raise exception 'Cette inscription est déjà rattachée à un autre compte'; end if;
-  update public.inscriptions set compte_id = v_uid where id = v.id;
-  return true;
+  select lower(btrim(u.email)) into v_mail from auth.users u where u.id = v_uid and u.email_confirmed_at is not null;
+  if v_mail is null or v_mail = '' then return 0; end if;
+  update public.inscriptions i set compte_id = v_uid
+   where i.compte_id is null and i.email is not null and lower(btrim(i.email)) = v_mail;
+  get diagnostics n = row_count;
+  return n;
 end $$;
 
 -- Retirer ses inscriptions du compte (elles restent valides, le QR reste sur les appareils qui l'ont).
 create or replace function public.detacher_mes_inscriptions()
-returns void language plpgsql volatile security definer set search_path = public as $$
+returns void language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_uid uuid := public._exiger_compte();
 begin
   update public.participations set compte_id = null where compte_id = v_uid;
@@ -274,7 +278,7 @@ end $$;
 -- connexion supprimé. Refusé pour un compte de l'équipe ou responsable d'organisation
 -- (à retirer d'abord de l'équipe, pour ne jamais laisser un événement sans responsable).
 create or replace function public.supprimer_mon_compte()
-returns void language plpgsql volatile security definer set search_path = public, auth as $$
+returns void language plpgsql volatile security definer set search_path = public, auth, pg_temp as $$
 declare v_uid uuid := public._exiger_compte();
 begin
   if exists (select 1 from public.staff where user_id = v_uid)
@@ -291,7 +295,7 @@ revoke all on function public.enregistrer_mon_profil(jsonb) from public, anon, a
 revoke all on function public.mes_billets() from public, anon, authenticated;
 revoke all on function public.mes_courses() from public, anon, authenticated;
 revoke all on function public.rattacher_billets(jsonb) from public, anon, authenticated;
-revoke all on function public.rattacher_course(text, text) from public, anon, authenticated;
+revoke all on function public.rattacher_mes_courses() from public, anon, authenticated;
 revoke all on function public.detacher_mes_inscriptions() from public, anon, authenticated;
 revoke all on function public.supprimer_mon_compte() from public, anon, authenticated;
 grant execute on function public.mon_compte() to authenticated;
@@ -299,6 +303,6 @@ grant execute on function public.enregistrer_mon_profil(jsonb) to authenticated;
 grant execute on function public.mes_billets() to authenticated;
 grant execute on function public.mes_courses() to authenticated;
 grant execute on function public.rattacher_billets(jsonb) to authenticated;
-grant execute on function public.rattacher_course(text, text) to authenticated;
+grant execute on function public.rattacher_mes_courses() to authenticated;
 grant execute on function public.detacher_mes_inscriptions() to authenticated;
 grant execute on function public.supprimer_mon_compte() to authenticated;
