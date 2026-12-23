@@ -218,6 +218,7 @@
       creerBillet: (f) => rpc('creer_billet', { p: f }),
       pointerBillet: (code, evenement, tel4) => rpc('pointer_billet', { p_code: code, p_evenement: evenement, p_tel4: tel4 || null }),
       pointageResume: (evenement) => rpc('pointage_resume', { p_evenement: evenement }),
+      accueilDirect: (evenement, depuis) => rpc('accueil_direct', { p_evenement: evenement, p_depuis: depuis || null }),
       connecte: async () => { const { data } = await sb.auth.getSession(); return !!data.session; },
       // Équipe d'un événement (membre d'une organisation, pas forcément « staff »)
       connexionEquipe: async (email, mdp, evenement) => {
@@ -923,6 +924,14 @@
         const d = lire(); if (!d.staff) throw erreur("Accès réservé à l'équipe d'accueil de cet événement");
         const l = d.participations.filter((x) => x.evenement_id === evenement && x.statut !== 'annule');
         return attendre({ inscrits: l.reduce((a, x) => a + x.personnes, 0), presents: l.filter((x) => x.arrivee_le).reduce((a, x) => a + x.personnes, 0), billets: l.length, pointes: l.filter((x) => x.arrivee_le).length });
+      },
+      accueilDirect: async (evenement, depuis) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const l = d.participations.filter((x) => x.evenement_id === evenement && x.statut !== 'annule'); const t = depuis ? new Date(depuis).getTime() : Date.now() - 864e5;
+        return { curseur: new Date(Date.now() - 15000).toISOString(),
+          compteurs: { inscrits: l.reduce((a, x) => a + x.personnes, 0), presents: l.filter((x) => x.arrivee_le).reduce((a, x) => a + x.personnes, 0), billets: l.length, pointes: l.filter((x) => x.arrivee_le).length },
+          arrivees: l.filter((x) => x.arrivee_le && new Date(x.arrivee_le).getTime() > t).sort((a, b) => String(b.arrivee_le).localeCompare(String(a.arrivee_le))).slice(0, 30)
+            .map((x) => ({ reference: x.reference, prenom: x.prenom, nom: x.nom, personnes: x.personnes, arrivee_le: x.arrivee_le })) };
       },
       connecte: async () => attendre(!!lire().staff),
       // Démonstration : le compte de démonstration est « owner » de tous les événements.
