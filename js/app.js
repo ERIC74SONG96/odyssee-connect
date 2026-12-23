@@ -1580,7 +1580,7 @@
           <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail <small>facultatif</small><input name="email" type="email" maxlength="120"></label></div>
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
-            ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve.'
+            ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.'
             : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.`}</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : enLigne ? 'M\'inscrire au webinaire' : 'M\'inscrire et recevoir mon pass QR'}</button>
