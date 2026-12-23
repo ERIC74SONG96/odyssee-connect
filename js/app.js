@@ -3832,7 +3832,10 @@
           // Données du compte gardées sur l'appareil : propriétaire noté (odc_cpt_uid). Autre identité
           // (ou plus de session) au démarrage : on les retire avant de charger quoi que ce soit.
           const proprietaire = stockage.lire('odc_cpt_uid');
-          if (proprietaire && proprietaire !== uid) { oublierCompteLocal(); rendre(false); }
+          // Anciennes données de compte sans propriétaire noté (versions précédentes) : impossible de savoir
+          // à qui elles sont, on les retire aussi ; celles du compte connecté reviennent du serveur.
+          const sansProprietaire = !proprietaire && (S.parts || []).concat(S.mes || []).some(x => x && x.compte);
+          if ((proprietaire && proprietaire !== uid) || sansProprietaire) { oublierCompteLocal(); rendre(false); }
           if (uid !== S.cptUid) S.cptGen = (S.cptGen || 0) + 1;
           S.cptUid = uid || null; if (uid) lireCompte().then(() => rendre(false)); return;
         }
