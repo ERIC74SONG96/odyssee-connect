@@ -1,0 +1,373 @@
+/*
+ * Odyris · espace organisation (migration 041)
+ *
+ * Même console, même adresse : une organisation cliente (CMCI, école, club…)
+ * qui se connecte ne voit que SES données, à ses couleurs :
+ *   - tableau de bord de tous ses événements ;
+ *   - personnes : une fiche par numéro de téléphone (ses événements seulement),
+ *     avec renvoi du billet et annulation d'une inscription ;
+ *   - équipe : le responsable gère lui-même ses accès (double authentification) ;
+ *   - journal des actions de l'organisation.
+ * Le super-admin de L'Odyssée passe d'un espace à l'autre avec le sélecteur.
+ * Chaque fonction serveur revérifie les droits : ce fichier n'affiche que ce
+ * que la base accepte de renvoyer.
+ *
+ * S'appuie sur les globales de index.html : sb, MODE, MOI, el, echap, toast,
+ * confirmer, initiales, dateCourte, dateHeure, ouvrirVue, reauthMfa, majPillMfa.
+ */
+const APPLI_URL = 'https://inscription.odyssee-env.com/';
+const ORG = { contexte: null, courante: null, personnes: [], timer: null, logoDefaut: null };
+const ORG_VUES = ['obord', 'opersonnes', 'oequipe', 'ojournal'];
+const LIB_ROLE_ORG = { owner: 'Responsable', admin: 'Administrateur', scanner: 'Accueil (scan)', lecteur: 'Lecteur', staff: "Équipe L'Odyssée" };
+const LIB_STATUT_ORG = { inscrit: 'Inscrit', present: 'Présent', absent: 'Absent', annule: 'Annulé', en_attente: 'En attente' };
+const LIB_ACTION_ORG = {
+  odyris_org_personnes: 'Liste des personnes consultée', odyris_org_fiche: 'Fiche consultée', odyris_org_journal: 'Journal consulté',
+  odyris_org_inviter: 'Invitation créée', odyris_org_annuler_invitation: 'Invitation annulée',
+  odyris_org_changer_role: 'Rôle modifié', odyris_org_retirer: "Retrait de l'équipe",
+  organisateur_annuler_inscription: 'Inscription annulée', organisateur_renvoyer_billet: 'Billet renvoyé',
+  organisateur_liste_inscrits: 'Liste des inscrits consultée', organisateur_modifier_espace: "Textes de l'espace modifiés",
+  organisateur_modifier_visio: 'Lien visio modifié', organisateur_voir_equipe: 'Équipe consultée',
+  organisateur_supprimer_activite: 'Activité supprimée', organisation_creer_evenement: 'Événement créé',
+  equipe_creer_invitation: 'Invitation créée (L\'Odyssée)', equipe_annuler_invitation: 'Invitation annulée (L\'Odyssée)',
+  equipe_accepter_invitation: 'Invitation acceptée', equipe_retirer: "Retrait de l'équipe (L'Odyssée)",
+  organisation_membre: 'Rôle défini (L\'Odyssée)', organisation_enregistrer: 'Fiche organisation modifiée'
+};
+
+/* ------------------- Appels serveur ------------------- */
+async function orgRpc(nom, args) {
+  if (MODE === 'demo') return DEMO_ORG.rpc(nom, args || {});
+  const { data, error } = await sb.rpc(nom, args || {});
+  if (error) throw error;
+  return data;
+}
+const orgId = () => ORG.courante && ORG.courante.id;
+
+/* ------------------- Contexte et choix de l'espace ------------------- */
+async function chargerContexteOrg() {
+  try { ORG.contexte = await orgRpc('odyris_org_contexte'); }
+  catch (e) { ORG.contexte = null; }
+  return ORG.contexte;
+}
+
+// Entrée d'un compte qui n'est pas du personnel de L'Odyssée : responsable d'organisation ?
+async function entrerCommeOrganisation() {
+  const ctx = await chargerContexteOrg();
+  const orgs = (ctx && ctx.organisations) || [];
+  if (!orgs.length) return false;
+  MOI = { nom: ctx.email || 'Organisateur', role: 'organisation', admin: false, aal: ctx.aal || 'aal1', org: true };
+  el('ecran-login').style.display = 'none';
+  el('app').style.display = 'flex';
+  el('h-nom').textContent = MOI.nom;
+  el('h-av').textContent = initiales(MOI.nom);
+  majPillMfa();
+  remplirChoixEspace(false);
+  appliquerEspace(orgs[0]);
+  return true;
+}
+
+// Après l'entrée du personnel : le super-admin (toutes les organisations) ou un membre du
+// personnel qui est aussi responsable d'une organisation peut basculer vers son espace.
+async function proposerEspacesAuPersonnel() {
+  if (!MOI) return;
+  const ctx = await chargerContexteOrg();
+  if (ctx && (ctx.organisations || []).length) remplirChoixEspace(true);
+}
+
+function remplirChoixEspace(avecInterne) {
+  const orgs = (ORG.contexte && ORG.contexte.organisations) || [];
+  const sel = el('choix-espace');
+  const options = (avecInterne ? [`<option value="">L'Odyssée · console interne</option>`] : [])
+    .concat(orgs.map(o => `<option value="${echap(o.id)}">${echap(o.nom)}${o.statut === 'suspendue' ? ' (suspendue)' : ''}</option>`));
+  sel.innerHTML = options.join('');
+  el('bloc-espace').classList.toggle('cache', options.length < 2);
+  sel.onchange = () => appliquerEspace(orgs.find(o => o.id === sel.value) || null);
+}
+
+function teinte(hex, f) {   // f > 0 éclaircit, f < 0 assombrit
+  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255]
+    .map(v => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f));
+  return '#' + c.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+}
+
+function appliquerEspace(org) {
+  ORG.courante = org; ORG.personnes = [];
+  document.body.classList.toggle('mode-org', !!org);
+  const st = document.documentElement.style;
+  if (org && /^#[0-9a-fA-F]{6}$/.test(org.couleur || '')) {
+    st.setProperty('--vert', org.couleur); st.setProperty('--vert2', teinte(org.couleur, -0.25)); st.setProperty('--vert-clair', teinte(org.couleur, 0.88));
+  } else ['--vert', '--vert2', '--vert-clair'].forEach(v => st.removeProperty(v));
+  const logo = el('brand-logo');
+  if (ORG.logoDefaut === null) ORG.logoDefaut = logo.innerHTML;
+  if (org && /^https:\/\//.test(org.logo_url || '')) {
+    logo.innerHTML = ''; const img = document.createElement('img'); img.src = org.logo_url; img.alt = ''; img.className = 'logo-org';
+    img.onerror = () => { logo.innerHTML = ORG.logoDefaut; }; logo.appendChild(img);
+  } else logo.innerHTML = ORG.logoDefaut;
+  el('brand-nom').textContent = org ? org.nom : 'Odyris';
+  el('brand-sous').textContent = org ? 'Odyris · espace organisation' : 'Console interne';
+  el('h-role').textContent = org ? (LIB_ROLE_ORG[org.role] || org.role) : (MOI && MOI.admin ? 'Administrateur' : 'Agent');
+  document.title = org ? 'Odyris · ' + org.nom : 'Odyris · Console interne';
+  el('choix-espace').value = org ? org.id : '';
+  ouvrirVue(org ? 'obord' : 'bord');
+}
+
+// Appelée par ouvrirVue pour les écrans de l'espace organisation.
+function ouvrirVueOrg(v) {
+  if (ORG.timer) { clearTimeout(ORG.timer); ORG.timer = null; }
+  if (v === 'obord') chargerOrgBord();
+  else if (v === 'opersonnes') chargerOrgPersonnes();
+  else if (v === 'oequipe') chargerOrgEquipe();
+  else if (v === 'ojournal') chargerOrgJournal();
+}
+
+const chargement = (id) => { el(id).innerHTML = '<div class="chargement"><div class="spin"></div>Chargement…</div>'; };
+const erreurDans = (id, e) => { el(id).innerHTML = '<div class="vide">Erreur : ' + echap(e.message || e) + '</div>'; };
+
+/* ------------------- Tableau de bord ------------------- */
+async function chargerOrgBord() {
+  chargement('obord-contenu');
+  let b; try { b = await orgRpc('odyris_org_tableau', { p_org: orgId() }); } catch (e) { return erreurDans('obord-contenu', e); }
+  const t = b.totaux || {}, evs = b.evenements || [];
+  el('obord-contenu').innerHTML = `
+    ${ORG.courante.statut === 'suspendue' ? `<div class="avert" style="margin-bottom:16px"><span>Cette organisation est suspendue : ses membres n'ont plus accès à Odyris.</span></div>` : ''}
+    <div class="grp-titre">${echap(ORG.courante.nom)}</div>
+    <div class="tuiles">
+      <div class="tuile accent"><div class="n">${t.inscrits || 0}</div><div class="l">inscriptions actives</div></div>
+      <div class="tuile"><div class="n">${t.presents || 0}</div><div class="l">présents à l'entrée</div></div>
+      <div class="tuile"><div class="n">${t.personnes || 0}</div><div class="l">personnes différentes</div></div>
+      <div class="tuile"><div class="n">${t.evenements || 0}</div><div class="l">événement${(t.evenements || 0) > 1 ? 's' : ''}</div></div>
+    </div>
+    <div class="grp-titre">Événements</div>
+    ${evs.length ? `<table class="journal"><thead><tr><th>Événement</th><th>Date</th><th>Inscrits</th><th>Présents</th><th>Activités</th><th>État</th><th></th></tr></thead><tbody>
+      ${evs.map(e => `<tr>
+        <td><b>${echap(e.titre)}</b>${e.lieu ? `<div style="color:var(--gris);font-size:12px">${echap(e.lieu)}</div>` : ''}</td>
+        <td>${echap(e.date_texte || dateCourte(e.date_debut) || '—')}</td>
+        <td>${e.inscrits || 0}</td><td>${e.presents || 0}</td><td>${e.activites || 0}</td>
+        <td>${e.publie ? '<span class="statut ok">Publié</span>' : '<span class="statut neutre">Brouillon</span>'}</td>
+        <td>${e.slug ? `<a class="mini" target="_blank" rel="noopener" href="${APPLI_URL}#event/${encodeURIComponent(e.slug)}/organisateur">Ouvrir l'espace</a>` : ''}</td>
+      </tr>`).join('')}</tbody></table>` : '<div class="vide">Aucun événement pour l\'instant.</div>'}`;
+}
+
+/* ------------------- Personnes ------------------- */
+el('oq').addEventListener('input', () => {
+  if (ORG.timer) clearTimeout(ORG.timer);
+  ORG.timer = setTimeout(chargerOrgPersonnes, 350);    // recherche côté serveur, sans requête à chaque touche
+});
+async function chargerOrgPersonnes() {
+  chargement('oliste');
+  const q = el('oq').value.trim();
+  try { ORG.personnes = await orgRpc('odyris_org_personnes', { p_org: orgId(), p_recherche: q || null, p_limite: 200 }) || []; }
+  catch (e) { return erreurDans('oliste', e); }
+  const l = ORG.personnes;
+  el('ocompte-pers').textContent = l.length + ' personne' + (l.length > 1 ? 's' : '') + (l.length >= 200 ? ' (200 premières : affinez la recherche)' : '');
+  if (!l.length) { el('oliste').innerHTML = '<div class="vide">' + (q ? 'Aucune personne ne correspond.' : 'Aucune inscription pour l\'instant.') + '</div>'; return; }
+  el('oliste').innerHTML = l.map(p => `
+    <div class="pers" data-ocle="${echap(p.cle)}">
+      <div class="av">${initiales(((p.prenom || '') + ' ' + (p.nom || '')).trim())}</div>
+      <div class="info">
+        <div class="nom">${echap(((p.prenom || '') + ' ' + (p.nom || '')).trim()) || '(sans nom)'}</div>
+        <div class="sub">${echap(p.telephone || '')}${p.email ? ' · ' + echap(p.email) : ''}</div>
+      </div>
+      <div class="chiffre"><b>${p.inscriptions}</b>inscription${p.inscriptions > 1 ? 's' : ''}<div style="margin-top:4px">${p.presences} présence${p.presences > 1 ? 's' : ''}</div></div>
+    </div>`).join('');
+  el('oliste').querySelectorAll('[data-ocle]').forEach(c => c.onclick = () => ouvrirOrgFiche(c.dataset.ocle));
+}
+
+async function ouvrirOrgFiche(cle) {
+  el('pan').innerHTML = `<div class="overlay"><div class="panneau"><div class="chargement"><div class="spin"></div>Chargement de la fiche…</div></div></div>`;
+  el('pan').querySelector('.overlay').onclick = e => { if (e.target.classList.contains('overlay')) el('pan').innerHTML = ''; };
+  let f; try { f = await orgRpc('odyris_org_fiche', { p_org: orgId(), p_cle: cle }); }
+  catch (e) { el('pan').querySelector('.panneau').innerHTML = '<div class="vide">Erreur : ' + echap(e.message) + '</div>'; return; }
+  rendreOrgFiche(cle, f);
+}
+
+function rendreOrgFiche(cle, f, billet) {
+  const ops = f.operations || [], d = ops[0] || {};
+  const actives = ops.filter(o => o.statut !== 'annule');
+  const presences = ops.filter(o => o.statut === 'present' || o.arrivee_le).length;
+  const peutGerer = ['owner', 'admin', 'staff'].includes(ORG.courante.role);
+  el('pan').innerHTML = `<div class="overlay"><div class="panneau">
+    <div class="pan-tete">
+      <button class="fermer" title="Fermer">×</button>
+      <h2>${echap(((d.prenom || '') + ' ' + (d.nom || '')).trim()) || '(sans nom)'}</h2>
+      <div class="coord">${d.telephone ? `<span>📞 ${echap(d.telephone)}</span>` : ''}${ops.find(o => o.email) ? `<span>✉ ${echap(ops.find(o => o.email).email)}</span>` : ''}</div>
+    </div>
+    <div class="resume">
+      <div class="stat"><div class="n">${actives.length}</div><div class="l">inscription${actives.length > 1 ? 's' : ''} active${actives.length > 1 ? 's' : ''}</div></div>
+      <div class="stat"><div class="n">${presences}</div><div class="l">présence${presences > 1 ? 's' : ''}</div></div>
+      <div class="stat"><div class="n">${dateCourte(ops.length ? ops[ops.length - 1].date : null)}</div><div class="l">première inscription</div></div>
+    </div>
+    ${billet ? `<div class="avert" style="margin:0 18px 10px;flex-direction:column;align-items:stretch;gap:8px">
+        <span>Nouveau billet pour ${echap(billet.reference)} : l'ancien lien ne fonctionne plus. Envoyez celui-ci à la personne.</span>
+        <input class="lien-billet" readonly value="${echap(billet.lien)}" style="width:100%;padding:8px;border:1px solid var(--bord);border-radius:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" data-copier>Copier le lien</button>
+        ${billet.wa ? `<a class="mini" target="_blank" rel="noopener" href="${echap(billet.wa)}">Envoyer par WhatsApp</a>` : ''}</div></div>` : ''}
+    <div class="ops"><h3>Historique</h3>${ops.map(o => `<div class="op">
+      <div class="haut"><span class="lib">${echap(o.evenement)}${o.activite ? ' · ' + echap(o.activite) : ''}</span><span class="date">${dateCourte(o.date)}</span></div>
+      <div class="bas">
+        <span class="ref">${echap(o.reference)}</span>
+        <span class="statut ${o.statut === 'annule' ? 'neutre' : (o.statut === 'present' || o.arrivee_le) ? 'ok' : 'attente'}">${echap(LIB_STATUT_ORG[o.statut] || o.statut)}</span>
+        ${o.arrivee_le ? `<span style="font-size:12px;color:var(--gris)">arrivé·e ${echap(dateHeure(o.arrivee_le))}</span>` : ''}
+        ${o.personnes > 1 ? `<span style="font-size:12px;color:var(--gris)">${o.personnes} personnes</span>` : ''}
+        <span class="act">${peutGerer && o.statut !== 'annule' ? `
+          <button class="mini" data-billet="${echap(o.reference)}" data-ev="${echap(o.evenement_id)}">Renvoyer le billet</button>
+          <button class="mini" data-annuler="${echap(o.reference)}" data-ev="${echap(o.evenement_id)}" style="background:#fff;color:var(--rouge);border:1px solid var(--bord)">Annuler</button>` : ''}</span>
+      </div></div>`).join('')}</div>
+  </div></div>`;
+  const pan = el('pan');
+  pan.querySelector('.overlay').onclick = e => { if (e.target.classList.contains('overlay')) pan.innerHTML = ''; };
+  pan.querySelector('.fermer').onclick = () => { pan.innerHTML = ''; };
+  const copier = pan.querySelector('[data-copier]');
+  if (copier) copier.onclick = async () => {
+    const champ = pan.querySelector('.lien-billet');
+    try { await navigator.clipboard.writeText(champ.value); toast('Lien copié'); } catch (e) { champ.select(); toast('Sélectionnez puis copiez le lien'); }
+  };
+  pan.querySelectorAll('[data-billet]').forEach(b => b.onclick = async () => {
+    if (!(await confirmer('Créer un nouveau billet pour ' + b.dataset.billet + ' ? L\'ancien lien ne fonctionnera plus.'))) return;
+    try {
+      const r = await orgRpc('org_renvoyer_billet', { p_evenement: b.dataset.ev, p_reference: b.dataset.billet });
+      const lien = APPLI_URL + '#billet/' + encodeURIComponent(r.reference) + '/' + r.jeton;
+      const tel = (r.telephone || '').replace(/\D/g, '');
+      const wa = tel.length >= 8 ? 'https://wa.me/' + tel + '?text=' + encodeURIComponent('Bonjour ' + (r.prenom || '') + ', voici votre billet : ' + lien) : null;
+      const f2 = await orgRpc('odyris_org_fiche', { p_org: orgId(), p_cle: cle });
+      rendreOrgFiche(cle, f2, { reference: r.reference, lien, wa });
+    } catch (e) { toast('Échec : ' + e.message, true); }
+  });
+  pan.querySelectorAll('[data-annuler]').forEach(b => b.onclick = async () => {
+    if (!(await confirmer('Annuler l\'inscription ' + b.dataset.annuler + ' ? Son billet ne sera plus accepté à l\'entrée.'))) return;
+    try {
+      await orgRpc('org_annuler_inscription', { p_evenement: b.dataset.ev, p_reference: b.dataset.annuler });
+      toast('Inscription annulée');
+      rendreOrgFiche(cle, await orgRpc('odyris_org_fiche', { p_org: orgId(), p_cle: cle }));
+      chargerOrgPersonnes();
+    } catch (e) { toast('Échec : ' + e.message, true); }
+  });
+}
+
+/* ------------------- Équipe ------------------- */
+// Action d'équipe : exige une double authentification récente ; propose de la reconfirmer.
+async function actionEquipe(appel, apres) {
+  if (MODE === 'reel' && MOI.aal !== 'aal2') { toast('Activez la double authentification (bouton en haut) pour gérer l\'équipe.', true); return null; }
+  try { const r = await appel(); if (apres) await apres(); return r; }
+  catch (e) {
+    if (MODE === 'reel' && /Reconfirmez|trop ancienne|double authentification/i.test(e.message || '')) {
+      if (await reauthMfa()) {
+        try { const r = await appel(); if (apres) await apres(); return r; } catch (e2) { toast('Échec : ' + e2.message, true); }
+      }
+      return null;
+    }
+    toast('Échec : ' + e.message, true); if (apres) await apres(); return null;
+  }
+}
+
+function rolesAttribuables(roleActeur) {
+  return roleActeur === 'admin' ? ['scanner', 'lecteur'] : ['owner', 'admin', 'scanner', 'lecteur'];
+}
+
+async function chargerOrgEquipe(invitation) {
+  chargement('oequipe-contenu');
+  let r; try { r = await orgRpc('odyris_org_equipe', { p_org: orgId() }); } catch (e) { return erreurDans('oequipe-contenu', e); }
+  const roles = rolesAttribuables(r.role), m = r.membres || [], inv = r.invitations || [];
+  el('ocompte-equipe').textContent = m.length + ' membre' + (m.length > 1 ? 's' : '');
+  el('oequipe-contenu').innerHTML = `
+    <div class="pers-ajout">
+      <div class="grp-titre">Inviter quelqu'un</div>
+      <div class="pers-form">
+        <input id="oinv-mail" type="email" placeholder="e-mail (facultatif : réserve le lien à cette adresse)" style="flex:1;min-width:220px">
+        <select id="oinv-role">${roles.map(x => `<option value="${x}" ${x === 'scanner' ? 'selected' : ''}>${LIB_ROLE_ORG[x]}</option>`).join('')}</select>
+        <button class="mini" id="oinv-btn">Créer le lien</button>
+      </div>
+      <div style="font-size:12px;color:var(--gris);margin-top:8px">Le lien est valable 7 jours et ne sert qu'une fois. La personne crée son compte puis rejoint votre équipe.
+        L'accueil (scan) pointe les billets à l'entrée ; le lecteur consulte sans rien modifier.</div>
+      ${invitation ? `<div class="avert" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:8px">
+        <span>Lien d'invitation · ${echap(LIB_ROLE_ORG[invitation.role])} — il ne sera plus affiché ensuite :</span>
+        <input class="lien-billet" readonly value="${echap(invitation.lien)}" style="width:100%;padding:8px;border:1px solid var(--bord);border-radius:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" data-copier>Copier le lien</button>
+        <a class="mini" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Rejoignez l\'équipe de ' + ORG.courante.nom + ' sur Odyssée Event-Connect : ' + invitation.lien)}">Envoyer par WhatsApp</a></div></div>` : ''}
+    </div>
+    ${m.map((x, k) => `<div class="mbr">
+      <div class="av">${initiales(x.email)}</div>
+      <div class="who"><div class="nom">${echap(x.email)} ${x.moi ? '<span class="moi">vous</span>' : ''}</div>
+        <div class="mail">Depuis le ${echap(dateCourte(x.depuis))}</div></div>
+      ${x.modifiable ? `<select data-orole="${k}">${roles.map(v => `<option value="${v}" ${v === x.role ? 'selected' : ''}>${LIB_ROLE_ORG[v]}</option>`).join('')}</select>
+        <button class="btn-retirer" data-oret="${k}">Retirer</button>`
+      : `<span class="statut neutre">${echap(LIB_ROLE_ORG[x.role] || x.role)}</span>`}
+    </div>`).join('')}
+    ${inv.length ? `<div class="grp-titre" style="margin-top:18px">Invitations en attente</div>
+      ${inv.map((i, k) => `<div class="mbr"><div class="av">✉</div>
+        <div class="who"><div class="nom">${echap(LIB_ROLE_ORG[i.role] || i.role)}</div>
+        <div class="mail">${i.email ? echap(i.email) + ' · ' : i.reservee ? 'adresse réservée · ' : ''}expire le ${echap(dateCourte(i.expire_le))}</div></div>
+        ${i.annulable ? `<button class="btn-retirer" data-oinv="${k}">Annuler</button>` : ''}</div>`).join('')}` : ''}`;
+  const box = el('oequipe-contenu');
+  const copier = box.querySelector('[data-copier]');
+  if (copier) copier.onclick = async () => {
+    const champ = box.querySelector('.lien-billet');
+    try { await navigator.clipboard.writeText(champ.value); toast('Lien copié'); } catch (e) { champ.select(); toast('Sélectionnez puis copiez le lien'); }
+  };
+  el('oinv-btn').onclick = async () => {
+    const role = el('oinv-role').value, email = el('oinv-mail').value.trim() || null;
+    const res = await actionEquipe(() => orgRpc('odyris_org_inviter', { p_org: orgId(), p_role: role, p_email: email, p_jours: 7 }));
+    if (res && res.jeton) chargerOrgEquipe({ role, lien: APPLI_URL + '?invitation=' + res.jeton });
+  };
+  box.querySelectorAll('[data-orole]').forEach(s => s.onchange = async () => {
+    const x = m[+s.dataset.orole];
+    if (!(await confirmer('Donner le rôle « ' + LIB_ROLE_ORG[s.value] + ' » à ' + x.email + ' ?'))) { s.value = x.role; return; }
+    await actionEquipe(() => orgRpc('odyris_org_changer_role', { p_org: orgId(), p_user: x.user_id, p_role: s.value }), () => chargerOrgEquipe());
+  });
+  box.querySelectorAll('[data-oret]').forEach(b => b.onclick = async () => {
+    const x = m[+b.dataset.oret];
+    if (!(await confirmer('Retirer ' + x.email + ' de l\'équipe ? Son compte de connexion reste, mais il n\'a plus accès à vos événements.'))) return;
+    await actionEquipe(() => orgRpc('odyris_org_retirer', { p_org: orgId(), p_user: x.user_id }), () => chargerOrgEquipe());
+  });
+  box.querySelectorAll('[data-oinv]').forEach(b => b.onclick = async () => {
+    const i = inv[+b.dataset.oinv];
+    if (!(await confirmer('Annuler cette invitation ? Le lien ne fonctionnera plus.'))) return;
+    await actionEquipe(() => orgRpc('odyris_org_annuler_invitation', { p_org: orgId(), p_id: i.id }), () => chargerOrgEquipe());
+  });
+}
+
+/* ------------------- Journal ------------------- */
+async function chargerOrgJournal() {
+  chargement('ojournal-contenu');
+  let l; try { l = await orgRpc('odyris_org_journal', { p_org: orgId(), p_limite: 200 }) || []; } catch (e) { return erreurDans('ojournal-contenu', e); }
+  el('ocompte-journal').textContent = l.length + ' entrée' + (l.length > 1 ? 's' : '');
+  if (!l.length) { el('ojournal-contenu').innerHTML = '<div class="vide">Aucune action enregistrée.</div>'; return; }
+  el('ojournal-contenu').innerHTML = `<table class="journal"><thead><tr><th>Date</th><th>Par</th><th>Action</th><th>Référence</th><th>MFA</th></tr></thead><tbody>
+    ${l.map(j => `<tr><td>${echap(dateHeure(j.at))}</td><td>${echap(j.acteur || '—')}</td><td>${echap(LIB_ACTION_ORG[j.action] || j.action)}</td>
+      <td>${/^[A-Z]{2,5}-/.test(j.cible || '') ? echap(j.cible) : ''}</td><td>${j.aal === 'aal2' ? '🔒' : ''}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+/* ------------------- Démonstration (sans serveur) ------------------- */
+const DEMO_ORG = (() => {
+  const org = { id: 'org-demo', slug: 'cmci-demo', nom: 'CMCI (démo)', type: 'association', logo_url: null, couleur: '#7a1f3d', couleur_accent: '#f2b705', statut: 'active', role: 'owner' };
+  const parts = [
+    { reference: 'PAR-D0001', evenement_id: 'ev-demo', evenement: 'Soirée du 31 décembre', activite: null, statut: 'present', date: '2026-12-10', arrivee_le: '2026-12-31T21:12:00Z', personnes: 2, billet: true, nom: 'Mbarga', prenom: 'Salla', telephone: '+32 470 00 00 01', email: 'salla@exemple.be' },
+    { reference: 'PAR-D0002', evenement_id: 'ev-demo', evenement: 'Soirée du 31 décembre', activite: null, statut: 'inscrit', date: '2026-12-12', arrivee_le: null, personnes: 1, billet: true, nom: 'Essomba', prenom: 'Paul', telephone: '+32 470 00 00 02', email: null }
+  ];
+  const equipe = [{ user_id: 'u1', email: 'responsable@cmci.be', role: 'owner', depuis: '2026-11-20', moi: true, modifiable: false },
+                  { user_id: 'u2', email: 'accueil@cmci.be', role: 'scanner', depuis: '2026-12-01', moi: false, modifiable: true }];
+  const cle = t => (t || '').replace(/\D/g, '');
+  return {
+    rpc(nom, a) {
+      switch (nom) {
+        case 'odyris_org_contexte': return { email: 'gedeon (démo)', super_admin: true, aal: 'aal2', organisations: [org] };
+        case 'odyris_org_tableau': return { role: 'owner', totaux: { evenements: 1, inscrits: 2, presents: 1, personnes: 2, equipe: equipe.length },
+          evenements: [{ id: 'ev-demo', slug: 'soiree-31', titre: 'Soirée du 31 décembre', date_debut: '2026-12-31', lieu: 'Bruxelles', publie: true, inscrits: 2, presents: 1, activites: 0 }] };
+        case 'odyris_org_personnes': {
+          const q = (a.p_recherche || '').toLowerCase();
+          return parts.filter(p => !q || (p.nom + ' ' + p.prenom + ' ' + p.telephone).toLowerCase().includes(q)).map(p => ({ cle: cle(p.telephone), nom: p.nom, prenom: p.prenom,
+            telephone: p.telephone, email: p.email, inscriptions: p.statut === 'annule' ? 0 : 1, evenements: 1, presences: p.statut === 'present' ? 1 : 0, premier: p.date, dernier: p.date }));
+        }
+        case 'odyris_org_fiche': return { cle: a.p_cle, operations: parts.filter(p => cle(p.telephone) === a.p_cle) };
+        case 'org_renvoyer_billet': { const p = parts.find(x => x.reference === a.p_reference); return { reference: p.reference, jeton: 'demo'.repeat(16), prenom: p.prenom, telephone: p.telephone }; }
+        case 'org_annuler_inscription': { const p = parts.find(x => x.reference === a.p_reference); if (p) p.statut = 'annule'; return null; }
+        case 'odyris_org_equipe': return { role: 'owner', membres: equipe, invitations: [] };
+        case 'odyris_org_inviter': return { id: 'i-demo', jeton: 'demo'.repeat(16), expire_le: new Date(Date.now() + 7 * 864e5).toISOString() };
+        case 'odyris_org_changer_role': { const x = equipe.find(e => e.user_id === a.p_user); if (x) x.role = a.p_role; return null; }
+        case 'odyris_org_retirer': { const k = equipe.findIndex(e => e.user_id === a.p_user); if (k >= 0) equipe.splice(k, 1); return null; }
+        case 'odyris_org_journal': return [{ at: '2026-12-31T21:12:00Z', acteur: 'accueil@cmci.be', action: 'organisateur_liste_inscrits', cible: null, aal: 'aal1' }];
+        default: return null;
+      }
+    }
+  };
+})();
