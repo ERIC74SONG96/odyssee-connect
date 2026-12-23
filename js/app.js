@@ -361,7 +361,7 @@
       <h2 class="titre" style="margin:14px 16px 2px">À la une</h2>
       <p class="note" style="margin:0 16px 8px">Notre sélection du moment. La recherche et les catégories filtrent la liste plus bas.</p>
       <div class="une-carrousel">${hubUne()}</div>
-      <div class="pad pile" style="padding-bottom:0">
+      <div class="pad pile hub-liste" style="padding-bottom:0">
         <h2 class="titre" style="margin:6px 0 0">${esc(!S.hubCat || S.hubCat === 'tous' ? 'Tous les événements' : (HUB_CATS.find((c) => c[0] === S.hubCat) || HUB_CATS[0])[1])}</h2>
         <div id="hub-res" class="pile" aria-live="polite">${hubCatalogue()}</div>
         <div id="hub-orgs-zone">${hubOrganisations()}</div>
@@ -369,7 +369,7 @@
       </div>
       <nav class="tuiles" aria-label="Services principaux">${tuiles.map(([h, t, ico, c]) => `<a href="#${h}" class="${c}"><span>${ico}</span>${t}</a>`).join('')}</nav>
       <a class="tous-services" href="#services">Tous les services ›</a>
-      ${S.fil && S.fil.filter((x) => x.statut === 'publie').length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 16px"><h2 class="titre" style="margin:14px 0 8px">Dernières photos</h2><a href="#fil" style="font-weight:700;font-size:14px">Voir le fil</a></div>
+      ${S.fil && S.fil.filter((x) => x.statut === 'publie').length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 16px"><h2 class="titre" style="margin:14px 0 8px">Dernières photos</h2><a href="#fil" class="lien-plus">Voir le fil</a></div>
       <div class="bande-photos">${S.fil.filter((x) => x.statut === 'publie').slice(0, 6).map((x) => `<a href="#fil"><img src="${esc(D.urlPhoto(x.photo))}" alt="${esc(x.texte || 'Photo de ' + x.auteur)}" loading="lazy"><span>${esc(x.auteur)}</span></a>`).join('')}</div>` : ''}
       <div class="pad pile">
         ${S.etat && S.etat.resultats ? `<a class="carte lien-carte" href="#resultats" style="background:var(--jaune);border-color:var(--jaune)"><b>Résultats de la course</b><span>Voir</span></a>` : ''}
@@ -383,9 +383,8 @@
   V.services = () => `${entete('Tous les services', 'accueil')}
     <nav class="modules" aria-label="Services" style="padding-top:16px">${MODULES.map(([h, t, ico, c]) => `<a href="#${h}" class="m-${c}"><span>${ico}</span>${t}</a>`).join('')}</nav>
     <div class="pad pile">
-      <a class="carte lien-carte" href="#dossard"><b>Mon dossard</b><span>Voir</span></a>
-      <a class="carte lien-carte" href="#benevoles"><b>Devenir bénévole</b><span>Voir</span></a>
-      <a class="carte lien-carte" href="#produits"><b>Produits de la course</b><span>Voir</span></a>
+      <a class="carte lien-carte" href="#inscriptions"><b>Mes inscriptions et mes billets</b><span>Voir</span></a>
+      <a class="carte lien-carte" href="#partenariat"><b>Devenir partenaire</b><span>Voir</span></a>
     </div>`;
 
   // Écran d'ouverture
@@ -418,8 +417,8 @@
         <p class="note" style="margin:0">Votre profil sert à préremplir vos inscriptions, vos participations et vos attestations.</p>
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name" value="${esc(S.profil ? S.profil.prenom : '')}"></label>
         <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc(S.profil ? S.profil.nom : '')}"></label></div>
-        <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+237" value="${esc(S.profil ? S.profil.telephone : '')}"></label>
-        <label class="champ">Ville<input name="ville" maxlength="80" value="${esc(S.profil ? S.profil.ville : 'Yaoundé')}"></label>
+        <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+237 … ou +32 …" value="${esc(S.profil ? S.profil.telephone : '')}"></label>
+        <label class="champ">Ville<input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Yaoundé, Bruxelles…" value="${esc(S.profil ? S.profil.ville : '')}"></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">Créer mon compte</button>
         <div class="info">${I.info}<span>Votre compte est enregistré sur ce téléphone. La connexion depuis un autre appareil arrivera dans une prochaine version.</span></div>
@@ -481,8 +480,8 @@
             <label class="champ ico-champ"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1">Nom *<input name="nom" required maxlength="80" autocomplete="family-name" value="${val('nom')}"></span></label>
             <label class="champ ico-champ"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1">Prénom *<input name="prenom" required maxlength="80" autocomplete="given-name" value="${val('prenom')}"></span></label>
             <label class="champ ico-champ"><span class="i">${I.cal}</span><span class="pile" style="gap:4px;flex:1">Date de naissance *<input name="date_naissance" required type="date" max="${dateMaxNaissance()}" value="${val('date_naissance')}"></span></label>
-            <fieldset class="champ ico-champ" style="border:0;margin:0;padding:0"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1"><span>Sexe *</span>
-              <span class="radios" role="radiogroup" aria-label="Sexe">${[['M', 'Homme'], ['F', 'Femme']].map(([k, t]) => `<label><input type="radio" name="sexe" value="${k}" required ${D0.sexe === k ? 'checked' : ''}> ${t}</label>`).join('')}</span></span></fieldset>
+            <div class="champ ico-champ" role="group" aria-label="Sexe"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1"><span>Sexe *</span>
+              <span class="radios" role="radiogroup" aria-label="Sexe">${[['M', 'Homme'], ['F', 'Femme']].map(([k, t]) => `<label><input type="radio" name="sexe" value="${k}" required ${D0.sexe === k ? 'checked' : ''}> ${t}</label>`).join('')}</span></span></div>
             <label class="champ ico-champ"><span class="i">${I.telephone}</span><span class="pile" style="gap:4px;flex:1">Téléphone Mobile Money *<input name="telephone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="+237 6XX XX XX XX" maxlength="20" value="${val('telephone')}"></span></label>
             <label class="champ ico-champ"><span class="i">${I.info}</span><span class="pile" style="gap:4px;flex:1">E-mail *<input name="email" required type="email" inputmode="email" autocomplete="email" maxlength="120" value="${val('email')}"></span></label>
             <div class="grille2">
@@ -765,7 +764,7 @@
 
   V.produits = () => `
     <div style="background:var(--vert);padding-bottom:2px">${entete('Boutique Odyssée', 'accueil')}
-      <nav class="onglets" aria-label="Rayons"><a class="onglet" href="#boutique">Tenue de course</a><a class="onglet" href="#produits" aria-current="page">Produits partenaires</a></nav></div>
+      <nav class="onglets" aria-label="Rayons"><a class="onglet" href="#boutique">Tenue et goodies</a><a class="onglet" href="#produits" aria-current="page">Produits partenaires</a></nav></div>
     <h2 class="titre">Les produits de la course</h2>
     <p class="sous">Proposés par nos partenaires, au village de la course et aux ravitaillements.</p>
     <div class="pile" style="padding:0 16px">${C.partenaires.map((p) => `
@@ -1128,8 +1127,8 @@
     soiree: ['Soirée', I.info], conference: ['Conférence', I.info], webinaire: ['Webinaire', I.info]
   };
   const MODULES = [
-    ['evenements', 'Événements', I.cal, 'vert'], ['course', 'Inscription 10 KM', '<img src="images/coureur-vert.webp" alt="" class="m-coureur">', 'jaune'], ['parcours', 'Parcours', I.lieu, 'clair'],
-    ['actions', 'Actions', I.feuille, 'clair'], ['communaute', 'Communauté', I.groupe, 'clair'], ['resultats', 'Résultats', I.coupe, 'clair'],
+    ['evenements', 'Événements', I.cal, 'vert'], ['course', '10 KM de Yaoundé', '<img src="images/coureur-vert.webp" alt="" class="m-coureur">', 'jaune'], ['explorer', 'Trouver un événement', I.loupe, 'clair'],
+    ['actions', 'Actions', I.feuille, 'clair'], ['communaute', 'Communauté', I.groupe, 'clair'], ['creer', 'Créer un événement', I.plus, 'clair'],
     ['impact', 'Impact', I.graphe, 'clair'], ['boutique', 'Boutique', I.sac, 'jaune'], ['partenaires', 'Partenaires', I.poignee, 'clair'],
     ['formations', 'Formations', I.livre, 'clair'], ['actualites', 'Actualités', I.journal, 'clair'],
     ['carte', 'Carte', I.carteIco, 'vert'], ['fil', 'Fil photos', I.appareil, 'jaune']
@@ -1249,7 +1248,7 @@
         <span class="ex-corps">
           <span class="ex-date">${esc(quand(e))}</span>
           <b class="ex-titre">${esc(e.titre)}</b>
-          <span class="ex-lieu">${esc([e.lieu, e.ville].filter(Boolean).join(', ') || 'Lieu à confirmer')}</span>
+          <span class="ex-lieu">${esc(lieuComplet(e) || 'Lieu à confirmer')}</span>
           <span class="ex-orga">${esc(e.organisation_nom || "L'Odyssée de l'environnement")}${plein ? ' · <b>Complet</b>' : ''}</span>
         </span></a>`;
   }
@@ -1321,6 +1320,8 @@
   // Événement en ligne (webinaire) : pas de QR, un bouton « Rejoindre » qui demande le lien à la base
   // avec le jeton du billet gardé sur ce téléphone (le lien Zoom / Meet n'est jamais public).
   // « En ligne » = drapeau en_ligne (quand il est connu) ou lieu « En ligne », que la base pose pour tout événement en ligne (026).
+  const lieuComplet = (e) => (e.lieu && e.ville && normaliser(e.lieu).includes(normaliser(e.ville)) ? e.lieu : [e.lieu, e.ville].filter(Boolean).join(', '));
+  const auCameroun = (e) => /cameroun|yaound|douala|bafoussam|garoua|kribi|bamenda|buea|limbe/i.test(normaliser([e.lieu, e.ville].join(' ')));
   const estEnLigne = (e) => !!e && (e.en_ligne === true || /^en ligne/i.test(e.lieu || ''));
   function blocVisio(e) {
     if (billetExpire(e)) return `<div class="info j">${I.info}<span>Le webinaire est terminé.</span></div>`;
@@ -1406,7 +1407,7 @@
       <div class="carte pile" style="gap:6px">
         <b>Organisé par</b><span>${esc(orga)}</span>
         ${odyssee && C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
-        ${odyssee && C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
+        ${odyssee && auCameroun(e) && C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(C.contact.telephone)}</a>` : ''}
       </div>
       ${e.slug && e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Équipe d'accueil : scanner les pass à l'entrée</a>` : ''}
       ${e.slug ? `<a class="lien-equipe" href="${lienOnglet(e, 'organisateur')}">Espace organisateur</a>` : ''}`;
@@ -1467,7 +1468,7 @@
     const onglet = S.ongletHack || 'presentation';
     const c = e.couleur || '#0b4d2c';
     const hero = e.hero || (e.slug && HEROS[e.slug]) || null;
-    const lieu = [e.lieu, e.ville].filter(Boolean).join(', ');
+    const lieu = lieuComplet(e);
     const form = `<form data-form="participation" class="carte" novalidate>
         <b>${off ? 'Pré-inscription : rester informé (ne remplace pas la candidature officielle)' : 'Candidater au hackathon'}</b>
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
@@ -1485,7 +1486,7 @@
       ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(lienSur(e.lien))}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
       : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>${off ? 'Pré-inscription enregistrée. N\'oublie pas d\'envoyer ta candidature officielle ci-dessus.' : 'Candidature envoyée ! L\'équipe te recontacte.'}</span></div>` : form));
     const contenu = {
-      presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0">${texteAccroche(off)}</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}${infosOfficielles(off)}`,
+      presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}${!e.resume || !off || !off.accroche ? `<p style="margin:0">${texteAccroche(off)}</p>` : ''}${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}${infosOfficielles(off)}`,
       equipes: `<p style="margin:0">Des équipes de <b>5 personnes</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>${off ? `<p style="margin:8px 0 0"><b>Pour qui :</b> ${esc(off.public)}.</p>` : ''}`,
       defis: `<p style="margin:0">${texteDefi(off)}</p>`,
       finale: `<p style="margin:0 0 8px">${texteFinale(off)}</p>
@@ -1513,7 +1514,7 @@
         : `<a class="btn j" href="${lienOnglet(e, 'pass')}">S'inscrire au Hackathon ${I.fleche}</a>`;
       const sec = {
         accueil: () => `${entete(e.titre, 'accueil', 'Hackathon')}${heroBloc}
-          <div class="pad pile"><div class="carte">${`${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}<p style="margin:0">${texteAccroche(off)}</p>${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}${infosOfficielles(off)}`}</div></div>
+          <div class="pad pile"><div class="carte">${`${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}${!e.resume || !off || !off.accroche ? `<p style="margin:0">${texteAccroche(off)}</p>` : ''}${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}${infosOfficielles(off)}`}</div></div>
           <div class="barre-bas">${cta}</div>`,
         programme: () => `${entete('Programme', retourEv(e), e.titre)}
           <div class="pad pile">
@@ -1592,7 +1593,7 @@
     if (mode !== 'tout') {
       const infos = `<div class="carte pile" style="gap:8px">
           <span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(quand(e))}</span></span>
-          ${e.lieu || e.ville ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc([e.lieu, e.ville].filter(Boolean).join(', '))}</span></span>` : ''}
+          ${e.lieu || e.ville ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(lieuComplet(e))}</span></span>` : ''}
           ${e.places ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.groupe}<span style="color:var(--encre)">${esc(e.inscrits)} inscrit${e.inscrits > 1 ? 's' : ''} sur ${esc(e.places)} places</span></span>` : ''}
         </div>`;
       const bilanBloc = bilan ? `<div class="carte pile" style="gap:6px;border-color:var(--vert)"><b>Bilan</b>
@@ -1606,7 +1607,7 @@
       const sec = {
         accueil: () => `${entete(e.titre, 'accueil', lib)}
           <div class="pad pile ev-accueil">
-            ${e.image || HEROS[e.slug] ? `<img class="affiche-ev" src="${esc(e.image || HEROS[e.slug])}" alt="Affiche : ${esc(e.titre)}" width="1086" height="1448">` : ''}
+            ${e.image || HEROS[e.slug] ? `<img class="affiche-ev" src="${esc(e.image || HEROS[e.slug])}" alt="Affiche : ${esc(e.titre)}" width="1086" height="1448">` : e.inscription === 'course20km' ? `<img class="hero-course" src="images/hero-accueil.webp" alt="" width="1200" height="500">` : ''}
             ${e.organisation_nom && e.organisation_slug !== 'odyssee' ? `<span class="note" style="margin:0">${esc(e.organisation_nom)}</span>` : ''}
             <h2 style="margin:0;font-size:24px;line-height:1.2">${esc(e.titre)}</h2>
             ${e.resume ? `<p style="margin:0;color:var(--doux)">${esc(e.resume)}</p>` : ''}
@@ -1643,7 +1644,7 @@
         ${e.resume ? `<p style="margin:0;color:var(--doux)">${esc(e.resume)}</p>` : ''}
         <div class="carte pile" style="gap:8px">
           <span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(quand(e))}</span></span>
-          ${e.lieu || e.ville ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc([e.lieu, e.ville].filter(Boolean).join(', '))}</span></span>` : ''}
+          ${e.lieu || e.ville ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(lieuComplet(e))}</span></span>` : ''}
           ${e.places ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.groupe}<span style="color:var(--encre)">${esc(e.inscrits)} inscrit${e.inscrits > 1 ? 's' : ''} sur ${esc(e.places)} places</span></span>` : ''}
         </div>
         ${e.description ? `<p style="margin:0;white-space:pre-line">${esc(e.description)}</p>` : ''}
@@ -1665,11 +1666,13 @@
       [nb(m.sensibilises), 'citoyens sensibilisés', I.groupe], [fmtKg(m.recycles_kg || 0), 'de déchets recyclés', I.recycle]
     ];
     const petits = [[m.actions, 'actions réalisées'], [m.participants, 'participants présents'], [m.benevoles, 'bénévoles mobilisés'], [m.ambassadeurs, 'ambassadeurs']];
+    const rien = ![m.dechets_kg, m.recycles_kg, m.arbres, m.sensibilises, m.actions, m.participants].some((v) => Number(v) > 0);
     return `${entete('Notre impact', 'actions')}
       <div class="pad pile">
+        ${rien ? `<div class="info">${I.info}<span>Les premiers chiffres seront publiés après les premières actions de terrain : ils sont saisis par l'équipe à partir des pesées et des comptages.</span></div><a class="btn" href="#actions">Voir les prochaines actions</a>` : `
         ${lignes.map(([v, t, ico]) => `<div class="imp-ligne"><span class="imp-ico">${ico}</span><span class="pile" style="gap:0"><b>${esc(v)}</b><span>${t}</span></span></div>`).join('')}
-        <div class="imp-petits">${petits.map(([v, t]) => `<div><b>${esc(v)}</b><span>${t}</span></div>`).join('')}</div>
-        <button class="btn clair" data-action="rapport">${S.rapport ? 'Masquer le rapport' : 'Voir le rapport complet'} ${I.fleche}</button>
+        <div class="imp-petits">${petits.map(([v, t]) => `<div><b>${esc(v)}</b><span>${t}</span></div>`).join('')}</div>`}
+        ${rien ? '' : `<button class="btn clair" data-action="rapport">${S.rapport ? 'Masquer le rapport' : 'Voir le rapport complet'} ${I.fleche}</button>`}
         ${S.rapport ? `<div class="pile" id="rapport">
           <div class="info">${I.bouclier}<span>Chaque chiffre est saisi par l'équipe après une action, à partir des pesées et des comptages sur le terrain. Aucune estimation.</span></div>
           ${m.bilans && m.bilans.length ? m.bilans.map((b) => `<div class="carte pile" style="gap:4px"><b>${esc(b.titre)}</b><span class="note">${esc(b.date ? (String(b.date).length === 10 ? dateFr(b.date) : b.date) : '')}${b.ville ? ' · ' + esc(b.ville) : ''}</span>
@@ -1956,12 +1959,10 @@
   V.parametres = () => `${entete('Paramètres', 'profil')}
     <div class="pad pile">
       ${S.profil ? `<a class="carte lien-carte" href="#compte"><span class="pile" style="gap:2px"><b>Modifier mon compte</b><span class="note">${esc(S.profil.prenom)} ${esc(S.profil.nom)} · ${esc(S.profil.telephone)}</span></span><span>Modifier</span></a>` : '<a class="btn j" href="#compte">Créer mon compte</a>'}
-      <a class="carte lien-carte" href="#boutique"><b>Boutique Odyssée</b><span>Voir</span></a>
-      <a class="carte lien-carte" href="#don"><b>Faire un don</b><span>Voir</span></a>
       <div class="carte pile" style="gap:8px"><b>Mes données</b>
         <span class="note">Votre compte, vos inscriptions et vos badges sont gardés sur ce téléphone. La connexion depuis un autre appareil arrivera dans une prochaine version.</span>
         <button class="btn contour petit" style="align-self:flex-start" data-action="effacer-local">Effacer mes données de ce téléphone</button></div>
-      <a href="#admin" style="font-size:14px;text-align:center">Espace organisateurs</a>
+      <a class="lien-equipe" href="#admin">Espace organisateurs</a>
     </div>`;
 
 
@@ -2245,7 +2246,7 @@
       <div class="cats" role="group" aria-label="Catégories">${CATS.map(([k, t]) => `<button type="button" data-action="fil-cat" data-k="${k}" aria-pressed="${S.filCat === k}">${t}</button>`).join('')}</div>
       <div class="pile fil-liste">
         ${S.staff ? `<a class="publier-cta" href="#publier"><span class="pub-av">O</span><span>Publier une photo au nom de L'Odyssée…</span>${I.appareil}</a>`
-          : `<p class="note" style="margin:0">Les photos sont publiées par l'équipe de L'Odyssée de l'environnement. Aimez-les et commentez-les !</p>`}
+          : `<p class="note" style="margin:0 16px">Les photos sont publiées par l'équipe de L'Odyssée de l'environnement. Aimez-les et commentez-les !</p>`}
         ${!S.fil ? '<p class="vide">Chargement…</p>' : S.filErr ? `<div class="info r">${I.info}<span>${esc(S.filErr)}</span></div>` : S.fil.length ? S.fil.map(cartePublication).join('') : '<p class="vide">Aucune publication dans cette catégorie pour l’instant.</p>'}
       </div>`;
   };
@@ -2998,6 +2999,7 @@
     }
     // Pages de la course (inscription, paiement, dossard…) ouvertes depuis l'événement 10 KM : on reste dans l'événement.
     const OC = { course: 'accueil', inscription: 'pass', paiement: 'pass', confirmation: 'pass', dossard: 'pass', parcours: 'programme', resultats: 'programme', suivi: 'programme' };
+    if (!S.evGarde && OC[h] && S.evs) S.evGarde = S.evs.find((e) => e.inscription === 'course20km' && e.slug && !passe(e)) || null;
     if (S.evGarde && OC[h]) { S.evContext = S.evGarde; S.evOnglet = OC[h]; return h; }
     S.evGarde = null;
     S.evContext = null; S.evOnglet = null;            // hors espace événement : thème par défaut
