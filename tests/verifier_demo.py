@@ -944,6 +944,25 @@ def main():
         carte_pres = "km" in p14.inner_text("main") and p14.locator("button.ev").count() >= 3
         p14.goto(f"{URL}#suivi"); p14.wait_for_timeout(900)
         carte_10 = p14.locator("#panneau-position").count() == 1 and p14.locator("path#trace[stroke='#f7c51e']").count() == 1
+        # Compte personnel : création, inscription à un événement, déconnexion, reconnexion → billet et QR retrouvés
+        p14.goto(f"{URL}#compte"); p14.wait_for_timeout(700)
+        p14.fill("form[data-form=compte-creer] input[name=prenom]", "Awa"); p14.fill("form[data-form=compte-creer] input[name=nom]", "Compte")
+        p14.fill("form[data-form=compte-creer] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-creer] input[name=mdp]", "motdepasse45")
+        p14.check("form[data-form=compte-creer] input[name=consentement]"); p14.click("form[data-form=compte-creer] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
+        cpt_cree = "awa@exemple.be" in p14.inner_text("main")
+        p14.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); p14.wait_for_timeout(1200)
+        f = "form[data-form=participation]"
+        if p14.locator(f).count():
+            p14.fill(f + " input[name=nom]", "Compte"); p14.fill(f + " input[name=prenom]", "Awa"); p14.fill(f + " input[name=telephone]", "+32470450001")
+            p14.check(f + " input[name=consentement]"); p14.click(f + " button[type=submit]"); p14.wait_for_timeout(1500)
+        ref_avant = p14.evaluate("(JSON.parse(localStorage.getItem('odc_parts')||'[]')[0]||{}).reference")
+        p14.goto(f"{URL}#profil"); p14.wait_for_timeout(800); p14.click("button[data-action=compte-sortir]"); p14.wait_for_timeout(900)
+        vide_apres = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').filter(p=>p.reference==='%s').length" % ref_avant) == 0
+        p14.goto(f"{URL}#connexion"); p14.wait_for_timeout(700)
+        p14.fill("form[data-form=compte-connexion] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-connexion] input[name=mdp]", "motdepasse45")
+        p14.click("form[data-form=compte-connexion] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
+        retrouve = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').some(p=>p.reference==='%s' && p.jeton && p.jeton.length===64)" % ref_avant)
+        compte_ok = bool(cpt_cree and ref_avant and vide_apres and retrouve)
         p14.goto(f"{URL}#creer"); p14.wait_for_timeout(900)
         creer_ok = p14.locator("form[data-form=cre-connexion]").count() == 1 and p14.locator("a[href='#partenariat']").count() >= 1
         p14.close()
@@ -955,6 +974,8 @@ def main():
             echecs.append(f"Version ordinateur : barre {barre}, onglets en haut {onglets_haut}, barre visible sur téléphone {barre_mobile}")
         elif not (carte_gen and carte_pres and carte_10):
             echecs.append(f"cartes : générale sans 10 KM {carte_gen}, autour de moi {carte_pres}, carte du 10 KM {carte_10}")
+        elif not compte_ok:
+            echecs.append(f"compte personnel : créé {cpt_cree}, billet {ref_avant}, retiré à la déconnexion {vide_apres}, retrouvé à la reconnexion {retrouve}")
         elif not creer_ok:
             echecs.append("Créer un événement (#creer) : ni connexion ni demande d'espace proposées")
         elif erreurs:

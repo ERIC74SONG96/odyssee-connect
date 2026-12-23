@@ -122,7 +122,7 @@ def main():
         f = "form[data-form=mdp-definir]"
         pg.fill(f + " [name=mdp]", "nouveau123"); pg.fill(f + " [name=mdp2]", "nouveau123"); pg.click(f + " button")
         pg.wait_for_function("document.querySelector('header h1') && document.querySelector('header h1').textContent.includes('enregistré')", timeout=5000)
-        ok("Aucun événement" in pg.inner_text("body"), "compte sans événement : message explicite")
+        ok("Vos inscriptions et vos billets" in pg.inner_text("body") and pg.locator("main a[href='#profil']").count() >= 1, "compte sans événement (compte personnel, 045) : renvoi vers le profil")
         # compte sans rôle : pas d'accès à l'espace organisateur
         pg.goto(f"http://127.0.0.1:{PORT}/index.html#event/soiree-test/organisateur"); pg.wait_for_timeout(1500)
         ok(pg.locator("form[data-form=org-connexion]").count() == 1 and pg.locator(".stat").count() == 0, "compte sans rôle : espace organisateur refusé (formulaire de connexion)")

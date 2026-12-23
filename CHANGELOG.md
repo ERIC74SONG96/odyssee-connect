@@ -8,6 +8,14 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Comptes personnels (migration 045)
+- Créer un compte (e-mail + mot de passe, confirmation par e-mail) et se connecter sur n'importe quel appareil : les billets (QR codes) des événements et les inscriptions à la course suivent le compte.
+- À la connexion, les billets déjà sur le téléphone sont rattachés au compte (preuve : jeton du billet) ; les inscriptions à la course faites avec la même adresse e-mail, une fois cette adresse confirmée. À la déconnexion, ce qui vient du compte est retiré de l'appareil.
+- Base : profils_publics, participations.compte_id, inscriptions.compte_id, billets_comptes (jeton du QR gardé seulement pour les billets d'un compte, sans aucun droit direct) ; fonctions mon_compte, enregistrer_mon_profil, mes_billets, mes_courses, rattacher_billets, rattacher_mes_courses, detacher_mes_inscriptions, supprimer_mon_compte ; creer_billet et creer_inscription rattachent au compte connecté sur demande (lier_compte) ; renvoi d'un billet par l'organisateur : le compte reçoit le nouveau QR.
+- « Se connecter » n'est plus la recherche d'un coureur du 10 KM (gardée en option). Suppression du compte dans Paramètres (refusée pour un membre d'équipe).
+- Réglage Supabase à activer à la publication : autoriser la création de comptes (confirmation par e-mail gardée).
+- Cache de l'application : odc-v68.
+
 ### Cadre général : consentement, bénévolat, partenariat, Fonds, contacts (23/12)
 - Consentement des formulaires (course, bénévolat, actions, ambassadeurs, projet, partenaire) : au nom de L'Odyssée de l'environnement, « conformément au RGPD et aux lois de protection des données du pays où je me trouve », droit de consultation et de suppression (contact@odyssee-env.org). Plus de référence à l'association camerounaise ni à la loi 2024/017 seule.
 - Bénévolat pour toute L'Odyssée : choix de l'événement (ou tous), missions générales, disponibilités générales, sans Yaoundé ni +237 imposés.
