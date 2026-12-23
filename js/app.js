@@ -3826,8 +3826,11 @@
       S.sessionSuivie = true;
       D.surSession(async (ev, uid) => {
         if (ev === 'SIGNED_OUT') { const avait = !!S.cpt; oublierCompteLocal(); if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
-        // Autre compte sur cette session (même navigateur) : on efface d'abord tout ce qui venait de l'ancien.
-        if (S.cptUid && uid && uid !== S.cptUid) { oublierCompteLocal(); S.cptLu = 0; }
+        // Identité de la session dès le démarrage : sert à reconnaître un changement de compte.
+        if (ev === 'INITIAL_SESSION') { if (uid !== S.cptUid) S.cptGen = (S.cptGen || 0) + 1; S.cptUid = uid || null; if (uid) lireCompte().then(() => rendre(false)); return; }
+        // Autre compte (ou premier compte connu) sur cette session : toute lecture en cours devient périmée,
+        // et ce qui venait de l'ancien compte est effacé de l'appareil.
+        if (uid !== S.cptUid) { if (S.cpt) oublierCompteLocal(); else S.cptGen = (S.cptGen || 0) + 1; S.cptLu = 0; }
         const avant = S.cpt;
         // Même compte, SIGNED_IN répété (retour sur l'onglet) dans les 30 s : pas de relecture.
         if (avant && uid && uid === S.cptUid && Date.now() - (S.cptLu || 0) < 30000) return;
