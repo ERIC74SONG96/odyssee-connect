@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: for f in js/*.js sw.js; do node --check "$f"; done
+      - run: for f in js/*.js sw.js odyris/*.js; do node --check "$f"; done
       - run: node tests/verifier_fin_billets.js
       - run: node tests/verifier_cadre.js
 

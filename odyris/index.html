@@ -54,6 +54,15 @@
   .side .brand .logo svg{width:20px;height:20px}
   .side .brand .nm{font-weight:800;font-size:19px;color:#fff;letter-spacing:.3px}
   .side .brand .sb{font-size:11px;color:#8fa0b2;margin-top:1px}
+  .side .brand .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .side .brand .logo img.logo-org{width:34px;height:34px;border-radius:9px;object-fit:cover;background:#fff}
+  .bloc-espace{padding:0 18px 10px}
+  .bloc-espace label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:#75869a;margin-bottom:4px}
+  .bloc-espace select{width:100%;padding:7px 8px;border-radius:8px;border:1px solid #2f3d4d;background:#263341;color:#fff}
+  .side .nav a.org{display:none}
+  .mode-org .side .nav a.org{display:flex}
+  .mode-org .side .nav .interne{display:none !important}
+  a.mini{text-decoration:none;display:inline-block}
   .side .nav{padding:6px 10px;flex:1;overflow:auto}
   .side .nav .grp{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:#75869a;margin:16px 10px 6px}
   .side .nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:#c6d2de;text-decoration:none;font-size:14px;margin-bottom:2px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
@@ -231,8 +240,8 @@
 
     <!-- étape mot de passe -->
     <div id="etape-login">
-      <p class="intro">Accès réservé au personnel.</p>
-      <label class="champ"><span>Adresse e-mail Odyssée</span><input id="mail" type="email" autocomplete="username" placeholder="prenom.nom@odyssee-env.org"></label>
+      <p class="intro">Accès réservé au personnel de L'Odyssée et aux responsables des organisations.</p>
+      <label class="champ"><span>Adresse e-mail</span><input id="mail" type="email" autocomplete="username" placeholder="prenom.nom@odyssee-env.org"></label>
       <label class="champ"><span>Mot de passe</span><input id="pass" type="password" autocomplete="current-password" placeholder="••••••••"></label>
       <button class="btn" id="btn-login">Se connecter</button>
       <div class="msg" id="msg-login"></div>
@@ -263,24 +272,32 @@
 <div id="app">
   <aside class="side">
     <div class="brand">
-      <div class="logo"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#f7c51e"/><path d="M27 74C24 46 46 26 76 25 78 52 58 74 27 74Z" fill="#0c4a26"/></svg></div>
-      <div><div class="nm">Odyris</div><div class="sb">Console interne</div></div>
+      <div class="logo" id="brand-logo"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#f7c51e"/><path d="M27 74C24 46 46 26 76 25 78 52 58 74 27 74Z" fill="#0c4a26"/></svg></div>
+      <div style="min-width:0"><div class="nm" id="brand-nom">Odyris</div><div class="sb" id="brand-sous">Console interne</div></div>
+    </div>
+    <div class="bloc-espace cache" id="bloc-espace">
+      <label for="choix-espace">Espace</label>
+      <select id="choix-espace"></select>
     </div>
     <nav class="nav">
-      <a data-vue="bord" class="actif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Tableau de bord</a>
-      <a data-vue="avalider"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>À valider<span id="badge-avalider" class="ct cache">0</span></a>
-      <a data-vue="personnes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4 4 0 0 1 7 0"/></svg>Personnes</a>
-      <a data-vue="messages"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg>Messages</a>
-      <div class="grp">Opérations</div>
-      <a data-vue="dons"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21C5 14 3 10 6 7c2-2 5-1 6 1 1-2 4-3 6-1 3 3 1 7-6 14z"/></svg>Dons</a>
-      <a data-vue="commandes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 4 7v13h16V7l-2-5M4 7h16M9 11a3 3 0 0 0 6 0"/></svg>Commandes</a>
-      <a data-vue="benevoles"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>Bénévoles</a>
-      <a data-vue="hackathons"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/><circle cx="12" cy="12" r="3"/></svg>Hackathons</a>
-      <div class="grp">Réseau</div>
-      <a data-vue="candidatures"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Candidatures</a>
-      <a data-vue="ambassadeurs"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.5 5 5.5.8-4 3.9.9 5.5L12 20.5 7.1 23l.9-5.8-4-3.9 5.5-.8z"/></svg>Ambassadeurs</a>
-      <a data-vue="journal" id="tab-journal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Journal</a>
-      <a data-vue="personnel" id="tab-personnel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="8" r="3.2"/><path d="M4 21a7 7 0 0 1 14 0"/><circle cx="19" cy="6" r="2"/></svg>Personnel</a>
+      <a data-vue="bord" class="interne actif"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Tableau de bord</a>
+      <a data-vue="avalider" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>À valider<span id="badge-avalider" class="ct cache">0</span></a>
+      <a data-vue="personnes" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4 4 0 0 1 7 0"/></svg>Personnes</a>
+      <a data-vue="messages" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg>Messages</a>
+      <div class="grp interne">Opérations</div>
+      <a data-vue="dons" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21C5 14 3 10 6 7c2-2 5-1 6 1 1-2 4-3 6-1 3 3 1 7-6 14z"/></svg>Dons</a>
+      <a data-vue="commandes" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 4 7v13h16V7l-2-5M4 7h16M9 11a3 3 0 0 0 6 0"/></svg>Commandes</a>
+      <a data-vue="benevoles" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>Bénévoles</a>
+      <a data-vue="hackathons" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/><circle cx="12" cy="12" r="3"/></svg>Hackathons</a>
+      <div class="grp interne">Réseau</div>
+      <a data-vue="candidatures" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Candidatures</a>
+      <a data-vue="ambassadeurs" class="interne"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.5 5 5.5.8-4 3.9.9 5.5L12 20.5 7.1 23l.9-5.8-4-3.9 5.5-.8z"/></svg>Ambassadeurs</a>
+      <a data-vue="journal" class="interne" id="tab-journal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Journal</a>
+      <a data-vue="personnel" class="interne" id="tab-personnel"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="8" r="3.2"/><path d="M4 21a7 7 0 0 1 14 0"/><circle cx="19" cy="6" r="2"/></svg>Personnel</a>
+      <a data-vue="obord" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Tableau de bord</a>
+      <a data-vue="opersonnes" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4 4 0 0 1 7 0"/></svg>Personnes</a>
+      <a data-vue="oequipe" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="8" r="3.2"/><path d="M4 21a7 7 0 0 1 14 0"/><circle cx="19" cy="6" r="2"/></svg>Équipe</a>
+      <a data-vue="ojournal" class="org"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Journal</a>
     </nav>
     <div class="foot">Odyris · 2026</div>
   </aside>
@@ -437,6 +454,27 @@
     </section>
 
     <!-- Vue Journal -->
+    <!-- ===== Espace organisation (041) ===== -->
+    <section id="vue-obord" class="cache"><div id="obord-contenu"></div></section>
+    <section id="vue-opersonnes" class="cache">
+      <div class="barre">
+        <div class="recherche">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>
+          <input id="oq" placeholder="Rechercher un nom, un téléphone, un e-mail…" maxlength="80">
+        </div>
+        <span class="compte" id="ocompte-pers"></span>
+      </div>
+      <div id="oliste" class="liste"></div>
+    </section>
+    <section id="vue-oequipe" class="cache">
+      <div class="barre"><strong>Équipe</strong><span class="compte" id="ocompte-equipe"></span></div>
+      <div id="oequipe-contenu"></div>
+    </section>
+    <section id="vue-ojournal" class="cache">
+      <div class="barre"><strong>Journal des actions</strong><span class="compte" id="ocompte-journal"></span></div>
+      <div id="ojournal-contenu"></div>
+    </section>
+
     <section id="vue-journal" class="cache">
       <div class="barre"><strong>Journal d'audit</strong><span class="compte" id="compte-journal"></span></div>
       <div id="journal-contenu"></div>
@@ -586,8 +624,10 @@ async function deconnexion(){
 async function entrerApp(){
   try{ MOI = await appelMoi(); }
   catch(e){
+    // Pas du personnel de L'Odyssée : peut-être responsable d'une organisation (041).
+    if((''+e.message).match(/réserv/i) && await entrerCommeOrganisation()) return;
     const m=el('msg-login'); montrerEtape('etape-login');
-    m.className='msg err'; m.textContent=(''+e.message).match(/réserv/i)?"Ce compte n'est pas membre du personnel.":'Erreur : '+e.message;
+    m.className='msg err'; m.textContent=(''+e.message).match(/réserv/i)?"Ce compte n'a pas accès à Odyris (ni personnel de L'Odyssée, ni responsable d'une organisation).":'Erreur : '+e.message;
     if(sb&&MODE==='reel'){ try{await sb.auth.signOut();}catch(_){} }
     return;
   }
@@ -602,6 +642,7 @@ async function entrerApp(){
   el('tab-personnel').style.display = MOI.admin ? '' : 'none';
   el('avert-mfa').classList.toggle('cache', MOI.aal==='aal2');
   ouvrirVue('bord');
+  proposerEspacesAuPersonnel();          // super-admin : accès aux espaces des organisations
 }
 
 function majPillMfa(){
@@ -620,11 +661,12 @@ async function activerMfaDepuisApp(){
 }
 
 /* ------------------- ONGLETS ------------------- */
-const VUES=['bord','avalider','personnes','messages','dons','commandes','benevoles','candidatures','ambassadeurs','hackathons','journal','personnel'];
+const VUES=['bord','avalider','personnes','messages','dons','commandes','benevoles','candidatures','ambassadeurs','hackathons','journal','personnel','obord','opersonnes','oequipe','ojournal'];
 function ouvrirVue(v){
   document.querySelectorAll('.side .nav a').forEach(x=>x.classList.toggle('actif', x.dataset.vue===v));
   VUES.forEach(x=> el('vue-'+x).classList.toggle('cache', x!==v));
   if(MSG_TIMER){ clearInterval(MSG_TIMER); MSG_TIMER=null; }
+  if(v.startsWith('o') && typeof ouvrirVueOrg==='function' && ORG_VUES.includes(v)){ ouvrirVueOrg(v); return; }
   if(v==='bord') chargerBord();
   else if(v==='avalider') chargerAValider();
   else if(v==='personnes'){ if(!PERSONNES.length) chargerPersonnes(); else rendrePersonnes(); }
@@ -782,7 +824,9 @@ async function reauthMfa(){
     const {data:ch,error:e1}=await sb.auth.mfa.challenge({factorId:fid}); if(e1) throw e1;
     const {error:e2}=await sb.auth.mfa.verify({factorId:fid,challengeId:ch.id,code:code.trim()});
     if(e2){ toast('Code incorrect.', true); return false; }
-    MOI = await appelMoi(); majPillMfa();
+    if(MOI && MOI.org){ const ctx=await chargerContexteOrg(); MOI.aal=(ctx&&ctx.aal)||MOI.aal; }
+    else MOI = await appelMoi();
+    majPillMfa();
     return true;
   }catch(e){ toast('Ré-authentification échouée : '+e.message, true); return false; }
 }
@@ -1496,5 +1540,6 @@ const DEMO = (()=> {
 
 async function demarrerDemo(){ await entrerApp(); }
 </script>
+<script src="organisation.js"></script>
 </body>
 </html>

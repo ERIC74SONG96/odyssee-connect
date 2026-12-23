@@ -242,7 +242,8 @@ begin
               and not has_function_privilege('anon', p.oid, 'execute')
               -- Fonctions « sur soi-même » (023) : elles ne renvoient que les droits de la
               -- personne connectée (null / liste vide pour un compte sans rôle), sans refuser.
-              and p.proname not in ('mes_evenements_organisateur', 'mon_role_evenement', 'mes_organisations', 'accepter_invitation_equipe') loop
+              -- odyris_org_contexte (041) : idem, liste vide pour un compte sans organisation.
+              and p.proname not in ('mes_evenements_organisateur', 'mon_role_evenement', 'mes_organisations', 'accepter_invitation_equipe', 'odyris_org_contexte') loop
     select string_agg('null::' || format_type(t, null), ',') into argl from unnest(f.proargtypes::oid[]) t;
     begin
       perform set_config('request.jwt.uid', '00000000-0000-0000-0000-0000000000bb', true);
