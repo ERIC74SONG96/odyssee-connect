@@ -8,6 +8,14 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Revue de la plateforme, lot 5 (23/12)
+- 10 KM : les pages de la course restent toujours dans l'espace de la course ; une seule entrée « 10 KM de Yaoundé » dans les services (plus de Parcours, Résultats, Mon dossard, Produits de la course mêlés au général) ; bannière sur l'accueil de l'espace.
+- Général : Paramètres sans Boutique ni Don ; création de compte sans Yaoundé ni +237 imposés ; numéro camerounais affiché seulement pour les événements au Cameroun ; impact : message d'attente au lieu de zéros.
+- Ordinateur : plus de barre téléphone sur l'accueil, liste des événements en grille pleine largeur, catégories sur une ligne, boutique en 4 colonnes.
+- Téléphone : compte à rebours lisible, champ « Sexe » aligné, liens de 44 px, marges du fil, indice de défilement des filtres.
+- Textes : phrase du hackathon en double, « Landen, Landen », onglet de la boutique.
+- Cache de l'application : odc-v66.
+
 ### Deux cartes séparées (23/12)
 - Carte des événements (#carte, espace principal) : événements, actions et points de collecte de toutes les villes ; bouton « Autour de moi » qui classe les lieux par distance (position gardée sur l'appareil, jamais envoyée) ; événements sans coordonnées placés au centre de leur ville ; lien vers les événements en ligne. Plus de tracé ni de coureurs du 10 KM ici.
 - Carte du 10 KM (#suivi, dans l'espace de la course, onglet Programme) : tracé, départ, arrivée, ravitaillements, coureurs en direct et partage de position. Liens depuis le Programme, la page de la course et le Parcours.
