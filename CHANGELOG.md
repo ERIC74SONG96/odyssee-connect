@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Correction : invitation depuis l'onglet Équipe (24/12)
+- « Événement sans organisation » s'affichait en production : la liste publique des événements ne contient que le nom court de l'organisation. L'identifiant est maintenant retrouvé parmi les organisations gérées par le compte connecté (`odyris_org_contexte`).
+
 ### Onglet Équipe : inviter quelqu'un depuis l'appli (24/12)
 - « Inviter quelqu'un dans l'équipe » directement dans l'onglet Équipe de l'appli : rôle, adresse réservée (facultatif), code de double authentification ; le lien s'affiche avec « Envoyer sur WhatsApp », « Envoyer par e-mail » et « Copier ». Même fonction serveur qu'Odyris (`odyris_org_inviter`) : le responsable invite tous les rôles, l'administrateur seulement l'accueil et la consultation.
 
