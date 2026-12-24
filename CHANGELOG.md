@@ -8,6 +8,16 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Onglet Équipe : inviter quelqu'un depuis l'appli (24/12)
+- « Inviter quelqu'un dans l'équipe » directement dans l'onglet Équipe de l'appli : rôle, adresse réservée (facultatif), code de double authentification ; le lien s'affiche avec « Envoyer sur WhatsApp », « Envoyer par e-mail » et « Copier ». Même fonction serveur qu'Odyris (`odyris_org_inviter`) : le responsable invite tous les rôles, l'administrateur seulement l'accueil et la consultation.
+
+### Nouvelle page d'un événement (24/12)
+- Mise en page selon la maquette de Gédéon : fil d'Ariane « Tous les événements », catégorie, grand titre, affiche avec « Affiche officielle » et bloc de partage (Facebook, X, e-mail, Mon visuel) à gauche ; à droite « Organisé par », trois cartes (date et heure, lieu avec « Voir sur la carte », entrée), places restantes (seulement si l'événement a un nombre de places), « À propos de l'événement », WhatsApp / Mon visuel, contact de l'organisateur ; barre d'inscription avec le titre et la date.
+- Uniquement des données réelles : pas de faux compteur de participants ni de programme horaire inventé.
+
+### Affichage plus compact sur ordinateur (24/12)
+- Écrans de 1200 px et plus : l'appli s'affiche à 85 % (90 % au-delà de 1700 px), comme un zoom du navigateur, pour voir plus de contenu sans défiler. Téléphones et tablettes inchangés.
+
 ### QR lisible en mode sombre (24/12)
 - Sur les téléphones en mode sombre forcé, le fond blanc autour du QR du billet devenait noir : sans cette marge blanche, aucun scanner ne pouvait le lire. La marge blanche fait maintenant partie de l'image du QR (noir pur sur blanc pur), et l'appli demande au navigateur de ne pas l'assombrir (`color-scheme: only light`).
 
