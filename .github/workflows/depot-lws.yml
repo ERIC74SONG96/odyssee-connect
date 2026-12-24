@@ -33,7 +33,7 @@ jobs:
           [ -d parcours ] && cp -r parcours site/ || true
           mkdir -p site/outils && cp outils/*.html site/outils/
           cp deploiement/lws.htaccess site/.htaccess
-          mkdir -p site/.well-known && cp .well-known/assetlinks.json site/.well-known/   # lien site ↔ appli Android (Play)
+          mkdir -p site/.well-known && cp .well-known/assetlinks.json .well-known/security.txt site/.well-known/   # lien site ↔ appli Android (Play) ; contact sécurité
           find site -type f | sort
 
       - name: Envoyer sur LWS (FTP)
