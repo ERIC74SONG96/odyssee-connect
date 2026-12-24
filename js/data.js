@@ -217,6 +217,14 @@
       impact: () => rpc('impact_public'),
       creerParticipation: (f) => rpc('creer_participation', { p: f }),
       creerBillet: (f) => rpc('creer_billet', { p: f }),
+      // Billet par e-mail (047) : la fonction serveur vérifie la preuve et prend l'adresse de l'inscription.
+      envoyerBillet: async (reference, jeton) => {
+        try {
+          const { data, error } = await sb.functions.invoke('envoyer-billet', { body: { reference, jeton } });
+          if (error || !data) return { ok: false, raison: 'indisponible' };
+          return data;
+        } catch (e) { return { ok: false, raison: 'indisponible' }; }
+      },
       pointerBillet: (code, evenement, tel4) => rpc('pointer_billet', { p_code: code, p_evenement: evenement, p_tel4: tel4 || null }),
       pointageResume: (evenement) => rpc('pointage_resume', { p_evenement: evenement }),
       accueilDirect: (evenement, depuis) => rpc('accueil_direct', { p_evenement: evenement, p_depuis: depuis || null }),
@@ -893,6 +901,10 @@
           nom: texte(f, 'nom', 80, true), prenom: texte(f, 'prenom', 80, true), telephone: texte(f, 'telephone', 20, true), email: texte(f, 'email', 120, false),
           personnes: n, message: texte(f, 'message', 500, false), statut: 'inscrit' };
         d.participations.push(p); ecrire(); return attendre(p.reference);
+      },
+      envoyerBillet: async (reference, jeton) => {
+        const p = lire().participations.find((x) => x.reference === reference && x.jeton_demo === jeton);
+        return attendre(p && p.email ? { ok: true, demo: true } : { ok: false, raison: p ? 'sans_email' : 'invalide' });
       },
       creerBillet: async (f) => {
         const ref = await moteur.creerParticipation(f);

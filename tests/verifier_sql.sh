@@ -52,11 +52,13 @@ psql -v ON_ERROR_STOP=1 -q -f tests/verifier_043.sql
 psql -v ON_ERROR_STOP=1 -q -f tests/verifier_044.sql
 psql -v ON_ERROR_STOP=1 -q -f tests/verifier_045.sql
 psql -v ON_ERROR_STOP=1 -q -f tests/verifier_046.sql
+psql -v ON_ERROR_STOP=1 -q -f tests/verifier_047.sql
 if [ "${ODC_BASE_DE_TEST:-}" = "oui" ]; then
   tests/verifier_concurrence.sh
   tests/verifier_038_concurrence.sh
   tests/verifier_039_concurrence.sh
   tests/verifier_041_concurrence.sh
+  tests/verifier_047_concurrence.sh
 else
   echo "Test de concurrence ignoré : il ne tourne que sur une base de test (ODC_BASE_DE_TEST=oui)."
 fi
