@@ -180,7 +180,7 @@
     try {
       const locaux = S.parts.filter((p) => p.jeton && !p.compte).slice(0, 20).map((p) => ({ reference: p.reference, jeton: p.jeton, prenom: p.prenom, personnes: p.personnes, evenement_id: p.evenement_id }));
       const encore = () => gen === S.cptGen && !!S.cpt;   // session inchangée depuis le début
-      if (locaux.length) { await D.rattacherBillets(locaux); if (!encore()) return; }
+      if (locaux.length) { await D.rattacherBillets(locaux); if (!encore()) return; toast(`${locaux.length} billet${locaux.length > 1 ? 's' : ''} de ce téléphone ajouté${locaux.length > 1 ? 's' : ''} à votre compte`); }
       try { await D.rattacherMesCourses(); } catch (e) { /* adresse pas encore confirmée */ }
       if (!encore()) return;
       const [billets, courses] = await Promise.all([D.mesBillets(), D.mesCourses()]);
@@ -493,7 +493,9 @@
     if (S.cpt) return `${entete('Mon compte', 'profil')}<div class="pad pile"><div class="info">${I.ok}<span>Vous êtes connecté avec <b>${esc(S.cpt.email)}</b>.</span></div><a class="btn" href="#profil">Aller à mon profil</a></div>`;
     if (S.cptAttente) return `${entete('Confirmez votre adresse', 'bienvenue')}
       <div class="pad pile"><div class="info">${I.enveloppe}<span>Un e-mail de confirmation vient d'être envoyé à <b>${esc(S.cptAttente)}</b>. Ouvrez le lien qu'il contient, puis connectez-vous : vos inscriptions vous suivront sur tous vos appareils.</span></div>
-        <a class="btn" href="#connexion">Se connecter</a></div>`;
+        <p class="note" style="margin:0">Rien reçu après quelques minutes ? Regardez dans les courriers indésirables. Si un compte existe déjà avec cette adresse, aucun nouvel e-mail n'est envoyé : connectez-vous, ou utilisez « Mot de passe oublié ».</p>
+        <a class="btn" href="#connexion">Se connecter</a>
+        ${D.renvoyerConfirmation ? `<button class="btn contour" type="button" data-action="compte-renvoyer"${S.cptRenvoye ? ' disabled' : ''}>${S.cptRenvoye ? 'E-mail renvoyé' : 'Renvoyer l\'e-mail de confirmation'}</button>` : ''}</div>`;
     const P = S.profil || {};
     return `${entete('Créer un compte', 'bienvenue')}
     <div class="pad">
@@ -2171,11 +2173,16 @@
         <span class="pile" style="gap:2px;flex:1;text-align:left"><b>${esc(titre)}</b><span class="note">${esc(ref)}${note ? ' · ' + esc(note) : ''}</span></span><span class="chevron">›</span></a>`;
     verifierBillets(null);   // état réel de chaque billet (annulé, remplacé) : tant qu'il n'est pas connu, on ne le dit pas valable
     const enCours = (p) => p.jeton && D.billetPublic && ['verification', undefined].includes((S.billetEtat || {})[p.reference]);
-    const billets = S.parts.map((p) => {
+    const dateEv = (p) => { const e = evDe(p.evenement_id); return e && e.date_debut ? new Date(e.date_debut).getTime() : 0; };
+    const fini = (p) => { const e = evDe(p.evenement_id); return e ? passe(e) : false; };
+    const ligneBillet = (p) => {
       const e = evDe(p.evenement_id);
       const note = !billetValableIci(p) ? 'plus valable' : enCours(p) ? 'vérification…' : '';
       return ligne(e && e.slug ? lienOnglet(e, 'pass') : '#evenements', (e && e.titre) || p.titre || 'Événement', p.reference, note);
-    });
+    };
+    const avenir = S.parts.filter((p) => !fini(p)).sort((a, b) => (dateEv(a) || 9e15) - (dateEv(b) || 9e15)).map(ligneBillet);
+    const passes = S.parts.filter(fini).sort((a, b) => dateEv(b) - dateEv(a)).map(ligneBillet);
+    const billets = avenir.concat(passes.length ? [`<h2 class="titre" style="margin:10px 0 0">Événements passés</h2>`].concat(passes) : []);
     const coureurs = S.mes.map((m) => ligne(course ? lienOnglet(course, 'pass') : '#dossard', (course && course.titre) || 'Course', m.reference, m.prenom || ''));
     const cands = S.cands.map((c) => `<div class="carte ev"><span class="ev-vignette ev-motif" style="background:var(--vert);color:var(--jaune)">${I.feuille}</span>
         <span class="pile" style="gap:2px;flex:1"><b>Candidature${c.type ? ' · ' + esc(c.type) : ''}</b><span class="note">${esc(c.reference || '')}</span></span></div>`);
@@ -2200,10 +2207,33 @@
       ${Object.keys(S.quizFaits).length ? `<a class="carte lien-carte" href="#formations"><b>Mes quiz et attestations</b><span>${Object.keys(S.quizFaits).length}</span></a>` : ''}
     </div>`;
 
+  // Compte connecté : modifier ses informations, son mot de passe ou son adresse e-mail (revue 2, n°6 et 7).
+  function blocMonCompte() {
+    const P = (S.cpt && S.cpt.profil) || S.profil || {};
+    return `<form data-form="mon-profil" class="carte pile" style="gap:8px" novalidate><b>Mes informations</b>
+        <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name" value="${esc(P.prenom || '')}"></label>
+        <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc(P.nom || '')}"></label></div>
+        <label class="champ">Téléphone <small>avec l'indicatif du pays</small><input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" value="${esc(P.telephone || '')}"></label>
+        <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" value="${esc(P.ville || '')}"></label>
+        <p class="erreur" role="alert"></p><button class="btn petit" type="submit">Enregistrer</button></form>
+      ${D.changerMotDePasse ? `<details class="carte"><summary><b>Changer mon mot de passe</b></summary>
+        <form data-form="mon-mdp" class="pile" style="gap:8px;margin-top:8px" novalidate>
+          <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
+          <label class="champ">Nouveau mot de passe <small>8 caractères au moins</small><input name="mdp" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Encore une fois<input name="mdp2" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer le mot de passe</button></form></details>` : ''}
+      ${D.changerEmail ? `<details class="carte"><summary><b>Changer mon adresse e-mail</b></summary>
+        <form data-form="mon-email" class="pile" style="gap:8px;margin-top:8px" novalidate>
+          <span class="note">Adresse actuelle : ${esc(S.cpt.email || '')}. Un lien de confirmation est envoyé à la nouvelle adresse ; le changement se fait quand vous l'ouvrez.</span>
+          <label class="champ">Nouvelle adresse<input name="email" type="email" required maxlength="120" autocomplete="email"></label>
+          <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
+          <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer l'adresse</button></form></details>` : ''}`;
+  }
   V.parametres = () => `${entete('Paramètres', 'profil')}
     <div class="pad pile">
       ${S.profil ? `<a class="carte lien-carte" href="#compte"><span class="pile" style="gap:2px"><b>Modifier mon compte</b><span class="note">${esc(S.profil.prenom)} ${esc(S.profil.nom)} · ${esc(S.profil.telephone)}</span></span><span>Modifier</span></a>` : '<div class="grille2"><a class="btn j" href="#compte">Créer mon compte</a><a class="btn contour" href="#connexion">Se connecter</a></div>'}
-      ${S.cpt ? `<div class="carte pile" style="gap:8px"><b>Mon compte</b><span class="note">Connecté avec ${esc(S.cpt.email)}. Supprimer le compte efface votre profil ; vos inscriptions restent valables mais ne sont plus rattachées à un compte.</span>
+      ${S.cpt ? blocMonCompte() : ''}
+      ${S.cpt ? `<div class="carte pile" style="gap:8px"><b>Supprimer mon compte</b><span class="note">Connecté avec ${esc(S.cpt.email)}. Supprimer le compte efface votre profil ; vos inscriptions restent valables mais ne sont plus rattachées à un compte.</span>
         <button class="btn ${S.cptSuppr ? 'rouge' : 'contour'} petit" style="align-self:flex-start" type="button" data-action="compte-supprimer">${S.cptSuppr ? 'Confirmer : supprimer définitivement mon compte' : 'Supprimer mon compte'}</button></div>` : ''}
       <div class="carte pile" style="gap:8px"><b>Mes données</b>
         <span class="note">${S.cpt ? 'Vos inscriptions et vos billets suivent votre compte sur tous vos appareils. Une copie est aussi gardée sur ce téléphone.' : 'Vos inscriptions, billets et badges sont gardés sur ce téléphone. Créez un compte ou connectez-vous pour les retrouver sur vos autres appareils.'}</span>
@@ -3607,6 +3637,7 @@
       const id = b.dataset.id; const l = S.panier[id] || { qte: 0, taille: 'M' };
       l.qte = Math.max(0, Math.min(10, l.qte + Number(b.dataset.d))); S.panier[id] = l; rendreBoutique();
     }
+    else if (a === 'compte-renvoyer') { if (S.cptAttente && D.renvoyerConfirmation) { try { await D.renvoyerConfirmation(S.cptAttente); S.cptRenvoye = true; toast('E-mail de confirmation renvoyé'); } catch (x) { toast(x.message); } rendre(false); } }
     else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
@@ -3949,6 +3980,20 @@
         await lireCompte();
         if (S.cpt && !S.cpt.profil && S.profil && S.profil.prenom && S.profil.nom) { try { await D.enregistrerMonProfil(S.profil); } catch (e) { /* profil incomplet */ } }
         toast(S.profil && S.profil.prenom ? `Bonjour ${S.profil.prenom} !` : 'Connecté'); location.hash = 'profil';
+      } else if (type === 'mon-profil') {
+        if (!String(v.prenom || '').trim() || !String(v.nom || '').trim()) return echec('Prénom et nom sont obligatoires.');
+        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone (avec l’indicatif du pays).');
+        const p = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: v.telephone.trim(), ville: (v.ville || '').trim() };
+        await D.enregistrerMonProfil(p); S.profil = Object.assign({}, S.profil || {}, p); stockage.ecrire('odc_profil', S.profil);
+        await lireCompte(); toast('Informations enregistrées'); rendre(false);
+      } else if (type === 'mon-mdp') {
+        if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
+        if (v.mdp !== v.mdp2) return echec('Les deux mots de passe ne sont pas identiques.');
+        await D.changerMotDePasse(v.mdp, v.ancien); toast('Mot de passe changé'); f.reset(); f.closest('details').open = false;
+      } else if (type === 'mon-email') {
+        if (!emailValide(v.email)) return echec("L'adresse e-mail n'est pas valide.");
+        await D.changerEmail(v.email.trim(), v.ancien); f.reset();
+        const e2 = f.querySelector('.erreur'); if (e2) { e2.style.color = 'var(--vert)'; e2.textContent = 'Lien envoyé : ouvrez-le depuis la nouvelle adresse pour confirmer le changement.'; }
       } else if (type === 'profil') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         S.profil = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: v.telephone.trim(), ville: (v.ville || '').trim() };
