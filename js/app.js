@@ -2511,7 +2511,7 @@
     const q = A.equipe;
     const liste = !q ? '<p class="vide">Chargement…</p>' : q.erreur ? `<p class="erreur">${esc(q.erreur)}</p>`
       : (q.membres || []).length ? (q.membres || []).map((m) => `<div class="org-ligne"><span>${esc(m.email)} <em class="note">· ${esc((ROLES_EQUIPE.find((r) => r[0] === m.role) || [0, m.role])[1])}</em></span>
-          ${A.equipeConf === m.user_id ? `<span style="display:flex;gap:6px;align-items:center"><input class="code-mfa-retrait" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code 2FA" aria-label="Code de double authentification" style="width:90px"><button class="btn r petit" type="button" data-action="adm-equipe-retirer" data-id="${esc(e.id)}" data-user="${esc(m.user_id)}">Confirmer</button><button class="btn contour petit" type="button" data-action="adm-equipe-non">Non</button></span>`
+          ${A.equipeConf === m.user_id ? `<span style="display:flex;gap:6px;align-items:center"><button class="btn r petit" type="button" data-action="adm-equipe-retirer" data-id="${esc(e.id)}" data-user="${esc(m.user_id)}">Confirmer</button><button class="btn contour petit" type="button" data-action="adm-equipe-non">Non</button></span>`
             : `<button class="lien" type="button" data-action="adm-equipe-retirer-demande" data-user="${esc(m.user_id)}">Retirer</button>`}</div>`).join('')
       : '<p class="note" style="margin:0">Personne pour le moment.</p>';
     return `<div class="carte pile equipe-ev" style="gap:8px;background:#f7f8f7">
@@ -2521,7 +2521,6 @@
           <label class="champ">Adresse e-mail<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
           <label class="champ">Mot de passe <small>8 caractères minimum · facultatif si la personne a déjà un compte</small><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
           <label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-          <label class="champ">Votre code de double authentification <small>6 chiffres de votre application d'authentification · demandé toutes les 15 minutes</small><input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
           <p class="erreur" role="alert"></p>
           <button class="btn petit" type="submit">Ajouter à l'équipe</button>
           <span class="note">La personne se connecte ensuite avec cet e-mail et ce mot de passe (bouton « Copier le lien organisateur »). Les droits valent pour tous les événements de cette organisation. Un compte qui existe déjà garde son mot de passe.</span>
@@ -2544,9 +2543,7 @@
             <a class="btn contour petit" href="mailto:?subject=${encodeURIComponent('Invitation : équipe « ' + e.titre + ' »')}&body=${encodeURIComponent(msg)}">Envoyer par e-mail</a>
             <span class="note">Ce lien ne sera plus affiché : copiez-le maintenant. Usage unique, valable 7 jours.</span></div>` : ''}
         <form data-form="adm-invitation" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
-          <div class="grille2"><label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-            <label class="champ">Code 2FA<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label></div>
-          <span class="note" style="margin:0">Le code 2FA sert aussi à annuler une invitation en attente.</span>
+          <label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="champ">Réserver à l'adresse <small>facultatif : seule cette adresse pourra utiliser le lien</small><input name="email" type="email" maxlength="254" autocomplete="off"></label>
           <p class="erreur" role="alert"></p>
           <button class="btn contour petit" type="submit">Créer un lien d'invitation</button>
@@ -3086,7 +3083,7 @@
   V.espace = () => (S.evOnglet === 'organisateur' && ORG && S.evContext ? ORG.vue(S.evContext)
     : ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
   // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
-  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h), toast: (m) => toast(m) }) : null;
+  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h), toast: (m) => toast(m), avecMfa: (f) => avecMfa(f) }) : null;
 
   // Mot de passe de l'équipe et des organisateurs (js/motdepasse.js)
   const CRE = window.ODC_CREATION ? window.ODC_CREATION({ S, D, esc, entete, quand, I, toast: (m) => toast(m), chargerEtat: () => chargerEtat(), rendre: (h) => rendre(h) }) : null;
@@ -3524,17 +3521,15 @@
     else if (a === 'adm-onglet') { if (scan) arreterScan(); S.adm.onglet = b.dataset.k; rendre(false); }
     else if (a === 'adm-equipe') { const id = b.dataset.id; S.adm.equipeConf = null; S.adm.equipeEv = S.adm.equipeEv === id ? null : id; if (S.adm.equipeEv) chargerEquipe(id); else majAdm(); }
     else if (a === 'adm-invitation-annuler') {
-      const code = (b.closest('.equipe-ev').querySelector('form[data-form=adm-invitation] [name=code_mfa]') || {}).value;
-      try { await D.annulerInvitation(b.dataset.inv, code); toast('Invitation annulée : le lien ne fonctionne plus'); }
-      catch (err) { toast(/double authentification|Reconfirmez/i.test(err.message) ? 'Saisissez votre code 2FA (champ « Code 2FA » ci-dessus) puis annulez.' : err.message); }
+      try { await avecMfa(() => D.annulerInvitation(b.dataset.inv)); toast('Invitation annulée : le lien ne fonctionne plus'); }
+      catch (err) { toast(err.message); }
       if (S.adm.invitLien) S.adm.invitLien = null; chargerEquipe(b.dataset.id);
     }
     else if (a === 'adm-equipe-retirer-demande') { S.adm.equipeConf = b.dataset.user; majAdm(); }
     else if (a === 'adm-equipe-non') { S.adm.equipeConf = null; majAdm(); }
     else if (a === 'adm-equipe-retirer') {
-      const code = (b.parentElement.querySelector('.code-mfa-retrait') || {}).value;
-      try { await D.confirmerMfa(code); await D.retirerEquipe(b.dataset.id, b.dataset.user); toast('Personne retirée de l\'équipe'); }
-      catch (err) { toast(/double authentification|Reconfirmez/i.test(err.message) ? 'Saisissez votre code de double authentification (6 chiffres) puis confirmez.' : err.message); }
+      try { await avecMfa(() => D.retirerEquipe(b.dataset.id, b.dataset.user)); toast('Personne retirée de l\'équipe'); }
+      catch (err) { toast(err.message); }
       S.adm.equipeConf = null; chargerEquipe(b.dataset.id);
     }
     else if (a === 'copier-lien') {
@@ -3603,7 +3598,7 @@
       const fond = document.createElement('div'); fond.className = 'mfa-fond';
       fond.innerHTML = `<form class="mfa-boite carte pile" role="dialog" aria-modal="true" aria-labelledby="mfa-titre" novalidate>
         <b id="mfa-titre">Double authentification</b>
-        <p class="note" style="margin:0">Cette action touche à l'argent ou aux données personnelles : entrez le code de votre application d'authentification (valable 15 minutes).</p>
+        <p class="note" style="margin:0">Action protégée : entrez le code de votre application d'authentification. Il ne sera plus demandé pendant 15 minutes.</p>
         <label class="champ">Code à 6 chiffres<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
         <p class="erreur" role="alert" hidden></p>
         <div class="grille2"><button class="btn contour" type="button" data-mfa-non>Annuler</button><button class="btn" type="submit">Confirmer</button></div>
@@ -3621,13 +3616,50 @@
       document.body.appendChild(fond); setTimeout(() => fond.querySelector('input').focus(), 30);
     });
   }
-  const estDemandeMfa = (e) => /double authentification|Reconfirmez votre code MFA/i.test(String((e && e.message) || ''));
+  // Pas encore de double authentification : on l'active ici même (QR code ou clé à copier dans
+  // l'application d'authentification, puis premier code). Le compte est alors confirmé pour 15 minutes.
+  async function demanderActivationMfa() {
+    const f = await D.activerMfaDebut();
+    return new Promise((ok) => {
+      const fond = document.createElement('div'); fond.className = 'mfa-fond';
+      fond.innerHTML = `<form class="mfa-boite carte pile" role="dialog" aria-modal="true" aria-labelledby="mfa-titre" novalidate>
+        <b id="mfa-titre">Activer la double authentification</b>
+        <p class="note" style="margin:0">Une seule fois pour ce compte. Dans Google Authenticator, Microsoft Authenticator ou une application semblable : ajoutez un compte, scannez ce code (ou copiez la clé), puis entrez le code à 6 chiffres affiché.</p>
+        ${f.qr ? `<img class="mfa-qr" alt="QR code à scanner avec l'application d'authentification" src="${esc(f.qr)}">` : ''}
+        ${f.uri ? `<a class="btn contour petit" href="${esc(f.uri)}">Ouvrir l'application d'authentification (sur ce téléphone)</a>` : ''}
+        <label class="champ">Clé à copier si vous ne pouvez pas scanner<input readonly value="${esc(f.secret || '')}" onclick="this.select()"></label>
+        <label class="champ">Code à 6 chiffres<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
+        <p class="erreur" role="alert" hidden></p>
+        <div class="grille2"><button class="btn contour" type="button" data-mfa-non>Annuler</button><button class="btn" type="submit">Activer</button></div>
+      </form>`;
+      const fin = (v) => { fond.remove(); document.removeEventListener('keydown', echap); ok(v); };
+      const echap = (e) => { if (e.key === 'Escape') fin(false); };
+      document.addEventListener('keydown', echap);
+      fond.querySelector('[data-mfa-non]').addEventListener('click', () => fin(false));
+      fond.querySelector('form').addEventListener('submit', async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const er = fond.querySelector('.erreur'); const bt = fond.querySelector('button[type=submit]');
+        bt.disabled = true;
+        try { await D.activerMfaFin(f.id, fond.querySelector('input[name=code_mfa]').value); toast('Double authentification activée'); fin(true); }
+        catch (err) { er.textContent = err.utilisateur ? err.message : 'Activation impossible. Réessayez.'; er.hidden = false; bt.disabled = false; }
+      });
+      document.body.appendChild(fond); setTimeout(() => fond.querySelector('input[name=code_mfa]').focus(), 30);
+    });
+  }
+  const estDemandeMfa = (e) => /double authentification|Reconfirmez votre code MFA|code à 6 chiffres/i.test(String((e && e.message) || ''));
+  // Action protégée : on la tente directement ; le code n'est demandé que si le serveur l'exige
+  // (pas de confirmation depuis 15 minutes), et la double authentification s'active ici si besoin.
   async function avecMfa(action) {
     try { return await action(); } catch (e) {
       if (!estDemandeMfa(e) || !D.confirmerMfa) throw e;
-      const code = await demanderCodeMfa();
-      if (!code) throw new Error('Action annulée : le code de double authentification est demandé pour cette action.');
-      await D.confirmerMfa(code);
+      const etat = D.etatMfa ? await D.etatMfa().catch(() => ({ actif: true })) : { actif: true };
+      if (!etat.actif) {
+        if (!(await demanderActivationMfa())) throw new Error('Action annulée : la double authentification est nécessaire pour cette action.');
+      } else {
+        const code = await demanderCodeMfa();
+        if (!code) throw new Error('Action annulée : le code de double authentification est demandé pour cette action.');
+        await D.confirmerMfa(code);
+      }
       return action();
     }
   }
@@ -3719,13 +3751,13 @@
       } else if (REJ && type.indexOf('rej-') === 0) {
         await REJ.soumettre(type, f, v, echec);
       } else if (type === 'adm-invitation') {
-        const r = await D.creerInvitation(f.dataset.id, v.role, String(v.email || '').trim() || null, v.code_mfa);
+        const r = await avecMfa(() => D.creerInvitation(f.dataset.id, v.role, String(v.email || '').trim() || null));
         S.adm.invitLien = { id: f.dataset.id, url: location.origin + location.pathname + '?invitation=' + r.jeton, role: v.role, expire_le: r.expire_le };
         await chargerEquipe(f.dataset.id); return;
       } else if (type === 'adm-equipe') {
         const mdp = String(v.password || '');
         if (mdp && (mdp.length < 8 || mdp.length > 72)) return echec('Mot de passe : 8 à 72 caractères.');
-        const r = await D.creerAccesEquipe({ evenement_id: f.dataset.id, email: String(v.email).trim(), role: v.role, password: mdp || null }, v.code_mfa);
+        const r = await avecMfa(() => D.creerAccesEquipe({ evenement_id: f.dataset.id, email: String(v.email).trim(), role: v.role, password: mdp || null }));
         toast(r.cree ? 'Compte créé et ajouté à l\'équipe' : 'Compte existant ajouté à l\'équipe (mot de passe inchangé)');
         await chargerEquipe(f.dataset.id); return;
       } else if (type === 'ins1') {

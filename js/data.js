@@ -54,6 +54,8 @@
     function nettoie(m) {
       if (!m) return 'Une erreur est survenue. Réessayez.';
       if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Connexion impossible. Vérifiez votre réseau et réessayez.';
+      // Appel parti sans session valide (session fermée ailleurs ou expirée) : on le dit clairement.
+      if (/permission denied for function|JWT expired|invalid JWT/i.test(m)) return 'Votre session a expiré : déconnectez-vous puis reconnectez-vous.';
       return m.replace(/^.*?ERROR:\s*/, '');
     }
     // Double authentification « fraîche » (step-up) avant d'ajouter ou de retirer un membre d'équipe.
@@ -62,7 +64,7 @@
       if (!/^\d{6}$/.test(c)) throw erreur('Le code de double authentification a 6 chiffres.');
       const { data: f } = await sb.auth.mfa.listFactors();
       const totp = ((f && f.totp) || []).find((x) => x.status === 'verified');
-      if (!totp) throw erreur("Activez d'abord la double authentification (application d'authentification) dans Odyris.");
+      if (!totp) throw erreur("Cette action exige la double authentification : activez-la (elle vous sera proposée).");
       const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: c });
       if (error) throw erreur('Code de double authentification incorrect ou expiré.');
     }
@@ -105,15 +107,15 @@
       rattacherBillets: (l) => rpc('rattacher_billets', { p: l }),
       rattacherMesCourses: () => rpc('rattacher_mes_courses'),
       supprimerMonCompte: async () => { await rpc('supprimer_mon_compte'); await sb.auth.signOut(); },
-      compteDeconnexion: () => sb.auth.signOut(),
+      compteDeconnexion: () => sb.auth.signOut({ scope: 'local' }),
       surSession: (cb) => { sb.auth.onAuthStateChange((ev, s) => { if (/INITIAL_SESSION|SIGNED_IN|SIGNED_OUT|USER_UPDATED/.test(ev)) { const uid = s && s.user ? s.user.id : null; setTimeout(() => cb(ev, uid), 0); } }); },
       // Équipe
       connexion: async (email, mdp) => {
         const { error } = await sb.auth.signInWithPassword({ email, password: mdp });
         if (error) throw erreur('Adresse ou mot de passe incorrect.');
-        if (!(await rpc('est_staff'))) { await sb.auth.signOut(); throw erreur("Ce compte n'est pas autorisé dans l'espace organisateurs."); }
+        if (!(await rpc('est_staff'))) { await sb.auth.signOut({ scope: 'local' }); throw erreur("Ce compte n'est pas autorisé dans l'espace organisateurs."); }
       },
-      deconnexion: () => sb.auth.signOut(),
+      deconnexion: () => sb.auth.signOut({ scope: 'local' }),
       // Adresse du compte d'équipe connecté sur cet appareil (session Supabase), sinon null.
       compteConnecte: async () => { const { data } = await sb.auth.getSession(); return data && data.session ? (data.session.user.email || 'compte de l’équipe') : null; },
       // Connexion d'un responsable d'organisation (sans exiger le statut d'équipe Odyssée ; la base vérifie les droits ensuite).
@@ -127,6 +129,28 @@
       equipeEvenement: (evenement) => rpc('equipe_evenement', { p_evenement: evenement }),
       orgEquipe: (evenement) => rpc('org_equipe', { p_evenement: evenement }),
       orgEquipeAdmin: (organisation) => rpc('odyris_org_equipe', { p_org: organisation }),
+      // Double authentification activable depuis l'appli (plus seulement dans Odyris). Une fois activée et
+      // confirmée, le serveur l'accepte 15 minutes : le code n'est redemandé qu'après ce délai.
+      etatMfa: async () => {
+        const { data: f } = await sb.auth.mfa.listFactors();
+        return { actif: ((f && f.totp) || []).some((x) => x.status === 'verified') };
+      },
+      activerMfaDebut: async () => {
+        const { data: f } = await sb.auth.mfa.listFactors();
+        // Un essai précédent non terminé bloquerait l'inscription : on l'efface (jamais un facteur vérifié).
+        for (const x of ((f && f.all) || []).filter((y) => y.factor_type === 'totp' && y.status !== 'verified')) {
+          try { await sb.auth.mfa.unenroll({ factorId: x.id }); } catch (e) { /* sans effet */ }
+        }
+        const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Odyssée ' + Date.now() });
+        if (error || !data) throw erreur('Activation impossible pour le moment : ' + nettoie(error && error.message));
+        return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri };
+      },
+      activerMfaFin: async (id, code) => {
+        const c = String(code || '').replace(/\s/g, '');
+        if (!/^\d{6}$/.test(c)) throw erreur('Le code a 6 chiffres.');
+        const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: id, code: c });
+        if (error) throw erreur("Code incorrect : vérifiez que l'heure du téléphone est à jour, puis réessayez avec le code suivant.");
+      },
       orgAnnulerInvitation: async (organisation, id, code) => { if (code) await confirmerMfa(code); return rpc('odyris_org_annuler_invitation', { p_org: organisation, p_id: id }); },
       orgIdParSlug: async (slug) => {
         const c = await rpc('odyris_org_contexte');
@@ -246,7 +270,7 @@
           // Repli tant que la migration 023 n'est pas appliquée : seule l'équipe Odyssée passe (comme avant).
           role = (await rpc('est_staff').catch(() => false)) ? 'staff' : null;
         }
-        if (!role) { await sb.auth.signOut(); throw erreur("Ce compte n'a pas accès à cet événement."); }
+        if (!role) { await sb.auth.signOut({ scope: 'local' }); throw erreur("Ce compte n'a pas accès à cet événement."); }
         return role;
       },
       monRole: async (evenement) => { const { data } = await sb.auth.getSession(); if (!data.session) return null; return rpc('mon_role_evenement', { p_evenement: evenement }); },
@@ -616,6 +640,12 @@
         lire().staff = true; lire().compteInvite = String(email || '').trim().toLowerCase(); ecrire(); return attendre(null);
       },
       orgIdParSlug: async (slug) => { const o = (lire().organisations || []).find((x) => x.slug === slug); return attendre(o ? o.id : null); },
+      etatMfa: async () => attendre({ actif: lire().mfaActif !== false }),
+      activerMfaDebut: async () => attendre({ id: 'demo-mfa', qr: null, secret: 'DEMODEMODEMODEMO', uri: 'otpauth://totp/Demo?secret=DEMODEMODEMODEMO' }),
+      activerMfaFin: async (id, code) => {
+        if (!/^\d{6}$/.test(String(code || '').replace(/\s/g, ''))) throw erreur('Le code a 6 chiffres.');
+        lire().mfaActif = true; ecrire(); return attendre(null);
+      },
       orgEquipeAdmin: async (organisation) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé');
         return attendre({ invitations: (d.invitations || []).filter((i) => i.organisation_id === organisation && !i.annulee && !i.utilisee)

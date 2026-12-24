@@ -554,7 +554,7 @@ def main():
             if fi.count() != 1:
                 echecs.append("espace organisateur : formulaire « Inviter quelqu'un » absent de l'onglet Équipe")
             else:
-                fi.locator("[name=role]").select_option("scanner"); fi.locator("[name=code_mfa]").fill("123456")
+                fi.locator("[name=role]").select_option("scanner")
                 fi.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
                 lien_inv = page.locator("input.champ-lien").input_value() if page.locator("input.champ-lien").count() else ""
                 wa_inv = page.locator("a.btn.wa", has_text="WhatsApp").count()
@@ -566,7 +566,7 @@ def main():
                 page.click("button[data-action=org-invit-fermer]"); page.wait_for_timeout(300)
                 n_avant = page.locator("button[data-action=org-invit-ouvrir]").count()
                 page.locator("button[data-action=org-invit-ouvrir]").first.click(); page.wait_for_timeout(400)
-                page.fill("#invit-code", "123456"); page.click("button[data-action=org-invit-annuler]"); page.wait_for_timeout(1500)
+                page.click("button[data-action=org-invit-annuler]"); page.wait_for_timeout(1500)
                 n_apres = page.locator("button[data-action=org-invit-ouvrir]").count()
                 if n_avant < 1 or n_apres != n_avant - 1:
                     echecs.append(f"espace organisateur : suppression d'une invitation sans effet ({n_avant} → {n_apres})")
@@ -627,7 +627,6 @@ def main():
         else:
             print("ok  invitation réservée ouverte avec un autre compte : pas de bouton « Accepter », « Utiliser un autre compte » mène au formulaire")
         carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
-        carte.locator("form[data-form=adm-invitation] [name=code_mfa]").fill("123456")
         carte.locator("button[data-action=adm-invitation-annuler]").first.click(); page.wait_for_timeout(1000)
 
         # Annulation d'une 2e invitation : le code 2FA saisi est transmis (step-up) puis l'invitation disparaît
@@ -635,7 +634,6 @@ def main():
         fi = carte.locator("form[data-form=adm-invitation]"); fi.locator("[name=role]").select_option("lecteur"); fi.locator("button[type=submit]").click(); page.wait_for_timeout(1000)
         carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
         avant_annul = carte.locator("button[data-action=adm-invitation-annuler]").count()
-        carte.locator("form[data-form=adm-invitation] [name=code_mfa]").fill("123456")
         carte.locator("button[data-action=adm-invitation-annuler]").first.click(); page.wait_for_timeout(1000)
         apres_annul = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator("button[data-action=adm-invitation-annuler]").count()
         if avant_annul != apres_annul + 1:
@@ -916,7 +914,18 @@ def main():
         f11.locator('[name=collecte]').fill('9999'); f11.locator('button[type=submit]').click(); p11.wait_for_timeout(700)
         p11.click('.mfa-boite [data-mfa-non]'); p11.wait_for_timeout(600)
         annule = p11.evaluate("(() => ({ appels: window.__mfa.appels, fenetre: !!document.querySelector('.mfa-boite'), collecte: (JSON.parse(localStorage.getItem('odc_demo_v1')).fonds || {}).collecte, texte: document.body.innerText }))()")
+        # Pas encore de double authentification : elle s'active dans la fenêtre, puis l'action repart
+        p11.evaluate("(() => { const D = window.__D; window.__mfa.frais = false; D.etatMfa = async () => ({ actif: false }); D.activerMfaFin = async (id, c) => { if (!/^\\d{6}$/.test(c)) throw Object.assign(new Error('Le code a 6 chiffres.'), { utilisateur: true }); window.__mfa.frais = true; }; })()")
+        f11.locator('[name=collecte]').fill('5555'); f11.locator('button[type=submit]').click(); p11.wait_for_timeout(800)
+        activ_titre = p11.locator('.mfa-boite #mfa-titre').inner_text() if p11.locator('.mfa-boite').count() else ''
+        activ_cle = p11.locator('.mfa-boite input[readonly]').input_value() if p11.locator('.mfa-boite input[readonly]').count() else ''
+        p11.fill('.mfa-boite input[name=code_mfa]', '654321'); p11.click('.mfa-boite button[type=submit]'); p11.wait_for_timeout(1500)
+        activ = p11.evaluate("(() => ({ fenetre: !!document.querySelector('.mfa-boite'), collecte: (JSON.parse(localStorage.getItem('odc_demo_v1')).fonds || {}).collecte }))()")
         p11.close()
+        if 'Activer' not in activ_titre or not activ_cle or activ['fenetre'] or str(activ['collecte']) != '5555':
+            echecs.append(f"double authentification : activation dans l'appli incorrecte ({activ_titre!r}, clé {activ_cle!r}, {activ})")
+        else:
+            print("ok  double authentification : activée dans l'appli (QR/clé + code), puis l'action repart")
         if not fenetre or not code_court:
             echecs.append(f"MFA : fenêtre absente ou code court accepté (fenêtre={fenetre}, contrôle={code_court})")
         elif etat["codes"] != ["123456"] or etat["appels"] != 2 or etat["fenetre"] or etat["collecte"] != 4321:

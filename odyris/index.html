@@ -620,7 +620,7 @@ async function confirmerEnrol(){
 }
 
 async function deconnexion(){
-  if(sb && MODE==='reel'){ try{ await sb.auth.signOut(); }catch(e){} }
+  if(sb && MODE==='reel'){ try{ await sb.auth.signOut({scope:'local'}); }catch(e){} }
   location.reload();
 }
 
@@ -632,7 +632,7 @@ async function entrerApp(){
     if((''+e.message).match(/réserv/i) && await entrerCommeOrganisation()) return;
     const m=el('msg-login'); montrerEtape('etape-login');
     m.className='msg err'; m.textContent=(''+e.message).match(/réserv/i)?"Ce compte n'a pas accès à Odyris (ni personnel de L'Odyssée, ni responsable d'une organisation).":'Erreur : '+e.message;
-    if(sb&&MODE==='reel'){ try{await sb.auth.signOut();}catch(_){} }
+    if(sb&&MODE==='reel'){ try{await sb.auth.signOut({scope:'local'});}catch(_){} }
     return;
   }
   el('ecran-login').style.display='none';

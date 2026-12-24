@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Double authentification sans détour, et sessions qui ne se ferment plus en cascade (24/12)
+- Plus de champ « Code 2FA » dans les formulaires d'équipe (appli et espace super-admin) : l'action est tentée, et le code n'est demandé dans une fenêtre que si le serveur l'exige (pas de confirmation depuis 15 minutes).
+- Pas encore de double authentification ? Elle s'active directement dans l'appli (QR code, clé à copier ou ouverture de l'application d'authentification sur le téléphone), plus besoin de passer par Odyris.
+- Déconnexion « locale » (appli et Odyris) : se déconnecter d'un appareil ou d'Odyris ne ferme plus les autres sessions du même compte. Message clair « session expirée » au lieu de « permission denied ».
+
 ### Onglet Équipe : gérer les liens d'invitation (24/12)
 - Un clic sur une invitation en attente l'ouvre : « Supprimer ce lien » (il ne marche plus) ou « Nouveau lien » (remplace l'ancien, même rôle et même adresse, à renvoyer). Code de double authentification demandé ; fonctions serveur existantes d'Odyris (`odyris_org_equipe`, `odyris_org_annuler_invitation`, `odyris_org_inviter`).
 
