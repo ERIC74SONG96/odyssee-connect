@@ -985,11 +985,18 @@
       const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (perime() || !scan || scan.flux !== flux) { flux.getTracks().forEach((t) => t.stop()); if (scan && scan.flux === flux) scan = null; return; }
       scan.actif = true;
-      let tour = 0;
+      let tour = 0; let lents = 0;
       const boucle = async () => {
         if (!scan || !scan.actif) return;
         let texte = null; tour++;
-        if (detecteur) { try { const r = await detecteur.detect(video); if (r.length) texte = r[0].rawValue; } catch (e) { /* image suivante */ } }
+        // Lecteur natif borné à 400 ms : sur certains Android, detect() ne répond plus jamais et la boucle
+        // restait bloquée (caméra ouverte, aucune lecture). Après 2 blocages, on passe à jsQR seul.
+        if (detecteur) {
+          try {
+            const r = await Promise.race([detecteur.detect(video), new Promise((ok, ko) => setTimeout(() => ko(new Error('lent')), 400))]);
+            if (r && r.length) texte = r[0].rawValue;
+          } catch (e) { if (e && e.message === 'lent' && ++lents >= 2 && window.jsQR) detecteur = null; }
+        }
         // jsQR : à chaque image sans lecteur natif, une image sur deux sinon ; image réduite (≤ 800 px) pour rester rapide.
         if (!texte && window.jsQR && video.videoWidth && (!detecteur || tour % 2 === 0)) {
           try {

@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Scan : la caméra ne reste plus figée (24/12)
+- Sur certains Android, le lecteur natif ne répondait plus après quelques lectures : la caméra restait ouverte sans rien lire. Chaque lecture native est maintenant limitée à 400 ms ; après deux blocages, l'appli passe à son propre lecteur (jsQR).
+
 ### Scan : plus de « Déjà entré » juste après « Entrée autorisée » (24/12)
 - Le scanner se relance seul 2 s après un résultat : si le même QR était encore devant la caméra, il était renvoyé au serveur et « Entrée autorisée » était remplacé par « Déjà entré ». Le même code est maintenant ignoré pendant 10 s (tant qu'il reste devant la caméra).
 
