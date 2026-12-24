@@ -577,8 +577,10 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
           const org = await orgIdDe(o); if (!org) throw Object.assign(new Error("Organisation introuvable pour ce compte."), { utilisateur: true });
           if (a === 'org-invit-renouveler') {
             const r = await D.orgInviter(org, role, email, code);
-            await D.orgAnnulerInvitation(org, id);
+            // Le nouveau lien est montré tout de suite : même si la suppression de l'ancien échoue, il n'est pas perdu.
             o.invitLien = { url: location.origin + location.pathname.replace(/index\.html$/, '') + '?invitation=' + r.jeton, role, email, organisation: o.equipe && o.equipe.organisation };
+            try { await D.orgAnnulerInvitation(org, id); }
+            catch (e) { chargerEquipe(o); throw Object.assign(new Error("Nouveau lien créé, mais l'ancien n'a pas pu être supprimé : supprimez-le à part."), { utilisateur: true }); }
             toast('Nouveau lien créé : l\'ancien ne marche plus');
           } else {
             await D.orgAnnulerInvitation(org, id, code);
