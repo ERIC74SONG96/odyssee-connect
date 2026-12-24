@@ -996,6 +996,8 @@
         else if (finBilletsDemo(d.evenements.find((x) => x.id === evenement))) res = 'expire';
         else if (p.arrivee_le) res = 'deja';
         else { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; res = 'accepte'; }
+        d.pointages = (d.pointages || []).concat([{ id: 'pt-' + Date.now() + Math.random(), le: new Date().toISOString(), evenement_id: evenement, reference: p ? p.reference : null, prenom: p ? p.prenom : null, nom: p ? p.nom : null, resultat: res, agent: 'demo@odyssee-env.org' }]).slice(-200);
+        if (res === 'accepte' && p) p.agent_demo = 'demo@odyssee-env.org';
         ecrire(); const ok = p && (res === 'accepte' || res === 'deja');
         return attendre({ resultat: res, prenom: ok ? p.prenom : null, initiale: ok ? p.nom.slice(0, 1) : null, personnes: ok ? p.personnes : null, reference: ok ? p.reference : null, arrivee_le: ok ? p.arrivee_le : null });
       },
@@ -1010,7 +1012,9 @@
         return { curseur: new Date(Date.now() - 15000).toISOString(),
           compteurs: { inscrits: l.reduce((a, x) => a + x.personnes, 0), presents: l.filter((x) => x.arrivee_le).reduce((a, x) => a + x.personnes, 0), billets: l.length, pointes: l.filter((x) => x.arrivee_le).length },
           arrivees: l.filter((x) => x.arrivee_le && new Date(x.arrivee_le).getTime() > t).sort((a, b) => String(b.arrivee_le).localeCompare(String(a.arrivee_le))).slice(0, 30)
-            .map((x) => ({ reference: x.reference, prenom: x.prenom, nom: x.nom, personnes: x.personnes, arrivee_le: x.arrivee_le })) };
+            .map((x) => ({ reference: x.reference, prenom: x.prenom, nom: x.nom, personnes: x.personnes, arrivee_le: x.arrivee_le, agent: x.agent_demo || null })),
+          refus: (d.pointages || []).filter((x) => x.evenement_id === evenement && !['accepte', 'entree_manuelle', 'entree_annulee'].includes(x.resultat) && new Date(x.le).getTime() > t).reverse().slice(0, 20),
+          agents: (() => { const m = {}; (d.pointages || []).filter((x) => x.evenement_id === evenement).forEach((x) => { const a = m[x.agent] = m[x.agent] || { agent: x.agent, entrees: 0, refus: 0 }; if (['accepte', 'entree_manuelle'].includes(x.resultat)) a.entrees++; else if (x.resultat !== 'entree_annulee') a.refus++; }); return Object.values(m).sort((a, b) => b.entrees - a.entrees); })() };
       },
       connecte: async () => attendre(!!lire().staff),
       // Démonstration : le compte de démonstration est « owner » de tous les événements.
