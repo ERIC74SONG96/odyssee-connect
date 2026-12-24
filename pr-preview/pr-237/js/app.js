@@ -2218,6 +2218,7 @@
         <p class="erreur" role="alert"></p><button class="btn petit" type="submit">Enregistrer</button></form>
       ${D.changerMotDePasse ? `<details class="carte"><summary><b>Changer mon mot de passe</b></summary>
         <form data-form="mon-mdp" class="pile" style="gap:8px;margin-top:8px" novalidate>
+          <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
           <label class="champ">Nouveau mot de passe <small>8 caractères au moins</small><input name="mdp" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
           <label class="champ">Encore une fois<input name="mdp2" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
           <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer le mot de passe</button></form></details>` : ''}
@@ -2225,6 +2226,7 @@
         <form data-form="mon-email" class="pile" style="gap:8px;margin-top:8px" novalidate>
           <span class="note">Adresse actuelle : ${esc(S.cpt.email || '')}. Un lien de confirmation est envoyé à la nouvelle adresse ; le changement se fait quand vous l'ouvrez.</span>
           <label class="champ">Nouvelle adresse<input name="email" type="email" required maxlength="120" autocomplete="email"></label>
+          <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
           <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer l'adresse</button></form></details>` : ''}`;
   }
   V.parametres = () => `${entete('Paramètres', 'profil')}
@@ -3987,10 +3989,10 @@
       } else if (type === 'mon-mdp') {
         if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
         if (v.mdp !== v.mdp2) return echec('Les deux mots de passe ne sont pas identiques.');
-        await D.changerMotDePasse(v.mdp); toast('Mot de passe changé'); f.reset(); f.closest('details').open = false;
+        await D.changerMotDePasse(v.mdp, v.ancien); toast('Mot de passe changé'); f.reset(); f.closest('details').open = false;
       } else if (type === 'mon-email') {
         if (!emailValide(v.email)) return echec("L'adresse e-mail n'est pas valide.");
-        await D.changerEmail(v.email.trim()); f.reset();
+        await D.changerEmail(v.email.trim(), v.ancien); f.reset();
         const e2 = f.querySelector('.erreur'); if (e2) { e2.style.color = 'var(--vert)'; e2.textContent = 'Lien envoyé : ouvrez-le depuis la nouvelle adresse pour confirmer le changement.'; }
       } else if (type === 'profil') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
