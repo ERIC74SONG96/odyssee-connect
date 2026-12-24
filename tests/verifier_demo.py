@@ -1072,7 +1072,7 @@ def main():
         p14.fill("form[data-form=mon-profil] input[name=ville]", "Liège"); p14.click("form[data-form=mon-profil] button[type=submit]"); p14.wait_for_timeout(900)
         ville_ok = p14.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); return ((d.comptes || {})['awa@exemple.be'] || {}).profil?.ville; })()") == "Liège"
         p14.evaluate("document.querySelector('form[data-form=mon-mdp]').closest('details').open = true")
-        p14.fill("form[data-form=mon-mdp] input[name=mdp]", "nouveau4567"); p14.fill("form[data-form=mon-mdp] input[name=mdp2]", "nouveau4567")
+        p14.fill("form[data-form=mon-mdp] input[name=ancien]", "motdepasse45"); p14.fill("form[data-form=mon-mdp] input[name=mdp]", "nouveau4567"); p14.fill("form[data-form=mon-mdp] input[name=mdp2]", "nouveau4567")
         p14.evaluate("document.querySelector('form[data-form=mon-mdp]').requestSubmit()"); p14.wait_for_timeout(900)
         mdp_ok = p14.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); return ((d.comptes || {})['awa@exemple.be'] || {}).mdp; })()") == "nouveau4567"
         if not (ville_ok and mdp_ok):
