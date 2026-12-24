@@ -1000,8 +1000,8 @@
             const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' }); if (r) texte = r.data;
           } catch (e) { /* image suivante */ }
         }
-        if (texte) { cb(texte); return; }
-        setTimeout(boucle, 200);
+        if (texte && cb(texte) !== 'ignore') return;   // 'ignore' : même billet qu'à l'instant, on continue
+        setTimeout(boucle, texte ? 600 : 200);
       };
       boucle();
     } catch (e) {
@@ -1040,7 +1040,19 @@
     verification: ['ko', 'Vérification refusée : référence ou chiffres du téléphone incorrects'],
     bloque: ['ko', 'Trop d\'essais pour cette référence : demandez le QR code ou réessayez dans 15 minutes']
   };
-  async function surPointage(texte, tel4) {
+  function surPointage(texte, tel4) {
+    // Le scanner se relance seul après un résultat : si le même QR est encore devant la caméra,
+    // on ne le renvoie pas au serveur (sinon « Accepté » est aussitôt remplacé par « Déjà entré »).
+    const code = String(texte || '');
+    if (!tel4 && S.ptCode === code && Date.now() - (S.ptCodeLe || 0) < 10000) {
+      S.ptCodeLe = Date.now();
+      return 'ignore';
+    }
+    S.ptCode = tel4 ? null : code; S.ptCodeLe = Date.now();
+    pointerCode(code, tel4);
+    return 'envoye';
+  }
+  async function pointerCode(texte, tel4) {
     arreterScan();
     const ev = S.evContext; if (!ev) return;
     try {
@@ -3800,7 +3812,7 @@
         if (role === 'lecteur') return echec("Ce compte peut consulter les inscrits, mais pas scanner les pass. Demandez un compte « accueil » à l'organisateur.");
         S.pointeur = true; S.ptResume = null; S.org = null; rendre(true);
       } else if (type === 'pointage-manuel') {
-        await surPointage(v.code, v.tel4); f.reset();
+        await pointerCode(v.code, v.tel4); f.reset();
       } else if (type === 'connexion') {
         // Une seule session pour la console et les espaces organisateurs : on oublie les droits mémorisés
         // (sinon un espace ouvert avant la connexion redemanderait de se connecter).
