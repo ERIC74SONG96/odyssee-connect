@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Billet envoyé par e-mail (24/12)
+- Après une inscription avec une adresse e-mail, le billet part aussi par e-mail : lien « Afficher mon billet » et QR code d'entrée en image (fonction serveur `envoyer-billet`, envoi par Resend).
+- Espace organisateur : un billet renvoyé (QR perdu) part automatiquement à l'adresse de l'inscription.
+- Migration **047_billet_par_email** : preuve du billet (référence + jeton) vérifiée par la base, adresse prise dans l'inscription, limites anti-spam (60 s, 5 envois par billet, 3 billets par adresse en 24 h, 10 par heure et par IP, 500 par jour, verrous contre les envois simultanés). Secret à ajouter : `RESEND_API_KEY`.
+
 ### Lien vers Odyris dans l'espace organisateur (24/12)
 - Onglet Tableau : bouton « Ouvrir Odyris » (nouvel onglet) pour le responsable, l'administrateur et l'équipe de L'Odyssée ; caché pour les agents d'accueil et les lecteurs.
 
