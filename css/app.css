@@ -766,3 +766,12 @@ main#vue:focus{outline:none}
 @keyframes pulsation{0%{box-shadow:0 0 0 0 rgba(31,157,85,.6)}70%{box-shadow:0 0 0 8px rgba(31,157,85,0)}100%{box-shadow:0 0 0 0 rgba(31,157,85,0)}}
 @media (prefers-reduced-motion:reduce){.org-pastille-direct{animation:none}}
 .org-neuf{background:var(--vert-c,#e6f4ea);border-radius:8px;transition:background 1s}
+
+/* Liste des inscrits : faire entrer / bloquer le billet (048) — à droite de la carte sur grand écran */
+.org-entree { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.org-entree .btn { min-height: 40px; }
+@media (min-width: 720px) {
+  .org-inscrit { position: relative; padding-right: 230px; }
+  .org-inscrit > span:first-child { margin-right: -214px; }
+  .org-entree { position: absolute; right: 16px; top: 56px; flex-direction: column; width: 200px; }
+}

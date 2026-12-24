@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Accueil depuis la liste des inscrits (24/12)
+- Espace organisateur, onglet Inscrits : boutons « Faire entrer » / « Annuler l'entrée » et « Bloquer le billet » / « Débloquer le billet » à droite de chaque inscription (responsable et administrateur).
+- Un billet bloqué est refusé au scan et à la saisie manuelle (« Billet bloqué par l'organisateur »).
+- Migration **048_entree_et_blocage** : colonne `billet_bloque`, fonctions `org_marquer_entree` et `org_bloquer_billet` (journalisées), `pointer_billet` et `org_inscrits` mis à jour.
+
 ### Billet envoyé par e-mail (24/12)
 - Après une inscription avec une adresse e-mail, le billet part aussi par e-mail : lien « Afficher mon billet » et QR code d'entrée en image (fonction serveur `envoyer-billet`, envoi par Resend).
 - Espace organisateur : un billet renvoyé (QR perdu) part automatiquement à l'adresse de l'inscription.
