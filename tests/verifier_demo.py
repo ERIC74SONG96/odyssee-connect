@@ -680,7 +680,23 @@ def main():
         ancien_url_propre = "#billet/" not in p5.url
         p5.goto(f"{URL}#accueil"); p5.wait_for_timeout(500); p5.goto(lien2); p5.wait_for_timeout(1800)
         qr3 = p5.get_attribute(".qr-pass", "data-qr") or ""
+        # Liste des inscrits (048) : faire entrer, annuler l'entrée, bloquer, débloquer
+        p5.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p5.reload(); p5.wait_for_timeout(1500)
+        p5.click("button[data-cle=orgOnglet][data-v=inscrits]"); p5.wait_for_timeout(1200)
+        m_l = lambda: p5.locator("article.org-inscrit", has_text="Moussa")
+        m_l().locator("button[data-action=org-entree][data-v='1']").click(); p5.wait_for_timeout(900)
+        ent_ok = "Présent" in m_l().inner_text() and m_l().locator("button[data-action=org-entree][data-v='0']").count() == 1
+        m_l().locator("button[data-action=org-entree][data-v='0']").click(); p5.wait_for_timeout(900)
+        ann_ok = "Présent" not in m_l().inner_text()
+        m_l().locator("button[data-action=org-bloquer][data-v='1']").click(); p5.wait_for_timeout(900)
+        bl_ok = "Billet bloqué" in m_l().inner_text() and m_l().locator("button[data-action=org-entree][data-v='1']").is_disabled()
+        m_l().locator("button[data-action=org-bloquer][data-v='0']").click(); p5.wait_for_timeout(900)
+        deb_ok = "Billet bloqué" not in m_l().inner_text()
         p5.close()
+        if not (ent_ok and ann_ok and bl_ok and deb_ok):
+            echecs.append(f"liste des inscrits : faire entrer {ent_ok}, annuler {ann_ok}, bloquer {bl_ok}, débloquer {deb_ok}")
+        else:
+            print("ok  liste des inscrits : faire entrer, annuler l'entrée, bloquer et débloquer le billet")
         if not qr1.startswith("ODC|B|") or "#billet/" not in lien1 or not garder:
             echecs.append(f"billet retrouvable : lien personnel absent après inscription ({qr1[:20]!r}, {lien1[:60]!r}, {garder})")
         elif qr2 != qr1 or not url_propre:
