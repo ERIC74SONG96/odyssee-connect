@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Onglet Équipe : gérer les liens d'invitation (24/12)
+- Un clic sur une invitation en attente l'ouvre : « Supprimer ce lien » (il ne marche plus) ou « Nouveau lien » (remplace l'ancien, même rôle et même adresse, à renvoyer). Code de double authentification demandé ; fonctions serveur existantes d'Odyris (`odyris_org_equipe`, `odyris_org_annuler_invitation`, `odyris_org_inviter`).
+
 ### Correction : invitation depuis l'onglet Équipe (24/12)
 - « Événement sans organisation » s'affichait en production : la liste publique des événements ne contient que le nom court de l'organisation. L'identifiant est maintenant retrouvé parmi les organisations gérées par le compte connecté (`odyris_org_contexte`).
 

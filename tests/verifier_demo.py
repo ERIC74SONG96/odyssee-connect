@@ -562,8 +562,16 @@ def main():
                     echecs.append(f"espace organisateur : lien d'invitation non créé depuis l'onglet Équipe ({lien_inv!r})")
                 else:
                     print("ok  espace organisateur : invitation créée depuis l'onglet Équipe (lien + WhatsApp)")
-                # On retire cette invitation de test pour ne pas fausser le contrôle des invitations plus bas
-                page.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.invitations = (d.invitations || []).slice(0, -1); localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+                # Invitation en attente cliquable : « Supprimer ce lien » (on la retire aussi pour le contrôle plus bas)
+                page.click("button[data-action=org-invit-fermer]"); page.wait_for_timeout(300)
+                n_avant = page.locator("button[data-action=org-invit-ouvrir]").count()
+                page.locator("button[data-action=org-invit-ouvrir]").first.click(); page.wait_for_timeout(400)
+                page.fill("#invit-code", "123456"); page.click("button[data-action=org-invit-annuler]"); page.wait_for_timeout(1500)
+                n_apres = page.locator("button[data-action=org-invit-ouvrir]").count()
+                if n_avant < 1 or n_apres != n_avant - 1:
+                    echecs.append(f"espace organisateur : suppression d'une invitation sans effet ({n_avant} → {n_apres})")
+                else:
+                    print("ok  espace organisateur : invitation en attente supprimée depuis l'onglet Équipe")
         page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
         page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator("button[data-action=adm-equipe]").click(); page.wait_for_timeout(800)
 
