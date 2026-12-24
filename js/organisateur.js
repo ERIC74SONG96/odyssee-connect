@@ -160,20 +160,25 @@ window.ODC_ORGANISATEUR = function (x) {
   // ---------- Accueil en direct (046) : mise à jour toutes les 2 secondes ----------
   // Pendant que l'accueil scanne, la tablette ou l'ordinateur du responsable affiche les
   // compteurs et les dernières arrivées. S'arrête dès que le bloc n'est plus à l'écran.
+  const LIB_REFUS = { deja: 'Déjà entré', invalide: 'Billet invalide', autre_evenement: 'Billet d\'un autre événement', annule: 'Inscription annulée',
+    expire: 'Billet expiré', desactive: 'Billet bloqué', verification: 'Vérification refusée', bloque: 'Trop d\'essais' };
+  const qui = (m) => String(m || '').split('@')[0];   // début de l'adresse du membre de l'équipe
   function htmlDirect(o) {
-    const c = o.dCompteurs || {}; const arr = o.dArrivees || [];
+    const c = o.dCompteurs || {}; const arr = o.dArrivees || []; const refus = o.dRefus || []; const agents = o.dAgents || [];
     const h = (x) => new Date(x).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     return `<b style="display:flex;align-items:center;gap:8px"><span class="org-pastille-direct${o.dErreur ? ' ko' : ''}"></span>Accueil en direct</b>
       <div class="stats"><div class="stat"><b>${esc(c.presents != null ? c.presents : '…')}</b><span>présents</span></div>
         <div class="stat"><b>${esc(c.inscrits != null ? c.inscrits : '…')}</b><span>inscrits</span></div>
         <div class="stat"><b>${esc(c.inscrits != null ? Math.max(0, c.inscrits - (c.presents || 0)) : '…')}</b><span>encore attendus</span></div></div>
-      ${arr.length ? arr.slice(0, 12).map((a) => `<div class="org-ligne${Date.now() - a.neuf < 6000 ? ' org-neuf' : ''}"><span><b>${esc(((a.prenom || '') + ' ' + (a.nom || '')).trim())}</b>${a.personnes > 1 ? ` · ${esc(a.personnes)} personnes` : ''}</span><span class="note">${esc(h(a.arrivee_le))}</span></div>`).join('')
+      ${arr.length ? arr.slice(0, 12).map((a) => `<div class="org-ligne${Date.now() - a.neuf < 6000 ? ' org-neuf' : ''}"><span><b>${esc(((a.prenom || '') + ' ' + (a.nom || '')).trim())}</b>${a.personnes > 1 ? ` · ${esc(a.personnes)} personnes` : ''}</span><span class="note">${esc(h(a.arrivee_le))}${a.agent ? ' · ' + esc(qui(a.agent)) : ''}</span></div>`).join('')
         : '<span class="note">Les personnes scannées à l\'entrée apparaissent ici toutes seules.</span>'}
+      ${refus.length ? `<b style="margin-top:6px">Refus récents</b>${refus.slice(0, 8).map((r) => `<div class="org-ligne org-refus${Date.now() - r.neuf < 6000 ? ' org-neuf' : ''}"><span><b>${esc(LIB_REFUS[r.resultat] || r.resultat)}</b>${r.prenom ? ' · ' + esc(((r.prenom || '') + ' ' + (r.nom || '')).trim()) : ''}</span><span class="note">${esc(h(r.le))}${r.agent ? ' · ' + esc(qui(r.agent)) : ''}</span></div>`).join('')}` : ''}
+      ${agents.length ? `<b style="margin-top:6px">Par membre de l'accueil (24 h)</b>${agents.map((g) => `<div class="org-ligne"><span>${esc(qui(g.agent))}</span><span class="note">${esc(pl(g.entrees, 'entrée'))}${g.refus ? ' · ' + esc(g.refus) + ' refus' : ''}</span></div>`).join('')}` : ''}
       <span class="note" style="margin:0">${o.dErreur ? 'Connexion perdue : nouvel essai dans 2 secondes.' : o.dMaj ? 'Mis à jour à ' + esc(o.dMaj.toLocaleTimeString('fr-FR')) : 'Chargement…'}</span>`;
   }
   function demarrerDirect(e, o) {
     if (o.dMinuterie || !D.accueilDirect) return;
-    if (o.dEv !== e.id) { o.dEv = e.id; o.dCurseur = null; o.dArrivees = []; o.dVus = new Set(); o.dCompteurs = null; }
+    if (o.dEv !== e.id) { o.dEv = e.id; o.dCurseur = null; o.dArrivees = []; o.dVus = new Set(); o.dCompteurs = null; o.dRefus = []; o.dRefusVus = new Set(); o.dAgents = []; }
     const tick = async () => {
       o.dMinuterie = null;
       const z = document.getElementById('org-direct'); if (!z || z.dataset.ev !== e.id) return;   // bloc quitté : on s'arrête
@@ -183,6 +188,9 @@ window.ODC_ORGANISATEUR = function (x) {
           o.dCurseur = r.curseur; o.dCompteurs = r.compteurs; o.dErreur = null; o.dMaj = new Date();
           (r.arrivees || []).filter((a) => !o.dVus.has(a.reference)).reverse().forEach((a) => { o.dVus.add(a.reference); o.dArrivees.unshift(Object.assign({ neuf: Date.now() }, a)); });
           o.dArrivees = o.dArrivees.slice(0, 60);
+          o.dRefusVus = o.dRefusVus || new Set();
+          (r.refus || []).filter((x) => !o.dRefusVus.has(x.id)).reverse().forEach((x) => { o.dRefusVus.add(x.id); (o.dRefus = o.dRefus || []).unshift(Object.assign({ neuf: Date.now() }, x)); });
+          o.dRefus = (o.dRefus || []).slice(0, 30); o.dAgents = r.agents || o.dAgents;
         } catch (x) { o.dErreur = x.message || 'erreur'; }
         const z2 = document.getElementById('org-direct'); if (z2 && z2.dataset.ev === e.id) z2.innerHTML = htmlDirect(o); else return;
       }
@@ -341,7 +349,8 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     return `${recherche}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span class="note">${esc(l.total)} inscription${l.total > 1 ? 's' : ''}${o.q ? ' trouvée' + (l.total > 1 ? 's' : '') : ''}</span>
-        ${lignes.length ? `<button class="btn contour petit" type="button" data-action="org-export"${o.exportEnCours ? ' disabled' : ''}>${o.exportEnCours ? 'Export en cours…' : 'Exporter (Excel / CSV)'}</button>` : ''}
+        ${lignes.length ? `<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn contour petit" type="button" data-action="org-export"${o.exportEnCours ? ' disabled' : ''}>${o.exportEnCours ? 'Export en cours…' : 'Exporter (Excel / CSV)'}</button>
+          <button class="btn contour petit" type="button" data-action="org-imprimer"${o.exportEnCours ? ' disabled' : ''}>Imprimer la liste d'entrée</button></span>` : ''}
       </div>
       ${lignes.length < l.total ? `<p class="note" style="margin:0">${esc(lignes.length)} affichées sur ${esc(l.total)}. L'export contient toutes les inscriptions.</p>` : ''}
       ${lignes.length ? lignes.map((p) => {
@@ -505,7 +514,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     if (l.lignes.length >= l.total) return 'fini';
     return nouvelles.length ? 'suite' : 'change';   // page vide alors qu'il en manque : liste modifiée pendant le chargement
   }
-  async function exporter(o) {
+  async function exporter(o, imprimer) {
     if (o.exportEnCours) return;
     o.exportEnCours = true; rendre(false);
     // Toutes les pages, sans plafond arbitraire ; on n'exporte JAMAIS une liste incomplète ou d'une autre recherche.
@@ -516,6 +525,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     const complet = o.inscrits && o.inscrits.lignes.length >= o.inscrits.total;
     if (etatExport !== 'fini' || !complet) { toast("Export annulé : la liste a changé pendant le téléchargement. Relancez l'export."); rendre(false); return; }
     const l = (o.inscrits && o.inscrits.lignes) || [];
+    if (imprimer) { imprimerListe(l); rendre(false); return; }
     // Protection contre l'injection de formules dans Excel : préfixer = + - @
     const cel = (v) => { let s = v == null ? '' : String(v); if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     const entetes = ['Référence', 'Inscrit le', 'Prénom', 'Nom', 'Téléphone', 'E-mail', 'Personnes', 'Activité', 'Statut', 'Arrivée'];
@@ -529,6 +539,27 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     rendre(false);
   }
 
+  // Liste d'entrée imprimable (panne de réseau ou de téléphone à l'accueil) : nom, référence, nombre de
+  // personnes et une case à cocher. Ni téléphone ni e-mail sur le papier. Inscriptions annulées exclues.
+  function imprimerListe(l) {
+    const ev = S.evContext || {};
+    const lignes = l.filter((p) => p.statut !== 'annule').slice().sort((a, b) => (String(a.nom || '') + ' ' + String(a.prenom || '')).localeCompare(String(b.nom || '') + ' ' + String(b.prenom || ''), 'fr', { sensitivity: 'base' }));
+    const pers = lignes.reduce((n, p) => n + (Number(p.personnes) || 1), 0);
+    const doc = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Liste d'entrée · ${esc(ev.titre || '')}</title>
+      <style>body{font:12px/1.35 system-ui,Arial,sans-serif;margin:14mm;color:#111}h1{font-size:18px;margin:0 0 2px}p{margin:0 0 10px;color:#444}
+      table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px 6px;text-align:left}th{background:#eee}td.c{width:18px}td.n{width:40px;text-align:center}
+      tr{break-inside:avoid}@page{size:A4;margin:12mm}</style></head><body>
+      <h1>Liste d'entrée · ${esc(ev.titre || '')}</h1>
+      <p>${esc(lignes.length)} inscription${lignes.length > 1 ? 's' : ''} · ${esc(pers)} personne${pers > 1 ? 's' : ''} · imprimée le ${esc(new Date().toLocaleString('fr-FR'))}. Cochez à l'arrivée ; ressaisissez ensuite dans l'application (« Faire entrer »).</p>
+      <table><thead><tr><th></th><th>Nom</th><th>Prénom</th><th>Référence</th><th>Pers.</th><th>Déjà entré</th></tr></thead><tbody>
+      ${lignes.map((p) => `<tr><td class="c">☐</td><td>${esc(p.nom || '')}</td><td>${esc(p.prenom || '')}</td><td>${esc(p.reference || '')}</td><td class="n">${esc(p.personnes || 1)}</td><td>${p.arrivee_le ? esc(fmtDate(p.arrivee_le, true)) : ''}</td></tr>`).join('')}
+      </tbody></table></body></html>`;
+    const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+    document.body.appendChild(f);
+    const w = f.contentWindow; w.document.open(); w.document.write(doc); w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast("Impression impossible sur cet appareil : utilisez l'export Excel."); } setTimeout(() => f.remove(), 60000); }, 300);
+  }
+
   // Retourne true si l'action a été traitée ici.
   function clic(a, b) {
     const o = S.org; if (!o) return false;
@@ -538,6 +569,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       case 'org-actualiser': o.erreur = null; o.tableau = null; o.inscrits = null; o.stats = null; rendre(false); charger(o, 'tout'); return true;
       case 'org-deconnexion': if (window.ODC_OUBLIER_COMPTE) window.ODC_OUBLIER_COMPTE(); Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; S.staff = false; rendre(false); }); return true;
       case 'org-export': exporter(o); return true;
+      case 'org-imprimer': exporter(o, true); return true;
       case 'org-rapport': rapport(o); return true;
       case 'org-plus':
         if (o.plusEnCours) return true;

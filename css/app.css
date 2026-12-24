@@ -623,6 +623,7 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 .pt-res b{font-size:24px}
 .pt-res.ok{background:#16833f}
 .pt-res.deja{background:#c77700}
+.pt-res.attente{background:#8a5a00}
 .pt-res.ko{background:#b3261e}
 .pt-res .ref{color:#fff;opacity:.9}
 
@@ -860,3 +861,5 @@ button.org-invit:hover,button.org-invit.ouvert{background:var(--vert-c)}
 .profil-id a{display:inline-block;padding:12px 4px}
 .ex-champ input,.ex-champ select{min-height:32px}
 .info a{display:inline-block;padding:10px 0}
+.org-refus b{color:#b3261e}
+.org-refus.org-neuf{background:#fde8e6}
