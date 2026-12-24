@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Nouvelle page d'un événement (24/12)
+- Mise en page selon la maquette de Gédéon : fil d'Ariane « Tous les événements », catégorie, grand titre, affiche avec « Affiche officielle » et bloc de partage (Facebook, X, e-mail, Mon visuel) à gauche ; à droite « Organisé par », trois cartes (date et heure, lieu avec « Voir sur la carte », entrée), places restantes (seulement si l'événement a un nombre de places), « À propos de l'événement », WhatsApp / Mon visuel, contact de l'organisateur ; barre d'inscription avec le titre et la date.
+- Uniquement des données réelles : pas de faux compteur de participants ni de programme horaire inventé.
+
 ### Affichage plus compact sur ordinateur (24/12)
 - Écrans de 1200 px et plus : l'appli s'affiche à 85 % (90 % au-delà de 1700 px), comme un zoom du navigateur, pour voir plus de contenu sans défiler. Téléphones et tablettes inchangés.
 
