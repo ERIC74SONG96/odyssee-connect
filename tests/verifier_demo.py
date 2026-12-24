@@ -415,6 +415,7 @@ def main():
             rejoint = page.get_attribute(".visio a[target=_blank]", "href") or ""
             page.goto(f"{URL}#event/{slug}/organisateur"); page.wait_for_timeout(1800)
             carte_org = page.locator("form[data-form=org-visio]").count()
+            lien_odyris = page.locator("a[href='https://odyris.odyssee-env.com/'][target=_blank]").count()
             # Accueil : la catégorie « Webinaires » montre le webinaire créé
             page.goto(f"{URL}#accueil"); page.wait_for_timeout(1200)
             page.click("button[data-action=hub-cat][data-v=webinaire]"); page.wait_for_timeout(600)
@@ -433,6 +434,8 @@ def main():
             echecs.append(f"webinaire : « Rejoindre » ne donne pas le lien ({rejoint!r})")
         elif carte_org != 1:
             echecs.append("webinaire : carte du lien absente de l'espace organisateur")
+        elif lien_odyris != 1:
+            echecs.append(f"espace organisateur : bouton « Ouvrir Odyris » absent pour le responsable ({lien_odyris})")
         elif hub_webinaire != 1:
             echecs.append("accueil : la catégorie « Webinaires » ne montre pas le webinaire créé")
         elif erreurs:
