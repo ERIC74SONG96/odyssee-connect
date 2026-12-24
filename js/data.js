@@ -126,6 +126,8 @@
       // fonction serveur organisation-creer-acces : la clé de service ne quitte jamais le serveur.
       equipeEvenement: (evenement) => rpc('equipe_evenement', { p_evenement: evenement }),
       orgEquipe: (evenement) => rpc('org_equipe', { p_evenement: evenement }),
+      orgEquipeAdmin: (organisation) => rpc('odyris_org_equipe', { p_org: organisation }),
+      orgAnnulerInvitation: async (organisation, id, code) => { if (code) await confirmerMfa(code); return rpc('odyris_org_annuler_invitation', { p_org: organisation, p_id: id }); },
       orgIdParSlug: async (slug) => {
         const c = await rpc('odyris_org_contexte');
         const o = ((c && c.organisations) || []).find((x) => x.slug === slug);
@@ -614,6 +616,15 @@
         lire().staff = true; lire().compteInvite = String(email || '').trim().toLowerCase(); ecrire(); return attendre(null);
       },
       orgIdParSlug: async (slug) => { const o = (lire().organisations || []).find((x) => x.slug === slug); return attendre(o ? o.id : null); },
+      orgEquipeAdmin: async (organisation) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé');
+        return attendre({ invitations: (d.invitations || []).filter((i) => i.organisation_id === organisation && !i.annulee && !i.utilisee)
+          .map((i) => ({ id: i.id, role: i.role, email: i.email || null, reservee: !!i.email, expire_le: i.expire_le, annulable: true })) });
+      },
+      orgAnnulerInvitation: async (organisation, id) => {
+        const d = lire(); const i = (d.invitations || []).find((x) => x.id === id && x.organisation_id === organisation && !x.annulee && !x.utilisee);
+        if (!i) throw erreur('Invitation introuvable ou déjà utilisée'); i.annulee = true; ecrire(); return attendre(null);
+      },
       orgInviter: async (organisation, role, email) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
         const b = new Uint8Array(32); crypto.getRandomValues(b); const jeton = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');

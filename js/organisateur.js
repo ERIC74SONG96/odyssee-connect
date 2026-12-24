@@ -70,7 +70,21 @@ window.ODC_ORGANISATEUR = function (x) {
     // o est l'état de CET événement : si on change d'événement entre-temps, S.org est un autre objet
     // et la réponse tardive n'est ni affichée ni mélangée à l'événement suivant.
     D.orgEquipe(o.evId).then((r) => { o.equipe = r; }, (err) => { o.equipe = { erreur: err.utilisateur ? err.message : 'Chargement impossible.' }; })
+      .then(async () => {
+        // Responsable / administrateur : invitations avec leur identifiant (pour les supprimer ou les remplacer).
+        if (peutEcrire() && D.orgEquipeAdmin && o.equipe && !o.equipe.erreur) {
+          try { const id = await orgIdDe(o); if (id) { const a = await D.orgEquipeAdmin(id); if (a && S.org === o) o.equipe.invitations = a.invitations || o.equipe.invitations; } }
+          catch (e) { /* on garde la liste simple */ }
+        }
+      })
       .then(() => { if (S.org === o && S.evOnglet === 'organisateur' && S.orgOnglet === 'equipe') rendre(false); });
+  }
+  // Identifiant de l'organisation de l'événement : direct si connu, sinon retrouvé par son slug (organisations gérées par le compte).
+  async function orgIdDe(o) {
+    if (o.orgId) return o.orgId;
+    const ev = (S.evs || []).find((x) => x.id === o.evId) || S.evContext || {};
+    o.orgId = ev.organisation_id || (ev.organisation_slug && D.orgIdParSlug ? await D.orgIdParSlug(ev.organisation_slug) : null);
+    return o.orgId;
   }
   function equipe(o) {
     if (o.equipe === undefined) chargerEquipe(o);
@@ -79,11 +93,27 @@ window.ODC_ORGANISATEUR = function (x) {
     if (q.erreur) return `<p class="vide">${esc(q.erreur)}</p>`;
     const membres = (q.membres || []).map((m) => `<div class="org-ligne"><span><b>${esc(m.email)}</b>${m.moi ? ' <em class="note">(vous)</em>' : ''}</span><span class="note">${esc(ROLES[m.role] || m.role)}</span></div>`).join('')
       || '<p class="note" style="margin:0">Personne pour le moment.</p>';
-    const invit = (q.invitations || []).map((i) => `<div class="org-ligne"><span>${esc(ROLES[i.role] || i.role)}${i.reservee ? ' <em class="note">· réservée à une adresse</em>' : ''}</span><span class="note">expire le ${esc(new Date(i.expire_le).toLocaleDateString('fr-BE'))}</span></div>`).join('');
+    const invit = (q.invitations || []).map((i) => i.id && i.annulable !== false ? ligneInvitation(o, i) : `<div class="org-ligne"><span>${esc(ROLES[i.role] || i.role)}${i.reservee ? ' <em class="note">· réservée à une adresse</em>' : ''}</span><span class="note">expire le ${esc(new Date(i.expire_le).toLocaleDateString('fr-BE'))}</span></div>`).join('');
     return `<div class="carte pile" style="gap:8px"><b>Équipe de ${esc(q.organisation || 'l\'organisation')}</b>${membres}</div>
       ${invit ? `<div class="carte pile" style="gap:8px"><b>Invitations en attente</b>${invit}</div>` : ''}
       ${inviter(o)}
       <p class="note" style="margin:0">Ces personnes gèrent tous les événements de l'organisation selon leur rôle. Pour changer un rôle ou retirer quelqu'un : Odyris → Équipe, ou L'Odyssée.</p>`;
+  }
+
+  // Invitation en attente : un clic l'ouvre ; on peut la supprimer (le lien ne marche plus) ou la remplacer
+  // par un nouveau lien (même rôle, même adresse réservée), à renvoyer : l'ancien lien ne peut pas être réaffiché.
+  function ligneInvitation(o, i) {
+    const ouvert = o.invitSel === i.id;
+    const exp = new Date(i.expire_le).toLocaleDateString('fr-FR');
+    return `<button type="button" class="org-ligne org-invit${ouvert ? ' ouvert' : ''}" data-action="org-invit-ouvrir" data-id="${esc(i.id)}" aria-expanded="${ouvert}">
+        <span>${esc(ROLES[i.role] || i.role)}${i.email ? ` <em class="note">· ${esc(i.email)}</em>` : i.reservee ? ' <em class="note">· réservée à une adresse</em>' : ''}</span><span class="note">expire le ${esc(exp)} ›</span></button>
+      ${ouvert ? `<div class="pile org-invit-actions" style="gap:8px">
+        <span class="note">Le lien déjà envoyé ne peut pas être réaffiché. « Nouveau lien » le remplace (même rôle${i.email ? ', même adresse' : ''}) ; « Supprimer » le rend inutilisable.</span>
+        <label class="champ">Code de double authentification<input id="invit-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+        <div class="grille2"><button class="btn petit" type="button" data-action="org-invit-renouveler" data-id="${esc(i.id)}" data-role="${esc(i.role)}" data-email="${esc(i.email || '')}"${o.invitEnCours ? ' disabled' : ''}>Nouveau lien</button>
+          <button class="btn r petit" type="button" data-action="org-invit-annuler" data-id="${esc(i.id)}"${o.invitEnCours ? ' disabled' : ''}>Supprimer ce lien</button></div>
+        ${o.invitErreur ? `<p class="erreur" role="alert" style="margin:0">${esc(o.invitErreur)}</p>` : ''}
+      </div>` : ''}`;
   }
 
   // Inviter quelqu'un depuis l'appli (même fonction serveur qu'Odyris : odyris_org_inviter, double
@@ -535,6 +565,30 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       case 'org-annuler-non': o.confirme = null; rendre(false); return true;
       case 'org-annuler': act(() => D.orgAnnuler(o.evId, b.dataset.ref)); return true;
       case 'org-invit-fermer': o.invitLien = null; rendre(false); return true;
+      case 'org-invit-ouvrir': o.invitSel = o.invitSel === b.dataset.id ? null : b.dataset.id; o.invitErreur = null; rendre(false); return true;
+      case 'org-invit-annuler':
+      case 'org-invit-renouveler': {
+        if (o.invitEnCours) return true;
+        const champ = document.getElementById('invit-code'); const code = String((champ && champ.value) || '').replace(/\s/g, '');
+        if (!/^\d{6}$/.test(code)) { o.invitErreur = 'Le code de double authentification a 6 chiffres.'; rendre(false); return true; }
+        const id = b.dataset.id; const role = b.dataset.role; const email = b.dataset.email || null;
+        o.invitEnCours = true; o.invitErreur = null; rendre(false);
+        (async () => {
+          const org = await orgIdDe(o); if (!org) throw Object.assign(new Error("Organisation introuvable pour ce compte."), { utilisateur: true });
+          if (a === 'org-invit-renouveler') {
+            const r = await D.orgInviter(org, role, email, code);
+            await D.orgAnnulerInvitation(org, id);
+            o.invitLien = { url: location.origin + location.pathname.replace(/index\.html$/, '') + '?invitation=' + r.jeton, role, email, organisation: o.equipe && o.equipe.organisation };
+            toast('Nouveau lien créé : l\'ancien ne marche plus');
+          } else {
+            await D.orgAnnulerInvitation(org, id, code);
+            toast('Lien supprimé : il ne marche plus');
+          }
+          o.invitSel = null; chargerEquipe(o);
+        })().catch((err) => { o.invitErreur = err.utilisateur ? err.message : 'Action impossible pour le moment.'; })
+          .finally(() => { o.invitEnCours = false; rendre(false); });
+        return true;
+      }
       case 'org-renvoyer-demande': o.renvoiDemande = b.dataset.ref; o.renvoye = null; rendre(false); return true;
       case 'org-renvoyer-non': o.renvoiDemande = null; rendre(false); return true;
       case 'org-renvoyer':
