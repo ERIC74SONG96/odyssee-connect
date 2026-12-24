@@ -549,6 +549,21 @@ def main():
                 echecs.append(f"espace organisateur : erreur JavaScript : {erreurs[0]}")
             else:
                 print("ok  espace organisateur : l'onglet « Équipe » montre le responsable ajouté, en lecture seule")
+            # Inviter depuis l'onglet Équipe : lien créé et prêt à envoyer
+            fi = page.locator("form[data-form=org-inviter]")
+            if fi.count() != 1:
+                echecs.append("espace organisateur : formulaire « Inviter quelqu'un » absent de l'onglet Équipe")
+            else:
+                fi.locator("[name=role]").select_option("scanner"); fi.locator("[name=code_mfa]").fill("123456")
+                fi.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
+                lien_inv = page.locator("input.champ-lien").input_value() if page.locator("input.champ-lien").count() else ""
+                wa_inv = page.locator("a.btn.wa", has_text="WhatsApp").count()
+                if "?invitation=" not in lien_inv or not wa_inv:
+                    echecs.append(f"espace organisateur : lien d'invitation non créé depuis l'onglet Équipe ({lien_inv!r})")
+                else:
+                    print("ok  espace organisateur : invitation créée depuis l'onglet Équipe (lien + WhatsApp)")
+                # On retire cette invitation de test pour ne pas fausser le contrôle des invitations plus bas
+                page.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.invitations = (d.invitations || []).slice(0, -1); localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
         page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
         page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027").locator("button[data-action=adm-equipe]").click(); page.wait_for_timeout(800)
 

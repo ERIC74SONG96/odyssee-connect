@@ -82,7 +82,36 @@ window.ODC_ORGANISATEUR = function (x) {
     const invit = (q.invitations || []).map((i) => `<div class="org-ligne"><span>${esc(ROLES[i.role] || i.role)}${i.reservee ? ' <em class="note">· réservée à une adresse</em>' : ''}</span><span class="note">expire le ${esc(new Date(i.expire_le).toLocaleDateString('fr-BE'))}</span></div>`).join('');
     return `<div class="carte pile" style="gap:8px"><b>Équipe de ${esc(q.organisation || 'l\'organisation')}</b>${membres}</div>
       ${invit ? `<div class="carte pile" style="gap:8px"><b>Invitations en attente</b>${invit}</div>` : ''}
-      <p class="note" style="margin:0">Ces personnes gèrent tous les événements de l'organisation selon leur rôle. Pour ajouter ou retirer quelqu'un, contactez L'Odyssée.</p>`;
+      ${inviter(o)}
+      <p class="note" style="margin:0">Ces personnes gèrent tous les événements de l'organisation selon leur rôle. Pour changer un rôle ou retirer quelqu'un : Odyris → Équipe, ou L'Odyssée.</p>`;
+  }
+
+  // Inviter quelqu'un depuis l'appli (même fonction serveur qu'Odyris : odyris_org_inviter, double
+  // authentification récente exigée). Le responsable invite tous les rôles, l'administrateur seulement
+  // l'accueil et la consultation. Le lien est montré une seule fois, à envoyer à la personne.
+  function inviter(o) {
+    const roles = o.role === 'owner' || o.role === 'staff' ? ['owner', 'admin', 'scanner', 'lecteur'] : o.role === 'admin' ? ['scanner', 'lecteur'] : [];
+    if (!roles.length) return '';
+    const l = o.invitLien;
+    if (l) {
+      const msg = `Bonjour, vous êtes invité(e) à rejoindre l'équipe ${l.organisation || ''} sur Odyssée Event-Connect (${ROLES[l.role] || l.role}). Ouvrez ce lien pour créer votre accès : ${l.url}`;
+      return `<div class="carte pile" style="gap:8px;background:var(--vert-c)"><b>Lien d'invitation prêt</b>
+        <span class="note">À envoyer à la personne (valable 7 jours, une seule utilisation). Il ne sera plus affiché ensuite.</span>
+        <input class="champ-lien" readonly value="${esc(l.url)}" aria-label="Lien d'invitation">
+        <div class="grille2"><a class="btn wa petit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
+          <a class="btn contour petit" href="mailto:${esc(l.email || '')}?subject=${encodeURIComponent('Invitation à rejoindre l\'équipe')}&body=${encodeURIComponent(msg)}">Envoyer par e-mail</a></div>
+        <button class="lien" type="button" data-action="copier-lien" data-lien="${esc(l.url)}">Copier le lien</button>
+        <button class="btn contour petit" type="button" data-action="org-invit-fermer">Inviter une autre personne</button></div>`;
+    }
+    return `<form data-form="org-inviter" class="carte pile" style="gap:8px" novalidate autocomplete="off">
+        <b>Inviter quelqu'un dans l'équipe</b>
+        <label class="champ">Rôle<select name="role">${roles.map((r) => `<option value="${r}"${r === 'scanner' ? ' selected' : ''}>${esc(ROLES[r])}</option>`).join('')}</select></label>
+        <label class="champ">Réserver à l'adresse <small>facultatif : seule cette adresse pourra utiliser le lien</small><input name="email" type="email" maxlength="254" autocomplete="off"></label>
+        <label class="champ">Code de double authentification <small>6 chiffres de votre application</small><input name="code_mfa" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required></label>
+        <p class="erreur" role="alert"></p>
+        <button class="btn" type="submit">Créer le lien d'invitation</button>
+        <span class="note">Pas encore de double authentification ? Activez-la une fois dans Odyris (rubrique Sécurité).</span>
+      </form>`;
   }
 
   function connexion(e) {
@@ -505,6 +534,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       case 'org-annuler-demande': case 'org-supprimer-demande': o.confirme = b.dataset.ref || b.dataset.id; rendre(false); return true;
       case 'org-annuler-non': o.confirme = null; rendre(false); return true;
       case 'org-annuler': act(() => D.orgAnnuler(o.evId, b.dataset.ref)); return true;
+      case 'org-invit-fermer': o.invitLien = null; rendre(false); return true;
       case 'org-renvoyer-demande': o.renvoiDemande = b.dataset.ref; o.renvoye = null; rendre(false); return true;
       case 'org-renvoyer-non': o.renvoiDemande = null; rendre(false); return true;
       case 'org-renvoyer':
@@ -535,6 +565,17 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
   // Formulaires : retourne true si traité.
   async function soumettre(type, f, v, echec) {
     const o = S.org;
+    if (type === 'org-inviter') {
+      if (!o) return true;
+      const ev = (S.evs || []).find((x) => x.id === o.evId) || S.evContext || {};
+      if (!ev.organisation_id) return echec('Événement sans organisation.'), true;
+      if (!/^\d{6}$/.test(String(v.code_mfa || '').replace(/\s/g, ''))) return echec('Le code de double authentification a 6 chiffres.'), true;
+      const email = String(v.email || '').trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return echec("L'adresse e-mail n'est pas valide."), true;
+      const r = await D.orgInviter(ev.organisation_id, v.role, email || null, v.code_mfa);
+      o.invitLien = { url: location.origin + location.pathname.replace(/index\.html$/, '') + '?invitation=' + r.jeton, role: v.role, email, organisation: o.equipe && o.equipe.organisation };
+      chargerEquipe(o); rendre(false); return true;
+    }
     if (type === 'org-connexion') {
       const e = S.evContext; if (!e) return true;
       const role = await D.connexionEquipe(v.email, v.mdp, e.id);
