@@ -6,7 +6,7 @@ COLOUR  : vert forêt dominant, jaune soleil en accent, rouge pour la solidarit�
 TYPE    : Inter, chiffres en 800 ; LAYOUT : colonne mobile, barre d'onglets en bas
 */
 :root{
-  color-scheme:light;
+  color-scheme:only light;
   --vert:#0b4d2c;--vert-f:#083b22;--vert-c:#e2efe5;--jaune:#f7c51e;--jaune-c:#fdf1c4;--rouge:#c62828;
   --fond:#f4f7f2;--carte:#ffffff;--ligne:#dde7df;--encre:#13241a;--doux:#4a5a50;--pale:#d5e6da;
   --r:18px;--ombre:0 8px 22px rgba(19,36,26,.10)
@@ -599,6 +599,7 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 .pass-ev{align-items:center;text-align:center;gap:8px}
 .qr-pass{display:grid;place-items:center;min-height:170px;min-width:170px;padding:10px;background:#fff;border-radius:12px;border:1px solid var(--ligne)}
 .qr-pass img,.qr-pass canvas{display:block}
+.qr-img{max-width:100%;height:auto;background:#fff;image-rendering:pixelated;filter:none!important}
 /* Affiche, partage WhatsApp, visuel « Je serai là », accueil des invités */
 .affiche-ev{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}

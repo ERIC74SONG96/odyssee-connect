@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### QR lisible en mode sombre (24/12)
+- Sur les téléphones en mode sombre forcé, le fond blanc autour du QR du billet devenait noir : sans cette marge blanche, aucun scanner ne pouvait le lire. La marge blanche fait maintenant partie de l'image du QR (noir pur sur blanc pur), et l'appli demande au navigateur de ne pas l'assombrir (`color-scheme: only light`).
+
 ### Scan : la caméra ne reste plus figée (24/12)
 - Sur certains Android, le lecteur natif ne répondait plus après quelques lectures : la caméra restait ouverte sans rien lire. Chaque lecture native est maintenant limitée à 400 ms ; après deux blocages, l'appli passe à son propre lecteur (jsQR).
 
