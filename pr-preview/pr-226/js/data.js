@@ -133,7 +133,7 @@
         const o = ((c && c.organisations) || []).find((x) => x.slug === slug);
         return o ? o.id : null;
       },
-      orgInviter: async (organisation, role, email, code) => { await confirmerMfa(code); return rpc('odyris_org_inviter', { p_org: organisation, p_role: role, p_email: email || null }); },
+      orgInviter: async (organisation, role, email, code) => { if (code) await confirmerMfa(code); return rpc('odyris_org_inviter', { p_org: organisation, p_role: role, p_email: email || null }); },
       retirerEquipe: (evenement, user) => rpc('retirer_equipe_evenement', { p_evenement: evenement, p_user: user }),
       confirmerMfa: (code) => confirmerMfa(code),
       // Invitations d'équipe par lien (migration 027)

@@ -576,11 +576,13 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
         (async () => {
           const org = await orgIdDe(o); if (!org) throw Object.assign(new Error("Organisation introuvable pour ce compte."), { utilisateur: true });
           if (a === 'org-invit-renouveler') {
-            const r = await D.orgInviter(org, role, email, code);
-            // Le nouveau lien est montré tout de suite : même si la suppression de l'ancien échoue, il n'est pas perdu.
+            // L'ancien lien est supprimé d'abord (une seule 2FA) : jamais deux liens actifs, et le plafond
+            // d'invitations en attente ne bloque pas le remplacement. Si la création échoue ensuite, on le dit.
+            await D.orgAnnulerInvitation(org, id, code);
+            let r;
+            try { r = await D.orgInviter(org, role, email); }
+            catch (e) { chargerEquipe(o); throw Object.assign(new Error("L'ancien lien est supprimé, mais le nouveau n'a pas pu être créé : utilisez « Inviter » ci-dessous."), { utilisateur: true }); }
             o.invitLien = { url: location.origin + location.pathname.replace(/index\.html$/, '') + '?invitation=' + r.jeton, role, email, organisation: o.equipe && o.equipe.organisation };
-            try { await D.orgAnnulerInvitation(org, id); }
-            catch (e) { chargerEquipe(o); throw Object.assign(new Error("Nouveau lien créé, mais l'ancien n'a pas pu être supprimé : supprimez-le à part."), { utilisateur: true }); }
             toast('Nouveau lien créé : l\'ancien ne marche plus');
           } else {
             await D.orgAnnulerInvitation(org, id, code);
