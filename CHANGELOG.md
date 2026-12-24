@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Visuel réservé aux personnes inscrites (24/12)
+- « Mon visuel » / « Créer mon visuel » n'apparaît qu'après l'inscription à l'événement (inscription dans l'appli et hackathons). Ouvert sans inscription, l'écran du visuel invite à s'inscrire d'abord.
+
 ### Lot 6 : textes, boutons, affichage et accessibilité (24/12)
 - Textes périmés corrigés : « Mes données », écrans de connexion d'équipe (invitation), bénévolat (« lors des événements »), hackathon (plus de « prix », vouvoiement partout), groupes locaux, « Retrouver mon inscription ».
 - Paramètres et barre ordinateur : « Se connecter » quand on n'a pas de compte ; profil sans compte avec icône photo au lieu de « ? ».
