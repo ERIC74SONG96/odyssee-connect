@@ -86,7 +86,7 @@ window.ODC_CREATION = function (x) {
   function connexion(c, o) {
     return `${entete('Créer un événement', '#organisation/' + c.slug, o.nom)}
       <div class="pad pile">
-        <p class="note" style="margin:0">Réservé aux responsables de ${esc(o.nom)}. Connectez-vous avec le compte que L'Odyssée vous a remis.</p>
+        <p class="note" style="margin:0">Réservé aux responsables de ${esc(o.nom)}. Connectez-vous avec votre compte de responsable (celui de votre invitation).</p>
         <form data-form="cre-connexion" class="carte" novalidate>
           <label class="champ">E-mail<input name="email" type="email" required autocomplete="username"></label>
           <label class="champ">Mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label>
