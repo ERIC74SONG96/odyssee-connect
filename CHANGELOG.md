@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lien vers Odyris dans l'espace organisateur (24/12)
+- Onglet Tableau : bouton « Ouvrir Odyris » (nouvel onglet) pour le responsable, l'administrateur et l'équipe de L'Odyssée ; caché pour les agents d'accueil et les lecteurs.
+
 ### Revue 2 : 4 points urgents (23/12)
 - Lien de confirmation d'e-mail d'un compte : la personne arrive connectée sur son profil (« Adresse confirmée ») au lieu de l'écran « Choisir mon mot de passe » ; le profil gardé à la création est enregistré dans le compte ; redirection sans « # » pour que le lien soit bien lu.
 - Le compte est relu à chaque changement de session (confirmation, nouveau mot de passe, déconnexion ailleurs) : plus besoin de recharger.
