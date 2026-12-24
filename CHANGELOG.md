@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Affichage plus compact sur ordinateur (24/12)
+- Écrans de 1200 px et plus : l'appli s'affiche à 85 % (90 % au-delà de 1700 px), comme un zoom du navigateur, pour voir plus de contenu sans défiler. Téléphones et tablettes inchangés.
+
 ### QR lisible en mode sombre (24/12)
 - Sur les téléphones en mode sombre forcé, le fond blanc autour du QR du billet devenait noir : sans cette marge blanche, aucun scanner ne pouvait le lire. La marge blanche fait maintenant partie de l'image du QR (noir pur sur blanc pur), et l'appli demande au navigateur de ne pas l'assombrir (`color-scheme: only light`).
 

@@ -776,3 +776,12 @@ main#vue:focus{outline:none}
   .org-inscrit > span:first-child { margin-right: -214px; }
   .org-entree { position: absolute; right: 16px; top: 56px; flex-direction: column; width: 200px; }
 }
+
+/* Grand écran : affichage un peu plus compact par défaut (comme un zoom à 85 %), pour voir plus sans défiler.
+   Téléphones et tablettes ne changent pas. */
+@media (min-width: 1200px) {
+  html { zoom: .85; }
+}
+@media (min-width: 1700px) {
+  html { zoom: .9; }
+}
