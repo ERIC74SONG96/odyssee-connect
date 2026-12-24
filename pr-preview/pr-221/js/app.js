@@ -1735,13 +1735,16 @@
           // Page d'un événement (maquette 24/12) : fil d'Ariane, titre, affiche + partage à gauche,
           // informations à droite, barre d'inscription en bas. Uniquement des données réelles.
           const affiche = e.image || HEROS[e.slug];
-          const [jour, heure] = String(quand(e)).split(' · ');
+          // Heure : celle du texte de date (« … · 20h00 ») si elle y est, sinon heure_debut ; jamais inventée.
+          const [jour, heureTexte] = String(quand(e)).split(' · ');
+          const hd = /^(\d{2}):(\d{2})/.exec(e.heure_debut || '');
+          const heure = heureTexte || (hd ? `${+hd[1]}h${hd[2]}` : '');
           const org = e.organisation_nom && e.organisation_slug !== 'odyssee' ? e.organisation_nom : "L'Odyssée de l'environnement";
           const retourListe = e.organisation_slug && e.organisation_slug !== 'odyssee' ? '#organisation/' + encodeURIComponent(e.organisation_slug) : '#explorer';
           const restantes = e.places ? Math.max(0, e.places - (e.inscrits || 0)) : null;
           const ligneContact = (String(e.description || '').split('\n').find((l) => /^\s*contact/i.test(l)) || '').replace(/^\s*contact\s*:?\s*/i, '').trim();
           const contact = ligneContact || (!e.organisation_slug || e.organisation_slug === 'odyssee' ? telsContact(e).join(' / ') : '');
-          const description = String(e.description || '').split('\n').filter((l) => !/^\s*contact\s*:/i.test(l)).join('\n').trim();
+          const description = String(e.description || '').split('\n').filter((l) => !/^\s*contact/i.test(l)).join('\n').trim();
           const lienCarte = e.lat && e.lng ? `https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=17/${e.lat}/${e.lng}`
             : (e.lieu || e.ville) && !enLigne ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lieuComplet(e)) : '';
           const entree = e.inscription === 'course20km' ? ['Inscription payante', 'Voir les tarifs']
