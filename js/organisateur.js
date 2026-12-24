@@ -12,6 +12,7 @@
  */
 window.ODC_ORGANISATEUR = function (x) {
   const { S, D, esc, entete, segments, rendre, lienOnglet, retourEv } = x;
+  const avecMfa = x.avecMfa || ((f) => f());   // code 2FA demandé seulement si le serveur l'exige (fenêtre de l'appli)
   const toast = x.toast || ((m) => { o0Erreur(m); });
   function o0Erreur(m) { if (S.org) { S.org.erreur = m; rendre(false); } }
 
@@ -109,7 +110,6 @@ window.ODC_ORGANISATEUR = function (x) {
         <span>${esc(ROLES[i.role] || i.role)}${i.email ? ` <em class="note">· ${esc(i.email)}</em>` : i.reservee ? ' <em class="note">· réservée à une adresse</em>' : ''}</span><span class="note">expire le ${esc(exp)} ›</span></button>
       ${ouvert ? `<div class="pile org-invit-actions" style="gap:8px">
         <span class="note">Le lien déjà envoyé ne peut pas être réaffiché. « Nouveau lien » le remplace (même rôle${i.email ? ', même adresse' : ''}) ; « Supprimer » le rend inutilisable.</span>
-        <label class="champ">Code de double authentification<input id="invit-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
         <div class="grille2"><button class="btn petit" type="button" data-action="org-invit-renouveler" data-id="${esc(i.id)}" data-role="${esc(i.role)}" data-email="${esc(i.email || '')}"${o.invitEnCours ? ' disabled' : ''}>Nouveau lien</button>
           <button class="btn r petit" type="button" data-action="org-invit-annuler" data-id="${esc(i.id)}"${o.invitEnCours ? ' disabled' : ''}>Supprimer ce lien</button></div>
         ${o.invitErreur ? `<p class="erreur" role="alert" style="margin:0">${esc(o.invitErreur)}</p>` : ''}
@@ -137,10 +137,9 @@ window.ODC_ORGANISATEUR = function (x) {
         <b>Inviter quelqu'un dans l'équipe</b>
         <label class="champ">Rôle<select name="role">${roles.map((r) => `<option value="${r}"${r === 'scanner' ? ' selected' : ''}>${esc(ROLES[r])}</option>`).join('')}</select></label>
         <label class="champ">Réserver à l'adresse <small>facultatif : seule cette adresse pourra utiliser le lien</small><input name="email" type="email" maxlength="254" autocomplete="off"></label>
-        <label class="champ">Code de double authentification <small>6 chiffres de votre application</small><input name="code_mfa" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">Créer le lien d'invitation</button>
-        <span class="note">Pas encore de double authentification ? Activez-la une fois dans Odyris (rubrique Sécurité).</span>
+        <span class="note">Protégé par la double authentification : le code est demandé au besoin (au plus toutes les 15 minutes) et peut être activé ici.</span>
       </form>`;
   }
 
@@ -569,8 +568,6 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       case 'org-invit-annuler':
       case 'org-invit-renouveler': {
         if (o.invitEnCours) return true;
-        const champ = document.getElementById('invit-code'); const code = String((champ && champ.value) || '').replace(/\s/g, '');
-        if (!/^\d{6}$/.test(code)) { o.invitErreur = 'Le code de double authentification a 6 chiffres.'; rendre(false); return true; }
         const id = b.dataset.id; const role = b.dataset.role; const email = b.dataset.email || null;
         o.invitEnCours = true; o.invitErreur = null; rendre(false);
         (async () => {
@@ -578,14 +575,14 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
           if (a === 'org-invit-renouveler') {
             // L'ancien lien est supprimé d'abord (une seule 2FA) : jamais deux liens actifs, et le plafond
             // d'invitations en attente ne bloque pas le remplacement. Si la création échoue ensuite, on le dit.
-            await D.orgAnnulerInvitation(org, id, code);
+            await avecMfa(() => D.orgAnnulerInvitation(org, id));
             let r;
-            try { r = await D.orgInviter(org, role, email); }
+            try { r = await avecMfa(() => D.orgInviter(org, role, email)); }
             catch (e) { chargerEquipe(o); throw Object.assign(new Error("L'ancien lien est supprimé, mais le nouveau n'a pas pu être créé : utilisez « Inviter » ci-dessous."), { utilisateur: true }); }
             o.invitLien = { url: location.origin + location.pathname.replace(/index\.html$/, '') + '?invitation=' + r.jeton, role, email, organisation: o.equipe && o.equipe.organisation };
             toast('Nouveau lien créé : l\'ancien ne marche plus');
           } else {
-            await D.orgAnnulerInvitation(org, id, code);
+            await avecMfa(() => D.orgAnnulerInvitation(org, id));
             toast('Lien supprimé : il ne marche plus');
           }
           o.invitSel = null; chargerEquipe(o);
@@ -630,10 +627,9 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       // identifiant parmi les organisations que ce compte gère (odyris_org_contexte).
       const orgId = ev.organisation_id || (ev.organisation_slug && D.orgIdParSlug ? await D.orgIdParSlug(ev.organisation_slug) : null);
       if (!orgId) return echec("Organisation introuvable pour ce compte : seuls son responsable, ses administrateurs et L'Odyssée peuvent inviter."), true;
-      if (!/^\d{6}$/.test(String(v.code_mfa || '').replace(/\s/g, ''))) return echec('Le code de double authentification a 6 chiffres.'), true;
       const email = String(v.email || '').trim();
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return echec("L'adresse e-mail n'est pas valide."), true;
-      const r = await D.orgInviter(orgId, v.role, email || null, v.code_mfa);
+      const r = await avecMfa(() => D.orgInviter(orgId, v.role, email || null));
       o.invitLien = { url: location.origin + location.pathname.replace(/index\.html$/, '') + '?invitation=' + r.jeton, role: v.role, email, organisation: o.equipe && o.equipe.organisation };
       chargerEquipe(o); rendre(false); return true;
     }
