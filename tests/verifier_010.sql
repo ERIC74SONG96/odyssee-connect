@@ -12,10 +12,10 @@ update public.reglages_inscriptions set ouvertes = true, quota = 100 where id = 
 -- Deux inscriptions : une laissée en attente, une avec paiement déclaré.
 do $t$ declare r text;
 begin
-  select reference into r from public.creer_inscription('{"nom":"Dix","prenom":"Attente","telephone":"+237699810001","email":"a10@exemple.cm","sexe":"M","distance":"3","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699810002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1990-01-01"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  select reference into r from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || '{"nom":"Dix","prenom":"Attente","telephone":"+237699810001","email":"a10@exemple.cm","sexe":"M","distance":"3","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699810002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1990-01-01"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
   -- reste en_attente
 
-  select reference into r from public.creer_inscription('{"nom":"Dix","prenom":"Declare","telephone":"+237699810003","email":"d10@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699810004","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1991-02-02"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  select reference into r from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || '{"nom":"Dix","prenom":"Declare","telephone":"+237699810003","email":"d10@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699810004","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1991-02-02"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
   perform public.declarer_paiement(r, '+237699810003', 'orange', 'OM-10-0001');
 end $t$;
 

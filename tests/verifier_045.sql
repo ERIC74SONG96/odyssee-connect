@@ -88,7 +88,7 @@ set local role authenticated;
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000045a1';
 do $t$ declare base jsonb := '{"nom":"Quarante","prenom":"Awa","telephone":"+237690450001","email":"a@exemple.cm","sexe":"F","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237690450002","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1990-01-01","reglement":true,"reglement_version":"10km-2027-v1"}';
         r record; begin
-  select * into r from public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'lier_compte', true));
+  select * into r from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'lier_compte', true));
   if r.reference is null or r.montant is null then raise exception 'ÉCHEC : inscription mal formée'; end if;
   if jsonb_array_length(public.mes_courses()) <> 1 then raise exception 'ÉCHEC : course non rattachée'; end if;
 end $t$;
@@ -96,7 +96,7 @@ reset role;
 set local role anon;
 do $t$ declare base jsonb := '{"nom":"Quarante","prenom":"Bob","telephone":"+237690450003","email":"b@exemple.cm","sexe":"M","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237690450004","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1995-01-01","reglement":true,"reglement_version":"10km-2027-v1"}';
         r record; begin
-  select * into r from public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  select * into r from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid()));
   insert into b45 values ('course-bob', r.reference, null);
 end $t$;
 reset role;

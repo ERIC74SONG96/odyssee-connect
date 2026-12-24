@@ -55,7 +55,7 @@ motifs() {  # préfixe, motif
 # 1. Quota
 q -c "update public.reglages_inscriptions set ouvertes = true, quota = 5 where id = 1" >/dev/null
 for i in $(seq 1 20); do
-  lancer "ins$i" "set role anon; select reference from public.creer_inscription(jsonb_build_object(
+  lancer "ins$i" "set role anon; select reference from public.creer_inscription(jsonb_build_object('email', 'test@exemple.be') || jsonb_build_object(
       'nom','Concurrence','prenom','P$i','telephone','+2376991$(printf '%05d' "$i")','email','c$i@exemple.cm','sexe','F',
       'distance','5','categorie','etudiant','urgence_nom','U','urgence_tel','+237699200000','consentement',true,
       'consentement_version','2026-11-25','reglement',true,'reglement_version','10km-2027-v1','date_naissance','1990-01-01','cle_envoi',gen_random_uuid()))"
@@ -91,7 +91,7 @@ q -c "update public.inscriptions set paiement_avant = now() - interval '1 hour' 
 lancer "tard" "set role anon; select public.declarer_paiement('$ref_x', '$tel_x', 'orange', 'CONC-TX-3')"
 sleep 0.2   # le paiement tardif part en premier ; les inscriptions arrivent pendant qu'il est en cours
 for i in $(seq 21 25); do
-  lancer "der$i" "set role anon; select reference from public.creer_inscription(jsonb_build_object(
+  lancer "der$i" "set role anon; select reference from public.creer_inscription(jsonb_build_object('email', 'test@exemple.be') || jsonb_build_object(
       'nom','Concurrence','prenom','P$i','telephone','+2376991$(printf '%05d' "$i")','email','c$i@exemple.cm','sexe','F',
       'distance','5','categorie','etudiant','urgence_nom','U','urgence_tel','+237699200000','consentement',true,
       'consentement_version','2026-11-25','reglement',true,'reglement_version','10km-2027-v1','date_naissance','1990-01-01','cle_envoi',gen_random_uuid()))"
@@ -110,7 +110,7 @@ q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000
       insert into public.staff (user_id) values ('00000000-0000-0000-0000-00000000c0c0') on conflict do nothing;
       update public.reglages_inscriptions set quota = 100 where id = 1" >/dev/null
 for k in 1 2 3 4 5; do
-  ref_k=$(q -c "set role anon; select reference from public.creer_inscription(jsonb_build_object(
+  ref_k=$(q -c "set role anon; select reference from public.creer_inscription(jsonb_build_object('email', 'test@exemple.be') || jsonb_build_object(
       'nom','Concurrence','prenom','Q$k','telephone','+23769920000$k','email','q$k@exemple.cm','sexe','M',
       'distance','10','categorie','etudiant','urgence_nom','U','urgence_tel','+237699200000','consentement',true,
       'consentement_version','2026-11-25','reglement',true,'reglement_version','10km-2027-v1','date_naissance','1991-01-01','cle_envoi',gen_random_uuid()))" | tail -1)

@@ -10,7 +10,7 @@ set local role anon;
 do $t$
 declare r text;
 begin
-  select reference into r from public.creer_inscription('{"nom":"Six","prenom":"Refus","telephone":"+237699600001","email":"r@exemple.cm","sexe":"F","distance":"3","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699600002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1993-02-02"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  select reference into r from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || '{"nom":"Six","prenom":"Refus","telephone":"+237699600001","email":"r@exemple.cm","sexe":"F","distance":"3","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699600002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1993-02-02"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
   perform public.declarer_paiement(r, '+237699600001', 'mtn', 'FAUX-123');
 end $t$;
 reset role;

@@ -21,6 +21,9 @@ do $t$ declare b jsonb; base jsonb := jsonb_build_object('evenement_id', '000000
   begin perform public.creer_benevole(jsonb_build_object('nom', 'N', 'prenom', 'P', 'telephone', '+32470490003', 'consentement', true));
     raise exception 'ÉCHEC : bénévole sans e-mail';
   exception when raise_exception then if sqlerrm not like '%e-mail obligatoire%' then raise; end if; end;
+  begin perform public.creer_inscription(jsonb_build_object('nom', 'N', 'prenom', 'P', 'telephone', '+237699049001', 'sexe', 'M', 'date_naissance', '1990-01-01', 'epreuve', '10km'));
+    raise exception 'ÉCHEC : course sans e-mail';
+  exception when raise_exception then if sqlerrm not like '%e-mail obligatoire%' then raise; end if; end;
   -- Adresse valable : acceptée, enregistrée nettoyée
   b := public.creer_billet(base || '{"email":"  Awa@Exemple.BE "}');
   perform set_config('t49.ref', b ->> 'reference', true);
