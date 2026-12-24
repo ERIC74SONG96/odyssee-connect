@@ -51,6 +51,9 @@
     effacer(cle) { try { localStorage.removeItem(cle); } catch (e) { /* idem */ } }
   };
 
+  // Inscriptions (049) : e-mail et téléphone obligatoires, comme côté serveur.
+  const emailValide = (x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(x || '').trim()) && String(x || '').trim().length <= 120;
+  window.ODC_EMAIL_VALIDE = emailValide;
   function toast(msg) {
     const t = document.createElement('div');
     t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
@@ -482,7 +485,7 @@
         <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc(P.nom || '')}"></label></div>
         <label class="champ">E-mail<input name="email" required type="email" maxlength="120" autocomplete="email"></label>
         <label class="champ">Mot de passe <small>8 caractères au moins</small><input name="mdp" required type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
-        <label class="champ">Téléphone <small>facultatif, avec l'indicatif du pays</small><input name="telephone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …" value="${esc(P.telephone || '')}"></label>
+        <label class="champ">Téléphone <small>avec l'indicatif du pays</small><input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …" value="${esc(P.telephone || '')}"></label>
         <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…" value="${esc(P.ville || '')}"></label>
         <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org).</span></label>
         <p class="erreur" role="alert"></p>
@@ -896,7 +899,7 @@
           </div>
           <label class="champ">Téléphone (avec l'indicatif du pays)<input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …"></label>
           <div class="grille2">
-            <label class="champ">E-mail <small>facultatif</small><input name="email" type="email" maxlength="120" autocomplete="email"></label>
+            <label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label>
             <label class="champ">Taille de t-shirt<select name="taille_tshirt"><option value="">Choisir</option>${['XS', 'S', 'M', 'L', 'XL', 'XXL'].map((t) => `<option>${t}</option>`).join('')}</select></label>
           </div>
           <label class="champ">Ville ou quartier<input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…"></label>
@@ -1550,7 +1553,7 @@
         <b>${off ? 'Pré-inscription : rester informé (ne remplace pas la candidature officielle)' : 'Candidater au hackathon'}</b>
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
-        <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" type="email" maxlength="120"></label></div>
+        <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
         <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
         <p class="erreur" role="alert"></p>
@@ -1656,7 +1659,7 @@
           <b>Je participe</b>
           <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" value="${esc(S.moi && !deja ? S.moi.prenom || '' : '')}"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
           <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
-          <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail <small>facultatif</small><input name="email" type="email" maxlength="120"></label></div>
+          <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email" value="${esc((S.cpt && S.cpt.email) || '')}"></label></div>
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
             ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.'
@@ -3690,7 +3693,8 @@
       } else if (type === 'benevole') {
         const missions = new FormData(f).getAll('missions');
         if (!missions.length) return echec('Choisissez au moins une mission.');
-        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
+        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
+        if (!emailValide(v.email)) return echec("L'adresse e-mail est obligatoire : vérifiez-la.");
         S.benevoleFait = await D.creerBenevole({ nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, ville: v.ville,
           missions, disponibilites: [v.evenement ? 'Événement : ' + v.evenement : 'Tous les événements', ...new FormData(f).getAll('dispo')].join(' · ').slice(0, 300), taille_tshirt: v.taille_tshirt || null });
         rendre(true);
@@ -3711,7 +3715,7 @@
       } else if (type === 'compte-creer') {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");
         if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
-        if (v.telephone && !window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
+        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le (avec l’indicatif du pays).');
         if (!v.consentement) return echec('Cochez la case d’accord pour créer le compte.');
         S.profil = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: (v.telephone || '').trim(), ville: (v.ville || '').trim() };
         stockage.ecrire('odc_profil', S.profil); stockage.ecrire('odc_vu', true);
@@ -3743,10 +3747,12 @@
         const fd = new FormData(f); const p2 = Object.fromEntries(fd); p2.publie = fd.get('publie') === 'on'; p2.id = f.dataset.id || null;
         await D.enregistrerPoint(p2); S.adm.ptEdit = null; S.points = null; toast('Enregistré'); await admCharger();
       } else if (type === 'esp-participation') {
-        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
+        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
+        if (!emailValide(v.email)) return echec("L'adresse e-mail est obligatoire : vérifiez-la.");
         await ESP.soumettre(f, v);
       } else if (type === 'participation') {
-        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
+        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
+        if (!emailValide(v.email)) return echec("L'adresse e-mail est obligatoire : vérifiez-la (votre billet y est envoyé).");
         const e = S.evs.find((x) => x.id === S.evSel);
         // consentement : la case est obligatoire dans le formulaire ; le serveur en garde la date (033).
         const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message, consentement: !!v.consentement, lier_compte: !!S.cpt };

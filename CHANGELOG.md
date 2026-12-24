@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### E-mail et téléphone obligatoires à l'inscription (24/12)
+- Tous les formulaires d'inscription (billet d'un événement, hackathon, activité d'un espace d'organisation, bénévolat, création de compte) exigent une adresse e-mail valable et un numéro de téléphone.
+- Migration **049_email_obligatoire** : le contrôle est aussi fait par la base (enveloppes de `creer_billet`, `creer_participation`, `creer_participation_activite`, `creer_benevole`, `creer_inscription`).
+
 ### Accueil depuis la liste des inscrits (24/12)
 - Espace organisateur, onglet Inscrits : boutons « Faire entrer » / « Annuler l'entrée » et « Bloquer le billet » / « Débloquer le billet » à droite de chaque inscription (responsable et administrateur).
 - Un billet bloqué est refusé au scan et à la saisie manuelle (« Billet bloqué par l'organisateur »).

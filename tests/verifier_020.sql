@@ -183,41 +183,41 @@ reset role;
 set local role anon;
 set local request.jwt.uid = '';
 do $t$ declare r text; begin
-  begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
+  begin perform public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000ac01',
       'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001'));
     raise exception 'ÉCHEC : inscription sans consentement';
   exception when others then if sqlerrm not like 'Merci d''accepter%' then raise; end if; end;
   -- inscription valide avec un e-mail bien formé : acceptée (test positif de l'e-mail)
-  r := public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
+  r := public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000ac01',
       'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001', 'email', 'awa@test.cm', 'consentement', true));
   if r is null then raise exception 'ÉCHEC : pas de référence'; end if;
-  begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
+  begin perform public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000ac01',
       'prenom', 'Awa', 'nom', 'Test', 'telephone', '690000001', 'consentement', true));
     raise exception 'ÉCHEC : doublon accepté';
   exception when others then if sqlerrm not like 'Vous êtes déjà inscrit%' then raise; end if; end;
   -- e-mail fourni mais mal formé : refusé
   foreach r in array array['awa@', 'awa.test.cm', 'awa @test.cm', 'awa@test'] loop
-    begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
+    begin perform public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000ac01',
         'prenom', 'Eva', 'nom', 'Test', 'telephone', '690000009', 'email', r, 'consentement', true));
       raise exception 'ÉCHEC : e-mail invalide accepté (%)', r;
     exception when others then if sqlerrm not like 'Adresse e-mail invalide%' then raise; end if; end;
   end loop;
   -- même numéro, autre membre de la famille : accepté
-  perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
+  perform public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000ac01',
       'prenom', 'Ben', 'nom', 'Test', 'telephone', '690000001', 'personnes', 15, 'consentement', true));
-  begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac01',
+  begin perform public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000ac01',
       'prenom', 'Cid', 'nom', 'Test', 'telephone', '690000002', 'consentement', true));
     raise exception 'ÉCHEC : quota dépassé';
   exception when others then if sqlerrm not like 'Il ne reste plus%' then raise; end if; end;
-  begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000bc01',
+  begin perform public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000bc01',
       'prenom', '  ', 'nom', 'Test', 'telephone', '690000004', 'consentement', true));
     raise exception 'ÉCHEC : prénom vide accepté';
   exception when others then if sqlerrm not like 'Champ manquant%' then raise; end if; end;
-  begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000bc01',
+  begin perform public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000bc01',
       'prenom', repeat('x', 81), 'nom', 'Test', 'telephone', '690000004', 'consentement', true));
     raise exception 'ÉCHEC : prénom trop long accepté';
   exception when others then if sqlerrm not like 'Champ trop long%' then raise; end if; end;
-  begin perform public.creer_participation_activite(jsonb_build_object('activite_id', '00000000-0000-0000-0000-00000000ac02',
+  begin perform public.creer_participation_activite(jsonb_build_object('email', 'test@exemple.be', 'activite_id', '00000000-0000-0000-0000-00000000ac02',
       'prenom', 'Cy', 'nom', 'Test', 'telephone', '690000003', 'consentement', true));
     raise exception 'ÉCHEC : inscription à une activité brouillon';
   exception when others then if sqlerrm not like 'Activité introuvable%' then raise; end if; end;

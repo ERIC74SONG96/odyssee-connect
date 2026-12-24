@@ -18,7 +18,7 @@ update public.reglages_inscriptions set ouvertes = true where id = 1;
 set local role authenticated;
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000045a1';
 do $t$ declare r jsonb; begin
-  r := public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id', '00000000-0000-0000-0000-000000450e01', 'prenom', 'Awa', 'nom', 'Quarante', 'telephone', '+32470450001', 'lier_compte', true));
+  r := public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'consentement', true, 'evenement_id', '00000000-0000-0000-0000-000000450e01', 'prenom', 'Awa', 'nom', 'Quarante', 'telephone', '+32470450001', 'lier_compte', true));
   insert into b45 values ('awa', r ->> 'reference', r ->> 'jeton');
   if (select count(*) from jsonb_array_elements(public.mes_billets())) <> 1 then raise exception 'ÉCHEC : billet non rattaché au compte'; end if;
   if public.mes_billets() -> 0 ->> 'jeton' <> r ->> 'jeton' then raise exception 'ÉCHEC : jeton du QR absent du compte'; end if;
@@ -26,7 +26,7 @@ do $t$ declare r jsonb; begin
 end $t$;
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000045a2';
 do $t$ declare r jsonb; begin
-  r := public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id', '00000000-0000-0000-0000-000000450e01', 'prenom', 'Bob', 'nom', 'Quarante', 'telephone', '+32470450002'));
+  r := public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'consentement', true, 'evenement_id', '00000000-0000-0000-0000-000000450e01', 'prenom', 'Bob', 'nom', 'Quarante', 'telephone', '+32470450002'));
   insert into b45 values ('bob', r ->> 'reference', r ->> 'jeton');
   if jsonb_array_length(public.mes_billets()) <> 0 then raise exception 'ÉCHEC : rattachement sans demande'; end if;
   -- Bob ne voit pas le billet d'Awa
@@ -36,7 +36,7 @@ reset role;
 set local role anon;
 set local request.jwt.uid = '';
 do $t$ declare r jsonb; begin
-  r := public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id', '00000000-0000-0000-0000-000000450e01', 'prenom', 'Anon', 'nom', 'Quarante', 'telephone', '+32470450003', 'lier_compte', true));
+  r := public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'consentement', true, 'evenement_id', '00000000-0000-0000-0000-000000450e01', 'prenom', 'Anon', 'nom', 'Quarante', 'telephone', '+32470450003', 'lier_compte', true));
   insert into b45 values ('anon', r ->> 'reference', r ->> 'jeton');
   begin perform public.mes_billets(); raise exception 'ÉCHEC : anon lit des billets';
   exception when others then if sqlerrm like 'ÉCHEC%' then raise; end if; end;
@@ -88,7 +88,7 @@ set local role authenticated;
 set local request.jwt.uid = '00000000-0000-0000-0000-0000000045a1';
 do $t$ declare base jsonb := '{"nom":"Quarante","prenom":"Awa","telephone":"+237690450001","email":"a@exemple.cm","sexe":"F","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237690450002","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1990-01-01","reglement":true,"reglement_version":"10km-2027-v1"}';
         r record; begin
-  select * into r from public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'lier_compte', true));
+  select * into r from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'lier_compte', true));
   if r.reference is null or r.montant is null then raise exception 'ÉCHEC : inscription mal formée'; end if;
   if jsonb_array_length(public.mes_courses()) <> 1 then raise exception 'ÉCHEC : course non rattachée'; end if;
 end $t$;
@@ -96,7 +96,7 @@ reset role;
 set local role anon;
 do $t$ declare base jsonb := '{"nom":"Quarante","prenom":"Bob","telephone":"+237690450003","email":"b@exemple.cm","sexe":"M","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237690450004","consentement":true,"consentement_version":"2026-11-25","date_naissance":"1995-01-01","reglement":true,"reglement_version":"10km-2027-v1"}';
         r record; begin
-  select * into r from public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  select * into r from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid()));
   insert into b45 values ('course-bob', r.reference, null);
 end $t$;
 reset role;

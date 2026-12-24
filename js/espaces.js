@@ -49,7 +49,7 @@ window.ODC_ESPACES = function (x) {
       <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name" value="${esc((S.profil && S.profil.prenom) || '')}"></label>
       <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc((S.profil && S.profil.nom) || '')}"></label></div>
       <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" value="${esc((S.profil && S.profil.telephone) || '')}"></label>
-      <label class="champ">E-mail <small>facultatif</small><input name="email" type="email" maxlength="120" autocomplete="email"></label>
+      <label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label>
       <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que mes coordonnées soient transmises à <b>${esc(esp.organisation.nom)}</b> pour organiser cette activité. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
       <p class="erreur" role="alert"></p>
       <button class="btn" type="submit">Confirmer mon inscription</button>

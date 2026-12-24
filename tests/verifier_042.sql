@@ -10,16 +10,16 @@ insert into public.evenements (id, rubrique, type, titre, publie, slug, organisa
 set local role anon;
 do $t$ declare b jsonb; begin
   -- 1. Sans accord : refusé, quelle que soit la forme
-  begin perform public.creer_participation(jsonb_build_object('evenement_id', '00000000-0000-0000-0000-000000420e01', 'nom', 'N', 'prenom', 'P', 'telephone', '+32470420001'));
+  begin perform public.creer_participation(jsonb_build_object('email', 'test@exemple.be', 'evenement_id', '00000000-0000-0000-0000-000000420e01', 'nom', 'N', 'prenom', 'P', 'telephone', '+32470420001'));
     raise exception 'ÉCHEC : participation sans accord';
   exception when raise_exception then if sqlerrm not like '%accord%obligatoire%' then raise; end if; end;
-  begin perform public.creer_billet(jsonb_build_object('evenement_id', '00000000-0000-0000-0000-000000420e01', 'nom', 'N', 'prenom', 'P', 'telephone', '+32470420001', 'consentement', 'non'));
+  begin perform public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'evenement_id', '00000000-0000-0000-0000-000000420e01', 'nom', 'N', 'prenom', 'P', 'telephone', '+32470420001', 'consentement', 'non'));
     raise exception 'ÉCHEC : billet sans accord';
   exception when raise_exception then if sqlerrm not like '%accord%obligatoire%' then raise; end if; end;
   -- 2. Avec accord : accepté et tracé
-  b := public.creer_billet(jsonb_build_object('evenement_id', '00000000-0000-0000-0000-000000420e01', 'nom', 'N', 'prenom', 'P', 'telephone', '+32470420001', 'consentement', true));
+  b := public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'evenement_id', '00000000-0000-0000-0000-000000420e01', 'nom', 'N', 'prenom', 'P', 'telephone', '+32470420001', 'consentement', true));
   perform set_config('t42.ref', b ->> 'reference', true); perform set_config('t42.jeton', b ->> 'jeton', true);
-  b := public.creer_billet(jsonb_build_object('evenement_id', '00000000-0000-0000-0000-000000420e02', 'nom', 'A', 'prenom', 'Q', 'telephone', '+32470420002', 'consentement', 'on'));
+  b := public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'evenement_id', '00000000-0000-0000-0000-000000420e02', 'nom', 'A', 'prenom', 'Q', 'telephone', '+32470420002', 'consentement', 'on'));
   perform set_config('t42.ref2', b ->> 'reference', true); perform set_config('t42.jeton2', b ->> 'jeton', true);
 end $t$;
 reset role;
@@ -30,7 +30,9 @@ do $t$ begin
   -- et l'enveloppe est bien celle qui exige l'accord (pas le cœur d'origine resté sous le nom public)
   if (select count(*) from pg_proc where proname = 'creer_participation') <> 1
      or (select count(*) from pg_proc where proname = '_creer_participation_coeur') <> 1
-     or (select prosrc from pg_proc where proname = 'creer_participation') not like '%_creer_participation_coeur%'
+     -- (049 ajoute une enveloppe « e-mail obligatoire » autour : _creer_participation_v048 → cœur)
+     or ((select prosrc from pg_proc where proname = 'creer_participation') not like '%_creer_participation_coeur%'
+         and (select prosrc from pg_proc where proname = '_creer_participation_v048') not like '%_creer_participation_coeur%')
     then raise exception 'ÉCHEC : état des fonctions après relance'; end if;
 end $t$;
 set local role authenticated;

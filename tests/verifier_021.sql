@@ -35,14 +35,14 @@ grant all on billets to anon, authenticated;
 set local role anon;
 set local request.jwt.uid = '';
 do $t$ declare r jsonb; v_ev uuid := (select id from public.evenements_publics() where slug = 'cmci-nouvel-an-2027'); begin
-  r := public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id', v_ev, 'prenom', 'Awa', 'nom', 'Test', 'telephone', '+32470000001', 'personnes', 3));
+  r := public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'consentement', true, 'evenement_id', v_ev, 'prenom', 'Awa', 'nom', 'Test', 'telephone', '+32470000001', 'personnes', 3));
   if r ->> 'reference' !~ '^PAR-' or length(r ->> 'jeton') <> 64 then raise exception 'ÉCHEC : billet mal formé %', r; end if;
   insert into billets values ('awa', r ->> 'reference', r ->> 'jeton');
-  r := public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id', v_ev, 'prenom', 'Bob', 'nom', 'Essai', 'telephone', '+32470000002'));
+  r := public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'consentement', true, 'evenement_id', v_ev, 'prenom', 'Bob', 'nom', 'Essai', 'telephone', '+32470000002'));
   insert into billets values ('bob', r ->> 'reference', r ->> 'jeton');
   -- Doublon refusé
   begin
-    perform public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id', v_ev, 'prenom', 'Awa', 'nom', 'Test', 'telephone', '+32470000001'));
+    perform public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'consentement', true, 'evenement_id', v_ev, 'prenom', 'Awa', 'nom', 'Test', 'telephone', '+32470000001'));
     raise exception 'ÉCHEC : double inscription acceptée';
   exception when raise_exception then if sqlerrm not like '%déjà inscrit%' then raise; end if; end;
   -- L'anonyme ne peut pas pointer
