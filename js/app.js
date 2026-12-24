@@ -54,6 +54,21 @@
   // Inscriptions (049) : e-mail et téléphone obligatoires, comme côté serveur.
   const emailValide = (x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(x || '').trim()) && String(x || '').trim().length <= 120;
   window.ODC_EMAIL_VALIDE = emailValide;
+  // QR avec sa marge blanche DANS l'image (zone calme) : en mode sombre forcé du navigateur, le fond blanc
+  // autour du QR devenait sombre et aucun scanner n'arrivait plus à le lire. Noir pur sur blanc pur.
+  function qrAvecMarge(el, texte, taille) {
+    const tmp = document.createElement('div');
+    new window.QRCode(tmp, { text: texte, width: taille, height: taille, colorDark: '#000000', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+    const src = tmp.querySelector('canvas');
+    if (!src) { el.innerHTML = ''; el.appendChild(tmp); return; }
+    const m = Math.round(taille * 0.12);
+    const cv = document.createElement('canvas'); cv.width = taille + 2 * m; cv.height = taille + 2 * m;
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(src, m, m);
+    const img = new Image(); img.src = cv.toDataURL('image/png'); img.alt = el.getAttribute('aria-label') || 'Code QR';
+    img.width = cv.width; img.height = cv.height; img.className = 'qr-img';
+    el.innerHTML = ''; el.appendChild(img);
+  }
   function toast(msg) {
     const t = document.createElement('div');
     t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
@@ -3200,7 +3215,7 @@
     }
     document.querySelectorAll('[data-qr]').forEach((el) => {
       const t = el.dataset.qr;
-      if (window.QRCode) { try { new window.QRCode(el, { text: t, width: 170, height: 170, colorDark: '#13241a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); return; } catch (e) { /* repli texte */ } }
+      if (window.QRCode) { try { qrAvecMarge(el, t, 200); return; } catch (e) { /* repli texte */ } }
       el.textContent = t.replace(/^ODC\|/, '').replace(/\|$/, ''); el.style.fontWeight = '800';
     });
     if (r === 'carte' || r === 'suivi') initCarte(r === 'suivi');
@@ -3208,7 +3223,7 @@
     if (r === 'dossard' && S.consult && S.consult.statut === 'paye') {
       const el = document.getElementById('qr');
       if (el && window.QRCode) {
-        try { new window.QRCode(el, { text: `ODC|${S.consult.reference}|${S.consult.dossard}`, width: 170, height: 170, colorDark: '#13241a', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); }
+        try { qrAvecMarge(el, `ODC|${S.consult.reference}|${S.consult.dossard}`, 200); }
         catch (e) { el.textContent = S.consult.reference; }
       } else if (el) { el.textContent = S.consult.reference; el.style.fontWeight = '800'; }
     }
