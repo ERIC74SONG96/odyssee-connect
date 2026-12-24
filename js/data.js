@@ -48,14 +48,21 @@
     });
     async function rpc(nom, args) {
       const { data, error } = await sb.rpc(nom, args);
-      if (error) throw erreur(nettoie(error.message));
+      if (error) {
+        // « permission denied » sans session = session fermée ou expirée ; avec session = vrai refus de droits.
+        if (/permission denied for function/i.test(error.message || '')) {
+          const { data: ses } = await sb.auth.getSession().catch(() => ({ data: null }));
+          if (!(ses && ses.session)) throw erreur('Votre session a expiré : déconnectez-vous puis reconnectez-vous.');
+        }
+        throw erreur(nettoie(error.message));
+      }
       return data;
     }
     function nettoie(m) {
       if (!m) return 'Une erreur est survenue. Réessayez.';
       if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Connexion impossible. Vérifiez votre réseau et réessayez.';
       // Appel parti sans session valide (session fermée ailleurs ou expirée) : on le dit clairement.
-      if (/permission denied for function|JWT expired|invalid JWT/i.test(m)) return 'Votre session a expiré : déconnectez-vous puis reconnectez-vous.';
+      if (/JWT expired|invalid JWT/i.test(m)) return 'Votre session a expiré : déconnectez-vous puis reconnectez-vous.';
       return m.replace(/^.*?ERROR:\s*/, '');
     }
     // Double authentification « fraîche » (step-up) avant d'ajouter ou de retirer un membre d'équipe.
@@ -143,7 +150,7 @@
         }
         const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Odyssée ' + Date.now() });
         if (error || !data) throw erreur('Activation impossible pour le moment : ' + nettoie(error && error.message));
-        return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri };
+        return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret, uri: /^otpauth:\/\//.test(data.totp.uri || '') ? data.totp.uri : null };
       },
       activerMfaFin: async (id, code) => {
         const c = String(code || '').replace(/\s/g, '');

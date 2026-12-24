@@ -3625,8 +3625,8 @@
       fond.innerHTML = `<form class="mfa-boite carte pile" role="dialog" aria-modal="true" aria-labelledby="mfa-titre" novalidate>
         <b id="mfa-titre">Activer la double authentification</b>
         <p class="note" style="margin:0">Une seule fois pour ce compte. Dans Google Authenticator, Microsoft Authenticator ou une application semblable : ajoutez un compte, scannez ce code (ou copiez la clé), puis entrez le code à 6 chiffres affiché.</p>
-        ${f.qr ? `<img class="mfa-qr" alt="QR code à scanner avec l'application d'authentification" src="${esc(f.qr)}">` : ''}
-        ${f.uri ? `<a class="btn contour petit" href="${esc(f.uri)}">Ouvrir l'application d'authentification (sur ce téléphone)</a>` : ''}
+        ${/^data:image\//.test(f.qr || '') ? `<img class="mfa-qr" alt="QR code à scanner avec l'application d'authentification" src="${esc(f.qr)}">` : ''}
+        ${/^otpauth:\/\//.test(f.uri || '') ? `<a class="btn contour petit" href="${esc(f.uri)}">Ouvrir l'application d'authentification (sur ce téléphone)</a>` : ''}
         <label class="champ">Clé à copier si vous ne pouvez pas scanner<input readonly value="${esc(f.secret || '')}" onclick="this.select()"></label>
         <label class="champ">Code à 6 chiffres<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
         <p class="erreur" role="alert" hidden></p>
