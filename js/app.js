@@ -1063,8 +1063,54 @@
     expire: ['ko', 'Billet expiré : l\'événement est terminé'],
     desactive: ['ko', 'Billet bloqué par l\'organisateur'],
     verification: ['ko', 'Vérification refusée : référence ou chiffres du téléphone incorrects'],
-    bloque: ['ko', 'Trop d\'essais pour cette référence : demandez le QR code ou réessayez dans 15 minutes']
+    bloque: ['ko', 'Trop d\'essais pour cette référence : demandez le QR code ou réessayez dans 15 minutes'],
+    hors_ligne: ['attente', 'Pas de réseau : billet gardé, vérifié dès le retour du réseau'],
+    hors_ligne_deja: ['deja', 'Déjà scanné (pas de réseau)']
   };
+  // ---------- Scan sans réseau (revue 2, n°26) ----------
+  // Si le réseau tombe à l'entrée, les QR codes de billet sont gardés sur le téléphone (file d'attente)
+  // et la personne entre ; ils sont envoyés au serveur dès le retour du réseau. Les refus éventuels
+  // (billet invalide, déjà utilisé ailleurs…) sont alors affichés à l'agent. La saisie manuelle
+  // (référence + 4 chiffres) exige le réseau : elle n'est pas mise en file.
+  const FILE_PT = 'odc_pt_file';
+  const RX_BILLET = /^ODC\|B\|[0-9a-f]{64}\|?$/;
+  const RX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const fileLire = () => { const f = stockage.lire(FILE_PT); return (Array.isArray(f) ? f : []).filter((x) => x && typeof x.code === 'string' && RX_BILLET.test(x.code) && typeof x.ev === 'string' && (RX_UUID.test(x.ev) || D.mode === 'demo')); };
+  const reseauKo = (e) => (typeof navigator !== 'undefined' && navigator.onLine === false) || /Connexion impossible|Failed to fetch|NetworkError|network|réseau/i.test(String((e && e.message) || ''));
+  let fileEnCours = false;
+  // Envoi seulement depuis l'écran d'accueil de CET événement, compte d'accueil connecté : un billet
+  // n'est jamais rejoué pour un autre événement. Une erreur (réseau ou serveur) garde le billet en file.
+  async function envoyerFile() {
+    if (fileEnCours || !S.pointeur || !S.ptEv || ongletEv() !== 'pointage') return;
+    const ev = S.ptEv; if (!fileLire().some((x) => x.ev === ev)) return;
+    fileEnCours = true; const refus = []; let ok = 0; S.ptFileErreur = null;
+    try {
+      for (;;) {
+        const x = fileLire().find((y) => y.ev === ev); if (!x || S.ptEv !== ev) break;
+        let r;
+        try { r = await D.pointerBillet(x.code, x.ev, null); }
+        catch (e) { if (!reseauKo(e)) S.ptFileErreur = e.utilisateur ? e.message : 'Envoi des billets en attente impossible pour le moment : nouvel essai automatique.'; break; }
+        stockage.ecrire(FILE_PT, fileLire().filter((y) => !(y.code === x.code && y.ev === x.ev)));
+        if (r.resultat === 'accepte') ok++; else refus.push(Object.assign({ le: x.le }, r));
+      }
+    } finally { fileEnCours = false; }
+    if (S.ptFileErreur) { const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
+    if (ok || refus.length) {
+      S.ptFileRefus = refus.concat(S.ptFileRefus || []).slice(0, 20);
+      toast(`Réseau revenu : ${ok} entrée${ok > 1 ? 's' : ''} enregistrée${ok > 1 ? 's' : ''}${refus.length ? `, ${refus.length} refus à vérifier` : ''}`);
+      if (S.evContext && S.ptEv === S.evContext.id) { try { S.ptResume = await D.pointageResume(S.evContext.id); } catch (e) { /* plus tard */ } }
+      if (ongletEv() === 'pointage') { const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); const c = document.getElementById('pt-compteurs'); if (c) c.innerHTML = compteursPointage(); }
+    }
+  }
+  function htmlFile() {
+    const f = S.evContext ? fileLire().filter((x) => x.ev === S.evContext.id) : [];
+    const rf = S.ptFileRefus || [];
+    return `${S.ptFileErreur && f.length ? `<div class="info r">${I.info}<span>${esc(S.ptFileErreur)}</span></div>` : ''}${f.length ? `<div class="info j">${I.info}<span><b>${f.length} billet${f.length > 1 ? 's' : ''} scanné${f.length > 1 ? 's' : ''} sans réseau</b>, envoyé${f.length > 1 ? 's' : ''} automatiquement au retour du réseau. Gardez l'application ouverte.</span></div>` : ''}
+      ${rf.length ? `<div class="carte pile" style="gap:6px;border-color:#b3261e"><b style="color:#b3261e">Refusés après coup (scannés sans réseau)</b>${rf.map((r) => `<div class="org-ligne"><span>${esc((RES_PT[r.resultat] || RES_PT.invalide)[1])}${r.prenom ? ' · ' + esc(r.prenom) + ' ' + esc(r.initiale || '') + '.' : ''}</span><span class="note">${r.le ? esc(new Date(r.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })) : ''}</span></div>`).join('')}
+        <button class="lien" type="button" data-action="pt-file-vu">Effacer cette liste</button></div>` : ''}`;
+  }
+  window.addEventListener('online', () => { envoyerFile(); });
+  setInterval(() => { if (fileLire().length && navigator.onLine !== false) envoyerFile(); }, 20000);
   function surPointage(texte, tel4) {
     // Le scanner se relance seul après un résultat : si le même QR est encore devant la caméra,
     // on ne le renvoie pas au serveur (sinon « Accepté » est aussitôt remplacé par « Déjà entré »).
@@ -1088,8 +1134,16 @@
       try { const res = await D.pointageResume(ev.id); if (S.ptEv === ev.id) S.ptResume = res; } catch (e) { /* compteurs plus tard */ }
     } catch (e) {
       if (S.ptEv !== ev.id) return;   // erreur tardive d'un autre événement : rien à afficher ici
-      S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' };
+      const code = String(texte || '').trim();
+      if (!tel4 && reseauKo(e) && RX_BILLET.test(code)) {
+        const f = fileLire(); const deja = f.some((x) => x.code === code && x.ev === ev.id);
+        if (!deja) { f.push({ code, ev: ev.id, le: new Date().toISOString() }); stockage.ecrire(FILE_PT, f.slice(-500)); }
+        S.ptDernier = { resultat: deja ? 'hors_ligne_deja' : 'hors_ligne' };
+        if (navigator.vibrate) { try { navigator.vibrate(deja ? [90, 60, 90] : 150); } catch (x) { /* sans vibreur */ } }
+        const zf = document.getElementById('pt-file'); if (zf) zf.innerHTML = htmlFile();
+      } else S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' };
     }
+    if (fileLire().length) envoyerFile();
     if (S.ptEv !== ev.id) return;
     const z = document.getElementById('pt-res'); if (z) z.innerHTML = resultatPointage();
     const c = document.getElementById('pt-compteurs'); if (c) c.innerHTML = compteursPointage();
@@ -1137,10 +1191,12 @@
         <div class="pad pile"><div class="info r">${I.info}<span>Ce compte n'a pas accès à l'accueil de cet événement. Demandez à l'organisateur de vous ajouter comme « scanner ».</span></div>
         <button class="btn contour" data-action="pt-deconnexion">Changer de compte</button></div>`;
     }
+    if (fileLire().some((x) => x.ev === e.id)) setTimeout(envoyerFile, 500);
     return `${entete('Accueil des invités', retourEv(e), e.titre)}
       <div class="pad pile">
         <div class="stats" id="pt-compteurs">${compteursPointage()}</div>
         <div id="pt-res" aria-live="assertive">${resultatPointage()}</div>
+        <div id="pt-file">${htmlFile()}</div>
         <div id="scan-zone" data-mode="pointage">${boutonPointage()}</div>
         <form data-form="pointage-manuel" class="carte" novalidate style="gap:8px">
           <b>Pas de QR ?</b>
@@ -1150,6 +1206,8 @@
           <p class="erreur" role="alert"></p>
           <button class="btn contour" type="submit">Vérifier la référence</button>
         </form>
+        <a class="btn contour petit" href="${lienOnglet(e, 'organisateur')}">Chercher un invité par son nom (responsable)</a>
+        <span class="note" style="margin:-4px 0 0">Liste des inscrits : recherche par nom, « Faire entrer », liste d'entrée imprimable en cas de panne.</span>
         <button class="btn contour petit" data-action="pt-deconnexion">Se déconnecter</button>
       </div>`;
   }
@@ -3549,6 +3607,7 @@
       const id = b.dataset.id; const l = S.panier[id] || { qte: 0, taille: 'M' };
       l.qte = Math.max(0, Math.min(10, l.qte + Number(b.dataset.d))); S.panier[id] = l; rendreBoutique();
     }
+    else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }

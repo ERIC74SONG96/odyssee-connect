@@ -17,7 +17,7 @@
  */
 const APPLI_URL = 'https://inscription.odyssee-env.com/';
 const ORG = { contexte: null, courante: null, personnes: [], timer: null, logoDefaut: null,
-  direct: { ev: null, minuterie: null, curseur: null, arrivees: [], vus: new Set(), compteurs: null, erreur: null, maj: null } };
+  direct: { ev: null, minuterie: null, curseur: null, arrivees: [], vus: new Set(), compteurs: null, erreur: null, maj: null, refus: [], refusVus: new Set(), agents: [] } };
 const ORG_VUES = ['obord', 'odirect', 'opersonnes', 'oequipe', 'ojournal'];
 const LIB_ROLE_ORG = { owner: 'Responsable', admin: 'Administrateur', scanner: 'Accueil (scan)', lecteur: 'Lecteur', staff: "Équipe L'Odyssée" };
 const LIB_STATUT_ORG = { inscrit: 'Inscrit', present: 'Présent', absent: 'Absent', annule: 'Annulé', en_attente: 'En attente' };
@@ -162,7 +162,7 @@ async function ouvrirDirect() {
   const evs = (b.evenements || []).filter(e => e.id);
   if (!evs.length) { el('odirect-contenu').innerHTML = '<div class="vide">Aucun événement pour l\'instant.</div>'; return; }
   // Par défaut : l'événement du jour, sinon le prochain, sinon le plus récent.
-  const auj = new Date().toISOString().slice(0, 10);
+  const auj = new Date().toLocaleDateString('sv-SE');   // date du jour LOCALE (et non UTC : de minuit à 1 h, c'était encore la veille)
   const tri = evs.slice().sort((x, y) => String(x.date_debut || '').localeCompare(String(y.date_debut || '')));
   const defaut = tri.find(e => String(e.date_debut || '') >= auj) || tri[tri.length - 1];
   const d = ORG.direct;
@@ -174,11 +174,13 @@ async function ouvrirDirect() {
     </div>
     <div class="tuiles" id="odirect-tuiles"></div>
     <div class="grp-titre">Dernières arrivées</div>
-    <div id="odirect-liste" class="liste"></div>`;
+    <div id="odirect-liste" class="liste"></div>
+    <div id="odirect-refus-boite" hidden><div class="grp-titre">Refus récents</div><div id="odirect-refus" class="liste"></div></div>
+    <div id="odirect-agents-boite" hidden><div class="grp-titre">Par membre de l'accueil (24 h)</div><div id="odirect-agents" class="liste"></div></div>`;
   el('odirect-ev').onchange = () => { d.ev = el('odirect-ev').value; reinitDirect(); tickDirect(); };
   reinitDirect(); tickDirect();
 }
-function reinitDirect() { const d = ORG.direct; d.curseur = null; d.arrivees = []; d.vus = new Set(); d.compteurs = null; d.erreur = null; }
+function reinitDirect() { const d = ORG.direct; d.curseur = null; d.arrivees = []; d.vus = new Set(); d.compteurs = null; d.erreur = null; d.refus = []; d.refusVus = new Set(); d.agents = []; }
 async function tickDirect() {
   const d = ORG.direct; arreterDirect();
   if (!el('odirect-tuiles')) return;
@@ -191,8 +193,10 @@ async function tickDirect() {
       const nouvelles = (r.arrivees || []).filter(a => !d.vus.has(a.reference)).reverse();
       nouvelles.forEach(a => { d.vus.add(a.reference); d.arrivees.unshift(Object.assign({ neuf: Date.now() }, a)); });
       d.arrivees = d.arrivees.slice(0, 60);
+      (r.refus || []).filter(x => !d.refusVus.has(x.id)).reverse().forEach(x => { d.refusVus.add(x.id); d.refus.unshift(Object.assign({ neuf: Date.now() }, x)); });
+      d.refus = d.refus.slice(0, 30); d.agents = r.agents || d.agents;
     } catch (e) { d.erreur = e.message || 'connexion perdue'; }
-    rendreDirect();
+    rendreDirect(); rendreDirectSuite();
   }
   d.minuterie = setTimeout(tickDirect, DIRECT_MS);
 }
@@ -212,8 +216,20 @@ function rendreDirect() {
       <div class="av">${initiales(((a.prenom || '') + ' ' + (a.nom || '')).trim())}</div>
       <div class="info"><div class="nom">${echap(((a.prenom || '') + ' ' + (a.nom || '')).trim()) || '(sans nom)'}</div>
         <div class="sub">${echap(a.reference)}${a.personnes > 1 ? ' · ' + a.personnes + ' personnes' : ''}</div></div>
-      <div class="chiffre"><b>${echap(new Date(a.arrivee_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</b>arrivé·e</div>
+      <div class="chiffre"><b>${echap(new Date(a.arrivee_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</b>${a.agent ? 'par ' + echap(String(a.agent).split('@')[0]) : 'arrivé·e'}</div>
     </div>`).join('') : '<div class="vide">Aucune arrivée depuis l\'ouverture de cet écran. Les personnes scannées à l\'entrée apparaissent ici toutes seules.</div>';
+}
+const LIB_REFUS = { deja: 'Déjà entré', invalide: 'Billet invalide', autre_evenement: 'Billet d\'un autre événement', annule: 'Inscription annulée',
+  expire: 'Billet expiré', desactive: 'Billet bloqué', verification: 'Vérification refusée', bloque: 'Trop d\'essais' };
+function rendreDirectSuite() {
+  const d = ORG.direct; const hm = x => new Date(x).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const rb = el('odirect-refus-boite'), ab = el('odirect-agents-boite'); if (!rb || !ab) return;
+  rb.hidden = !d.refus.length; ab.hidden = !(d.agents || []).length;
+  el('odirect-refus').innerHTML = d.refus.map(r => `<div class="pers${Date.now() - r.neuf < 6000 ? ' direct-neuf' : ''}"><div class="info"><div class="nom" style="color:var(--rouge)">${echap(LIB_REFUS[r.resultat] || r.resultat)}</div>
+    <div class="sub">${echap(((r.prenom || '') + ' ' + (r.nom || '')).trim() || 'Billet inconnu')}${r.reference ? ' · ' + echap(r.reference) : ''}</div></div>
+    <div class="chiffre"><b>${echap(hm(r.le))}</b>${r.agent ? 'par ' + echap(String(r.agent).split('@')[0]) : ''}</div></div>`).join('');
+  el('odirect-agents').innerHTML = (d.agents || []).map(g => `<div class="pers"><div class="info"><div class="nom">${echap(String(g.agent).split('@')[0])}</div><div class="sub">${echap(g.agent)}</div></div>
+    <div class="chiffre"><b>${g.entrees}</b>entrée${g.entrees > 1 ? 's' : ''}${g.refus ? '<div style="margin-top:4px">' + g.refus + ' refus</div>' : ''}</div></div>`).join('');
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && el('odirect-tuiles') && !ORG.direct.minuterie) tickDirect(); });
 
