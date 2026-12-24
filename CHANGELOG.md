@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Scan : plus de « Déjà entré » juste après « Entrée autorisée » (24/12)
+- Le scanner se relance seul 2 s après un résultat : si le même QR était encore devant la caméra, il était renvoyé au serveur et « Entrée autorisée » était remplacé par « Déjà entré ». Le même code est maintenant ignoré pendant 10 s (tant qu'il reste devant la caméra).
+
 ### Scanner plus fiable (24/12)
 - Sur certains téléphones, le lecteur de QR intégré au navigateur existe mais ne trouve jamais rien : le scan restait sans réaction. Le lecteur jsQR est maintenant essayé en alternance avec lui (image réduite à 800 px, codes inversés compris).
 
