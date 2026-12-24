@@ -589,7 +589,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
             toast('Lien supprimé : il ne marche plus');
           }
           o.invitSel = null; chargerEquipe(o);
-        })().catch((err) => { o.invitErreur = err.utilisateur ? err.message : 'Action impossible pour le moment.'; })
+        })().catch((err) => { o.invitErreur = err.utilisateur ? err.message : 'Action impossible pour le moment.'; toast(o.invitErreur); })
           .finally(() => { o.invitEnCours = false; rendre(false); });
         return true;
       }
