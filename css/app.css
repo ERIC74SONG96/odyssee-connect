@@ -643,7 +643,8 @@ body.mode-ev .tabs{border-top:3px solid var(--vert)}
 
 /* Fenêtre « Double authentification » (actions sensibles de l'équipe) */
 .mfa-fond{position:fixed;inset:0;z-index:1000;background:rgba(10,20,15,.55);display:flex;align-items:center;justify-content:center;padding:18px}
-.mfa-boite{width:min(420px,100%);background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.mfa-boite{width:min(420px,100%);max-height:calc(100vh - 36px);overflow:auto;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.mfa-qr{width:180px;height:180px;align-self:center;background:#fff;padding:6px}
 
 /* =====================================================================
    Trouver un événement (#explorer) : recherche, filtres, cartes
