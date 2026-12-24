@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 10 : informations légales, pied de page, billets imprimables (24/12)
+- Nouvelles pages « À propos » (éditeur : L'Odyssée de l'environnement ASBL, BCE 1040.785.551, siège), « Confidentialité » (données, accès, prestataires, durée, droits RGPD) et « Conditions d'utilisation ».
+- Pied de page avec ces liens (accueil, événements, profil, paramètres) ; liens « Confidentialité · conditions » sous chaque case de consentement.
+- « Imprimer mon billet » sur chaque pass avec QR code (impression du seul billet).
+- Actualités vides : explication et lien vers les événements. Date de naissance : aide à la saisie.
+
 ### Lot 9 : comptes personnels (24/12)
 - Paramètres (compte connecté) : modifier son prénom, son nom, son téléphone et sa ville ; changer son mot de passe ; changer son adresse e-mail (lien de confirmation envoyé à la nouvelle adresse).
 - Création de compte : bouton « Renvoyer l'e-mail de confirmation » et explication si l'adresse a déjà un compte.

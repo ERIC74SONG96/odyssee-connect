@@ -50,7 +50,7 @@ window.ODC_ESPACES = function (x) {
       <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc((S.profil && S.profil.nom) || '')}"></label></div>
       <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" value="${esc((S.profil && S.profil.telephone) || '')}"></label>
       <label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label>
-      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que mes coordonnées soient transmises à <b>${esc(esp.organisation.nom)}</b> pour organiser cette activité. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
+      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que mes coordonnées soient transmises à <b>${esc(esp.organisation.nom)}</b> pour organiser cette activité. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
       <p class="erreur" role="alert"></p>
       <button class="btn" type="submit">Confirmer mon inscription</button>
     </form>`;
