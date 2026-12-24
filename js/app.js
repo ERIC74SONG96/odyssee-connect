@@ -972,24 +972,36 @@
       if (perime()) { flux.getTracks().forEach((t) => t.stop()); return; }
       scan = { flux, actif: false, gen };
       video.srcObject = flux; await video.play();
+      // Lecteur natif (BarcodeDetector) s'il gère vraiment les QR, ET jsQR en secours : sur certains téléphones
+      // le lecteur natif existe mais ne trouve jamais rien. Les deux sont essayés à tour de rôle.
       let detecteur = null;
-      if ('BarcodeDetector' in window) { try { detecteur = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detecteur = null; } }
-      if (!detecteur && !window.jsQR) await chargerScript('js/vendor/jsQR.js');
+      if ('BarcodeDetector' in window) {
+        try {
+          const formats = window.BarcodeDetector.getSupportedFormats ? await window.BarcodeDetector.getSupportedFormats() : ['qr_code'];
+          if (formats.includes('qr_code')) detecteur = new window.BarcodeDetector({ formats: ['qr_code'] });
+        } catch (e) { detecteur = null; }
+      }
+      if (!window.jsQR) { try { await chargerScript('js/vendor/jsQR.js'); } catch (e) { /* lecteur natif seul */ } }
       const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (perime() || !scan || scan.flux !== flux) { flux.getTracks().forEach((t) => t.stop()); if (scan && scan.flux === flux) scan = null; return; }
       scan.actif = true;
+      let tour = 0;
       const boucle = async () => {
         if (!scan || !scan.actif) return;
-        let texte = null;
-        try {
-          if (detecteur) { const r = await detecteur.detect(video); if (r.length) texte = r[0].rawValue; }
-          else if (video.videoWidth) {
-            canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.drawImage(video, 0, 0);
-            const img = ctx.getImageData(0, 0, canvas.width, canvas.height); const r = window.jsQR(img.data, img.width, img.height); if (r) texte = r.data;
-          }
-        } catch (e) { /* image suivante */ }
+        let texte = null; tour++;
+        if (detecteur) { try { const r = await detecteur.detect(video); if (r.length) texte = r[0].rawValue; } catch (e) { /* image suivante */ } }
+        // jsQR : à chaque image sans lecteur natif, une image sur deux sinon ; image réduite (≤ 800 px) pour rester rapide.
+        if (!texte && window.jsQR && video.videoWidth && (!detecteur || tour % 2 === 0)) {
+          try {
+            const k = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
+            canvas.width = Math.round(video.videoWidth * k); canvas.height = Math.round(video.videoHeight * k);
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' }); if (r) texte = r.data;
+          } catch (e) { /* image suivante */ }
+        }
         if (texte) { cb(texte); return; }
-        setTimeout(boucle, 250);
+        setTimeout(boucle, 200);
       };
       boucle();
     } catch (e) {
