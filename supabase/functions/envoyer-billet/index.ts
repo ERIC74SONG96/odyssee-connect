@@ -6,7 +6,8 @@
 // Règles :
 //  - la preuve du billet (référence + jeton) est vérifiée par la base (_billet_pour_email, 047),
 //    qui fournit aussi l'adresse : elle vient de l'inscription, jamais de l'appelant ;
-//  - limites anti-spam en base (60 s entre envois, 5 par billet, 10 billets par adresse en 24 h) ;
+//  - limites anti-spam en base (60 s entre envois, 5 par billet, 3 billets par adresse en 24 h,
+//    10 envois par heure et par IP, 500 par jour au total), décisions sérialisées par verrous ;
 //  - envoi par l'API Resend (secret RESEND_API_KEY), expéditeur fixé ici (secret BILLET_FROM possible) ;
 //  - le jeton n'est ni journalisé ni renvoyé ; seul le lien envoyé à la personne le contient.
 
@@ -37,7 +38,9 @@ Deno.serve(async (req) => {
   if (!cle) return json({ ok: false, raison: 'non_configure' });
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: b, error } = await admin.rpc('_billet_pour_email', { p_reference: reference, p_jeton: jeton });
+  // IP de l'appelant (limite par IP en base, stockée seulement sous forme d'empreinte).
+  const ip = (req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0] || '').trim().slice(0, 64) || null;
+  const { data: b, error } = await admin.rpc('_billet_pour_email', { p_reference: reference, p_jeton: jeton, p_ip: ip });
   if (error) { console.error('envoyer-billet : base', error.message); return json({ ok: false, raison: 'indisponible' }); }
   if (!b || b.ok !== true) return json({ ok: false, raison: (b && b.raison) || 'invalide' });
 

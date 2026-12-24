@@ -58,6 +58,7 @@ if [ "${ODC_BASE_DE_TEST:-}" = "oui" ]; then
   tests/verifier_038_concurrence.sh
   tests/verifier_039_concurrence.sh
   tests/verifier_041_concurrence.sh
+  tests/verifier_047_concurrence.sh
 else
   echo "Test de concurrence ignoré : il ne tourne que sur une base de test (ODC_BASE_DE_TEST=oui)."
 fi
