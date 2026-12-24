@@ -288,11 +288,20 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       ${lignes.length < l.total ? `<p class="note" style="margin:0">${esc(lignes.length)} affichées sur ${esc(l.total)}. L'export contient toutes les inscriptions.</p>` : ''}
       ${lignes.length ? lignes.map((p) => {
         const st = p.statut === 'annule' ? 'annule' : p.arrivee_le ? 'present' : 'inscrit';
+        const enCours = o.entreeEnCours === p.reference;
+        // Accueil direct depuis la liste (048) : faire entrer / annuler l'entrée, bloquer / débloquer le billet.
+        const actions = peutEcrire() && p.statut !== 'annule' ? `<span class="org-entree">
+            ${p.arrivee_le
+              ? `<button class="btn contour petit" type="button" data-action="org-entree" data-ref="${esc(p.reference)}" data-v="0"${enCours ? ' disabled' : ''}>Annuler l'entrée</button>`
+              : `<button class="btn petit" type="button" data-action="org-entree" data-ref="${esc(p.reference)}" data-v="1"${enCours || p.bloque ? ' disabled' : ''}>Faire entrer</button>`}
+            <button class="btn ${p.bloque ? 'j' : 'contour'} petit" type="button" data-action="org-bloquer" data-ref="${esc(p.reference)}" data-v="${p.bloque ? '0' : '1'}"${enCours ? ' disabled' : ''}>${p.bloque ? 'Débloquer le billet' : 'Bloquer le billet'}</button>
+          </span>` : '';
         return `<article class="carte pile org-inscrit" style="gap:4px">
           <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
             <b>${esc(p.prenom)} ${esc(p.nom)}${p.personnes > 1 ? ` <span class="note">+${esc(p.personnes - 1)}</span>` : ''}</b>
-            <span class="org-badge ${st}">${st === 'present' ? 'Présent ' + esc(heure(p.arrivee_le)) : esc(STATUTS[st])}</span>
+            <span style="display:flex;gap:6px;align-items:baseline">${p.bloque ? '<span class="org-badge annule">Billet bloqué</span>' : ''}<span class="org-badge ${st}">${st === 'present' ? 'Présent ' + esc(heure(p.arrivee_le)) : esc(STATUTS[st])}</span></span>
           </span>
+          ${actions}
           ${p.activite ? `<span class="note">${esc(p.activite)}</span>` : ''}
           <span class="note"><a href="tel:${esc(String(p.telephone || '').replace(/\s/g, ''))}">${esc(p.telephone)}</a>${p.email ? ` · <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''}</span>
           <span class="note">${esc(p.reference)} · inscrit le ${esc(fmtDate(p.created_at, true))}</span>
@@ -478,6 +487,21 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
         chargerSuite(o).catch((err) => toast(err.utilisateur ? err.message : 'Chargement impossible : vérifiez votre réseau.'))
           .finally(() => { o.plusEnCours = false; if (S.org === o) rendre(false); });
         return true;
+      case 'org-entree':
+      case 'org-bloquer': {
+        const ref = b.dataset.ref; const v = b.dataset.v === '1';
+        if (!ref || o.entreeEnCours) return true;
+        o.entreeEnCours = ref; o.erreur = null; rendre(false);
+        Promise.resolve(a === 'org-entree' ? D.orgMarquerEntree(o.evId, ref, v) : D.orgBloquerBillet(o.evId, ref, v))
+          .then((r) => {
+            const l = o.inscrits && o.inscrits.lignes; const x = l && l.find((y) => y.reference === ref);
+            if (x && r) { x.arrivee_le = r.arrivee_le || null; x.statut = r.statut || x.statut; x.bloque = !!r.bloque; }
+            toast(a === 'org-entree' ? (v ? 'Entrée enregistrée' : 'Entrée annulée') : (v ? 'Billet bloqué : il sera refusé au scan' : 'Billet débloqué'));
+          })
+          .catch((err) => { toast(err.utilisateur ? err.message : 'Action impossible pour le moment.'); })
+          .finally(() => { o.entreeEnCours = null; rendre(false); });
+        return true;
+      }
       case 'org-annuler-demande': case 'org-supprimer-demande': o.confirme = b.dataset.ref || b.dataset.id; rendre(false); return true;
       case 'org-annuler-non': o.confirme = null; rendre(false); return true;
       case 'org-annuler': act(() => D.orgAnnuler(o.evId, b.dataset.ref)); return true;

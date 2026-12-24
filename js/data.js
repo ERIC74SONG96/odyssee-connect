@@ -247,6 +247,8 @@
       // Chiffres agrégés seulement (aucune donnée personnelle) ; jours et heures dans le fuseau de l'organisateur.
       orgStatistiques: (evenement) => rpc('org_statistiques', { p_evenement: evenement, p_fuseau: fuseauLocal() }),
       // Par pages de 1 000 (plafond serveur) : l'espace organisateur demande les pages suivantes au besoin.
+      orgMarquerEntree: (evenement, ref, entree) => rpc('org_marquer_entree', { p_evenement: evenement, p_reference: ref, p_entree: !!entree }),
+      orgBloquerBillet: (evenement, ref, bloque) => rpc('org_bloquer_billet', { p_evenement: evenement, p_reference: ref, p_bloque: !!bloque }),
       orgInscrits: (evenement, recherche, decalage) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: Math.max(0, decalage || 0) }),
       orgAnnuler: (evenement, ref) => rpc('org_annuler_inscription', { p_evenement: evenement, p_reference: ref }),
       orgRenvoyerBillet: (evenement, ref) => rpc('org_renvoyer_billet', { p_evenement: evenement, p_reference: ref }),
@@ -928,6 +930,7 @@
         else if (manuel && p && (t4.length !== 4 || chiffres(p.telephone).slice(-4) !== t4)) { d.essais[p.id] = (d.essais[p.id] || 0) + 1; res = 'verification'; }
         else if (!p) res = autre ? 'autre_evenement' : 'invalide';
         else if (p.statut === 'annule') res = 'annule';
+        else if (p.bloque) res = 'desactive';
         else if (finBilletsDemo(d.evenements.find((x) => x.id === evenement))) res = 'expire';
         else if (p.arrivee_le) res = 'deja';
         else { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; res = 'accepte'; }
@@ -995,7 +998,24 @@
         const titre = (id) => { const a = d.activites.find((x) => x.id === id); return a ? a.titre : null; };
         const page = l.slice(Math.max(0, decalage || 0), Math.max(0, decalage || 0) + (window.ODC_PAGE_DEMO || 1000));
         return attendre({ total: l.length, lignes: page.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
-          email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null })) });
+          email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null, bloque: !!p.bloque })) });
+      },
+      orgMarquerEntree: async (evenement, ref, entree) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const p = d.participations.find((x) => x.evenement_id === evenement && x.reference === String(ref || '').toUpperCase());
+        if (!p) throw erreur('Inscription introuvable');
+        if (entree) {
+          if (p.statut === 'annule') throw erreur('Cette inscription est annulée');
+          if (p.bloque) throw erreur('Ce billet est bloqué : débloquez-le d\'abord');
+          if (!p.arrivee_le) { p.arrivee_le = new Date().toISOString(); p.statut = 'present'; }
+        } else if (p.arrivee_le) { p.arrivee_le = null; if (p.statut === 'present') p.statut = 'inscrit'; }
+        ecrire(); return attendre({ reference: p.reference, statut: p.statut, arrivee_le: p.arrivee_le || null, bloque: !!p.bloque });
+      },
+      orgBloquerBillet: async (evenement, ref, bloque) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const p = d.participations.find((x) => x.evenement_id === evenement && x.reference === String(ref || '').toUpperCase());
+        if (!p) throw erreur('Inscription introuvable');
+        p.bloque = !!bloque; ecrire(); return attendre({ reference: p.reference, statut: p.statut, arrivee_le: p.arrivee_le || null, bloque: p.bloque });
       },
       orgRenvoyerBillet: async (evenement, ref) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
