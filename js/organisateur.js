@@ -568,11 +568,14 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     if (type === 'org-inviter') {
       if (!o) return true;
       const ev = (S.evs || []).find((x) => x.id === o.evId) || S.evContext || {};
-      if (!ev.organisation_id) return echec('Événement sans organisation.'), true;
+      // La liste publique des événements ne donne que le « slug » de l'organisation : on retrouve son
+      // identifiant parmi les organisations que ce compte gère (odyris_org_contexte).
+      const orgId = ev.organisation_id || (ev.organisation_slug && D.orgIdParSlug ? await D.orgIdParSlug(ev.organisation_slug) : null);
+      if (!orgId) return echec("Organisation introuvable pour ce compte : seuls son responsable, ses administrateurs et L'Odyssée peuvent inviter."), true;
       if (!/^\d{6}$/.test(String(v.code_mfa || '').replace(/\s/g, ''))) return echec('Le code de double authentification a 6 chiffres.'), true;
       const email = String(v.email || '').trim();
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return echec("L'adresse e-mail n'est pas valide."), true;
-      const r = await D.orgInviter(ev.organisation_id, v.role, email || null, v.code_mfa);
+      const r = await D.orgInviter(orgId, v.role, email || null, v.code_mfa);
       o.invitLien = { url: location.origin + location.pathname.replace(/index\.html$/, '') + '?invitation=' + r.jeton, role: v.role, email, organisation: o.equipe && o.equipe.organisation };
       chargerEquipe(o); rendre(false); return true;
     }

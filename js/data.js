@@ -126,6 +126,11 @@
       // fonction serveur organisation-creer-acces : la clé de service ne quitte jamais le serveur.
       equipeEvenement: (evenement) => rpc('equipe_evenement', { p_evenement: evenement }),
       orgEquipe: (evenement) => rpc('org_equipe', { p_evenement: evenement }),
+      orgIdParSlug: async (slug) => {
+        const c = await rpc('odyris_org_contexte');
+        const o = ((c && c.organisations) || []).find((x) => x.slug === slug);
+        return o ? o.id : null;
+      },
       orgInviter: async (organisation, role, email, code) => { await confirmerMfa(code); return rpc('odyris_org_inviter', { p_org: organisation, p_role: role, p_email: email || null }); },
       retirerEquipe: (evenement, user) => rpc('retirer_equipe_evenement', { p_evenement: evenement, p_user: user }),
       confirmerMfa: (code) => confirmerMfa(code),
@@ -608,6 +613,7 @@
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
         lire().staff = true; lire().compteInvite = String(email || '').trim().toLowerCase(); ecrire(); return attendre(null);
       },
+      orgIdParSlug: async (slug) => { const o = (lire().organisations || []).find((x) => x.slug === slug); return attendre(o ? o.id : null); },
       orgInviter: async (organisation, role, email) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
         const b = new Uint8Array(32); crypto.getRandomValues(b); const jeton = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
