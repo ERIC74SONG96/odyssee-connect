@@ -1021,6 +1021,7 @@
     accepte: ['ok', 'Entrée autorisée'], deja: ['deja', 'Déjà entré'], invalide: ['ko', 'Pass invalide'],
     autre_evenement: ['ko', 'Pass d\'un autre événement'], annule: ['ko', 'Inscription annulée'],
     expire: ['ko', 'Billet expiré : l\'événement est terminé'],
+    desactive: ['ko', 'Billet bloqué par l\'organisateur'],
     verification: ['ko', 'Vérification refusée : référence ou chiffres du téléphone incorrects'],
     bloque: ['ko', 'Trop d\'essais pour cette référence : demandez le QR code ou réessayez dans 15 minutes']
   };
