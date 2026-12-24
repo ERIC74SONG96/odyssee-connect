@@ -76,6 +76,7 @@
   }
 
   const I = {
+    ampoule: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>',
     loupe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     retour: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
     cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
@@ -358,10 +359,10 @@
   const HUB_CATS = [
     ['tous', 'Tous', I.groupe, null, ''],
     ['webinaire', 'Webinaires', I.lecture, ['webinaire', '__enligne'], ''],
-    ['hackathon', 'Hackathons', I.appareil, ['hackathon'], ''],
+    ['hackathon', 'Hackathons', I.ampoule, ['hackathon'], ''],
     ['course', 'Marathons', I.coureur, ['course'], ''],
     ['conference', 'Conférences', I.bulle, ['conference', 'forum'], ''],
-    ['formation', 'Formations', I.chapeau, ['atelier'], 'Retrouvez aussi les guides, vidéos et quiz dans <a href="#formations">Formations</a>.']
+    ['formation', 'Ateliers', I.chapeau, ['atelier'], 'Guides, vidéos et quiz : voir la rubrique <a href="#formations">Formations</a>.']
   ];
   const HUB_MAX = 6;
   const lienEv = (e) => (e.slug ? `href="#event/${encodeURIComponent(e.slug)}"` : `href="#evenement" data-action="ouvrir-ev" data-id="${esc(e.id)}"`);
@@ -435,7 +436,9 @@
       <nav class="hub-cats" aria-label="Types d'événements">${HUB_CATS.map(([v, t, ico]) => `<button type="button" data-action="hub-cat" data-v="${v}" aria-pressed="${(S.hubCat || 'tous') === v}"><span>${ico}</span>${t}</button>`).join('')}</nav>
       <h2 class="titre" style="margin:14px 16px 2px">À la une</h2>
       <p class="note" style="margin:0 16px 8px">Notre sélection du moment. La recherche et les catégories filtrent la liste plus bas.</p>
-      <div class="une-carrousel">${hubUne()}</div>
+      <div class="une-boite"><div class="une-carrousel" id="une-carrousel" tabindex="0" aria-label="Événements à la une (faites glisser)">${hubUne()}</div>
+        <button type="button" class="une-fleche g" data-action="une-defiler" data-d="-1" aria-label="Événements précédents">‹</button>
+        <button type="button" class="une-fleche d" data-action="une-defiler" data-d="1" aria-label="Événements suivants">›</button></div>
       <div class="pad pile hub-liste" style="padding-bottom:0">
         <h2 class="titre" style="margin:6px 0 0">${esc(!S.hubCat || S.hubCat === 'tous' ? 'Tous les événements' : (HUB_CATS.find((c) => c[0] === S.hubCat) || HUB_CATS[0])[1])}</h2>
         <div id="hub-res" class="pile" aria-live="polite">${hubCatalogue()}</div>
@@ -692,7 +695,7 @@
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">Afficher</button>
       </form>`;
-    if (!S.moi || S.recherche) return `${entete('Mon dossard', 'accueil')}<div class="pad pile"><p class="note">Votre référence commence par ODY. Elle s'affiche à la fin de l'inscription.</p>${recherche}${S.moi ? '<button class="btn contour" data-action="annuler-recherche">Retour à mes inscriptions</button>' : '<a class="btn contour" href="#course">Je ne suis pas encore inscrit</a>'}</div>`;
+    if (!S.moi || S.recherche) return `${entete('Retrouver mon inscription', 'accueil')}<div class="pad pile"><p class="note">Votre référence commence par ODY. Elle s'affiche à la fin de l'inscription.</p>${recherche}${S.moi ? '<button class="btn contour" data-action="annuler-recherche">Retour à mes inscriptions</button>' : '<a class="btn contour" href="#course">Je ne suis pas encore inscrit</a>'}</div>`;
     const x = S.consult;
     if (!x) { consulterMoi().then(() => route() === 'dossard' && rendre(false)); return `${entete('Mon dossard', 'accueil')}<p class="vide">Chargement…</p>`; }
     if (x.erreur) return `${entete('Mon dossard', 'accueil')}<div class="pad pile"><div class="info r">${I.info}<span>${esc(x.erreur)}</span></div><button class="btn" data-action="recharger">Réessayer</button></div>`;
@@ -815,7 +818,7 @@
         <b>${esc(a.nom)}</b>
         <div class="p-bas"><span>${a.prix == null ? 'Prix à venir' : fcfa(a.prix)}</span>
           ${l.qte ? `<span class="qte petit-qte"><button type="button" data-action="qte" data-id="${a.id}" data-d="-1" aria-label="Retirer">−</button><output>${l.qte}</output><button type="button" data-action="qte" data-id="${a.id}" data-d="1" aria-label="Ajouter">+</button></span>`
-            : `<button type="button" class="p-panier" data-action="qte" data-id="${a.id}" data-d="1" aria-label="Ajouter ${esc(a.nom)} au panier">${I.chariot}</button>`}</div>
+            : a.prix == null ? '' : `<button type="button" class="p-panier" data-action="qte" data-id="${a.id}" data-d="1" aria-label="Ajouter ${esc(a.nom)} au panier">${I.chariot}</button>`}</div>
         ${a.tailles && l.qte ? `<div class="tailles" role="group" aria-label="Taille">${tailles.map((t) => `<button type="button" data-action="taille" data-id="${a.id}" data-t="${t}" aria-pressed="${l.taille === t}">${t}</button>`).join('')}</div>` : ''}
       </div>`;
     }).join('');
@@ -1112,7 +1115,7 @@
     if (!S.pointeur) {
       return `${entete('Accueil des invités', retourEv(e), e.titre)}
         <div class="pad pile">
-          <p class="note" style="margin:0">Réservé à l'équipe d'accueil de l'événement. Connectez-vous avec le compte que l'organisateur vous a donné.</p>
+          <p class="note" style="margin:0">Réservé à l'équipe d'accueil de l'événement. Connectez-vous avec votre compte (celui de votre invitation).</p>
           <form data-form="connexion-pointage" class="carte" novalidate>
             <label class="champ">E-mail<input name="email" type="email" required autocomplete="username"></label>
             <label class="champ">Mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label>
@@ -1326,7 +1329,7 @@
       <a class="btn" href="#explorer">${I.loupe || ''} Rechercher parmi tous les événements</a>
       <h2 class="titre-centre" style="margin:2px 0 6px">Choisissez un type d'événement</h2>
       ${typeCarte('course', 'Courses et marches vertes', 'Sport, santé et environnement', I.coureur)}
-      ${typeCarte('hackathon', 'Hackathons', 'Innovation et solutions durables', I.appareil)}
+      ${typeCarte('hackathon', 'Hackathons', 'Innovation et solutions durables', I.ampoule)}
       ${typeCarte('forum', 'Forums et conférences', 'Échanges et sensibilisation', I.groupe)}
       ${typeCarte('action', "Campagnes d'action", 'Actions terrain et engagement citoyen', I.feuille)}
       ${typeCarte('espaces', 'Espaces des organisations', 'Webinaires, ateliers, hackathons de nos partenaires', I.poignee)}
@@ -1527,7 +1530,7 @@
         <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(e.titre)}.</span>
         <button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>
         ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} »</a>` : ''}
-        <button class="btn contour" type="button" data-action="partager-ev">Autres applications</button>
+        <button class="btn contour" type="button" data-action="partager-ev">Partager ailleurs (e-mail, Messenger…)</button>
         ${off ? `<a class="btn contour" href="${esc(off.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>` : ''}
       </div>
       <div class="carte pile" style="gap:6px">
@@ -1535,8 +1538,9 @@
         ${odyssee && C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.enveloppe}</span>${esc(C.contact.email)}</a>` : ''}
         ${odyssee && C.contact && telsContact(e).length ? telsContact(e).map((t) => `<a href="tel:${esc(t.replace(/\s/g, ''))}" style="display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none"><span class="mp-ico">${I.telephone}</span>${esc(t)}</a>`).join('') : ''}
       </div>
-      ${e.slug && e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Équipe d'accueil : scanner les pass à l'entrée</a>` : ''}
-      ${e.slug ? `<a class="lien-equipe" href="${lienOnglet(e, 'organisateur')}">Espace organisateur</a>` : ''}`;
+      ${e.slug ? `<details class="acces-equipe"><summary>Vous faites partie de l'équipe de cet événement ?</summary>
+        ${e.inscription === 'participation' ? `<a class="lien-equipe" href="${lienOnglet(e, 'pointage')}">Accueil des invités : scanner les billets</a>` : ''}
+        <a class="lien-equipe" href="${lienOnglet(e, 'organisateur')}">Espace organisateur</a></details>` : ''}`;
   }
 
   // Interface dédiée d'un hackathon : héros thématisé + onglets + candidature.
@@ -1560,7 +1564,7 @@
         ['Février à avril 2027', 'Terrain, rapport et prototype'], ['24 avril 2027', 'Finale à l\'ULB : présentations, défi surprise, prix et réception']],
       candidature: { type: 'formulaire', lien: 'https://forms.cloud.microsoft/e/c7bAQcTKGP',
         texte: 'Candidature sur le formulaire officiel, jusqu\'au 15 février 2027 : votre équipe ou votre profil, votre motivation et vos disponibilités de février à avril 2027. Réponse par e-mail après la clôture.' },
-      prix: 'Prix pour les meilleures équipes et accompagnement vers l\'incubation et l\'expérimentation.'
+      prix: 'Accompagnement des meilleures équipes vers l\'incubation et l\'expérimentation.'
     },
     'yaounde-green-hackathon-2027': {
       site: 'https://www.odyssee-env.org/cameroun/hackathon-2027/',
@@ -1581,7 +1585,7 @@
         <b>L'essentiel</b>
         <span><b>Candidatures :</b> jusqu'au ${esc(o.cloture)} · gratuit</span>
         <span><b>Pour qui :</b> ${esc(o.public)}</span>
-        <span><b>Équipes :</b> 5 personnes${o.selection ? ` · ${esc(o.selection)}` : ''}. Seul·e ? Candidate quand même : l'équipe d'organisation forme les équipes.</span>
+        <span><b>Équipes :</b> 5 personnes${o.selection ? ` · ${esc(o.selection)}` : ''}. Seul ou seule ? Candidatez quand même : l'équipe d'organisation forme les équipes.</span>
         ${o.lieu ? `<span><b>Finale :</b> ${esc(o.lieu)}</span>` : ''}
         <span><b>Prix :</b> ${esc(o.prix)}</span>
         ${o.evaluation ? `<span><b>Évaluation :</b> ${esc(o.evaluation)}</span>` : ''}
@@ -1599,7 +1603,7 @@
         <b>${off ? 'Pré-inscription : rester informé (ne remplace pas la candidature officielle)' : 'Candidater au hackathon'}</b>
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
-        <div class="grille2"><label class="champ">Taille de l'équipe<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label></div>
+        <div class="grille2"><label class="champ">Taille de l'équipe <small>vous compris</small><input name="personnes" type="number" min="1" max="20" required placeholder="Ex. 4" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
         <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
         <p class="erreur" role="alert"></p>
@@ -1610,10 +1614,10 @@
     const noteOff = off ? `<p class="note" style="margin:4px 0 0"><b>Important :</b> seule la candidature officielle ci-dessus compte pour la sélection. Le formulaire ci-dessous sert à rester informé dans l'application.</p>` : '';
     const insTab = officiel + noteOff + ((e.inscription === 'externe' && e.lien)
       ? `<div class="info">${I.info}<span>Les candidatures se font sur le formulaire officiel.</span></div><a class="btn" href="${esc(lienSur(e.lien))}" rel="noopener">Ouvrir le formulaire ${I.fleche}</a>`
-      : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>${off ? 'Pré-inscription enregistrée. N\'oublie pas d\'envoyer ta candidature officielle ci-dessus.' : 'Candidature envoyée ! L\'équipe te recontacte.'}</span></div>` : form));
+      : (S.partFaite === e.id ? `<div class="info">${I.ok}<span>${off ? 'Pré-inscription enregistrée. N\'oubliez pas d\'envoyer votre candidature officielle ci-dessus.' : 'Candidature envoyée ! L\'équipe vous recontacte.'}</span></div>` : form));
     const contenu = {
       presentation: `${e.resume ? `<p style="margin:0 0 8px">${esc(e.resume)}</p>` : ''}${!e.resume || !off || !off.accroche ? `<p style="margin:0">${texteAccroche(off)}</p>` : ''}${e.description ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(e.description)}</p>` : ''}${infosOfficielles(off)}`,
-      equipes: `<p style="margin:0">Des équipes de <b>5 personnes</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>${off ? `<p style="margin:8px 0 0"><b>Pour qui :</b> ${esc(off.public)}.</p>` : ''}`,
+      equipes: `<p style="margin:0">Des équipes de <b>5 personnes</b>, idéalement de disciplines différentes. Seul ou seule ? Candidatez quand même : nous vous aidons à trouver une équipe.</p>${off ? `<p style="margin:8px 0 0"><b>Pour qui :</b> ${esc(off.public)}.</p>` : ''}`,
       defis: `<p style="margin:0">${texteDefi(off)}</p>`,
       finale: `<p style="margin:0 0 8px">${texteFinale(off)}</p>
         <div class="carte pile" style="gap:6px"><span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(quand(e))}</span></span>${lieu ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(lieu)}</span></span>` : ''}</div>`,
@@ -1652,7 +1656,7 @@
           </div>`,
         communaute: () => `${entete('Communauté', retourEv(e), e.titre)}
           <div class="pad pile">
-            <div class="carte pile" style="gap:6px"><b>Les équipes</b><p style="margin:0">Des équipes de <b>5 personnes</b>, idéalement de disciplines différentes. Seul·e ? Candidate quand même : on t'aide à trouver une équipe.</p>${off ? `<p style="margin:0"><b>Pour qui :</b> ${esc(off.public)}.</p>` : ''}</div>
+            <div class="carte pile" style="gap:6px"><b>Les équipes</b><p style="margin:0">Des équipes de <b>5 personnes</b>, idéalement de disciplines différentes. Seul ou seule ? Candidatez quand même : nous vous aidons à trouver une équipe.</p>${off ? `<p style="margin:0"><b>Pour qui :</b> ${esc(off.public)}.</p>` : ''}</div>
             ${communauteEv(e, off)}
           </div>`,
         pass: () => `${entete('Mon pass', retourEv(e), e.titre)}
@@ -1861,7 +1865,7 @@
       ${[['fil', "Fil d'actualité", 'Les photos des membres : collectes, plantations, événements', I.appareil],
          ['carte', 'Carte', 'Les événements, actions et points de collecte autour de vous', I.carteIco],
          ['ambassadeurs', 'Ambassadeurs Odyssée', 'Représenter Odyssée dans votre ville ou votre école', I.groupe],
-         ['benevoles', 'Bénévolat', 'Aider pendant la course et les actions', I.coeur],
+         ['benevoles', 'Bénévolat', 'Aider lors des événements et des actions', I.coeur],
          ['groupes', 'Groupes locaux', 'Échanger avec les membres près de chez vous', I.lieu],
          ['projet', 'Proposer un projet', 'Une idée d’action ? Présentez-la à l’équipe', I.feuille],
          ['partenariat', 'Devenir partenaire', 'Entreprises et institutions : soutenir Odyssée', I.poignee]]
@@ -1914,8 +1918,8 @@
     return `${entete('Groupes locaux', 'communaute')}
       <div class="pad pile">
         ${!S.groupes ? attente('groupes') : l.length ? l.map((g) => `<div class="carte pile" style="gap:6px"><span class="note">${esc(g.ville)}</span><b>${esc(g.nom)}</b>${g.description ? `<span class="note">${esc(g.description)}</span>` : ''}${g.lien ? `<a class="btn petit" href="${esc(lienSur(g.lien))}" rel="noopener" style="align-self:flex-start">Rejoindre le groupe</a>` : ''}</div>`).join('')
-          : `<p class="vide">Les groupes locaux seront annoncés ici.</p><a class="btn contour" href="#ambassadeurs">Lancer un groupe dans ma ville</a>`}
-        <div class="info">${I.info}<span>Les forums de discussion arriveront dans une prochaine version. En attendant, les groupes locaux servent de lieu d'échange.</span></div>
+          : `<p class="vide">Les groupes locaux seront annoncés ici.</p><a class="btn contour" href="#ambassadeurs">Devenir ambassadeur et lancer un groupe</a>`}
+        <div class="info">${I.info}<span>Les groupes locaux rassemblent les personnes d'une même ville autour des actions de L'Odyssée. Pour en lancer un, devenez ambassadeur : nous vous accompagnons.</span></div>
       </div>`;
   };
 
@@ -2068,7 +2072,7 @@
     ];
     return `<div class="profil-tete">${entete('Mon profil', 'accueil')}<svg class="profil-vague" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 H390 V18 C300 42 90 42 0 18 Z" fill="#0b4d2c"/></svg></div>
       <div class="profil-id">
-        <label class="avatar2" title="Changer ma photo">${photo ? `<img src="${esc(photo)}" alt="Ma photo">` : `<span>${esc(prenom ? prenom.charAt(0).toUpperCase() : '?')}</span>`}
+        <label class="avatar2" title="Changer ma photo">${photo ? `<img src="${esc(photo)}" alt="Ma photo">` : `<span>${prenom ? esc(prenom.charAt(0).toUpperCase()) : I.appareil}</span>`}
           <span class="crayon">${I.crayon}</span><input type="file" accept="image/*" data-photo hidden></label>
         <b>${prenom ? esc((nom ? nom + ' ' : '') + prenom) : 'Bienvenue'}</b>
         <span>${S.cpt ? esc(S.cpt.email) : S.profil || S.mes.length || S.parts.length ? 'Profil gardé sur ce téléphone · <a href="#connexion">se connecter</a>' : '<a href="#compte">Créer mon compte</a> · <a href="#connexion">Se connecter</a>'}</span>
@@ -2133,11 +2137,11 @@
 
   V.parametres = () => `${entete('Paramètres', 'profil')}
     <div class="pad pile">
-      ${S.profil ? `<a class="carte lien-carte" href="#compte"><span class="pile" style="gap:2px"><b>Modifier mon compte</b><span class="note">${esc(S.profil.prenom)} ${esc(S.profil.nom)} · ${esc(S.profil.telephone)}</span></span><span>Modifier</span></a>` : '<a class="btn j" href="#compte">Créer mon compte</a>'}
+      ${S.profil ? `<a class="carte lien-carte" href="#compte"><span class="pile" style="gap:2px"><b>Modifier mon compte</b><span class="note">${esc(S.profil.prenom)} ${esc(S.profil.nom)} · ${esc(S.profil.telephone)}</span></span><span>Modifier</span></a>` : '<div class="grille2"><a class="btn j" href="#compte">Créer mon compte</a><a class="btn contour" href="#connexion">Se connecter</a></div>'}
       ${S.cpt ? `<div class="carte pile" style="gap:8px"><b>Mon compte</b><span class="note">Connecté avec ${esc(S.cpt.email)}. Supprimer le compte efface votre profil ; vos inscriptions restent valables mais ne sont plus rattachées à un compte.</span>
         <button class="btn ${S.cptSuppr ? 'rouge' : 'contour'} petit" style="align-self:flex-start" type="button" data-action="compte-supprimer">${S.cptSuppr ? 'Confirmer : supprimer définitivement mon compte' : 'Supprimer mon compte'}</button></div>` : ''}
       <div class="carte pile" style="gap:8px"><b>Mes données</b>
-        <span class="note">Votre compte, vos inscriptions et vos badges sont gardés sur ce téléphone. La connexion depuis un autre appareil arrivera dans une prochaine version.</span>
+        <span class="note">${S.cpt ? 'Vos inscriptions et vos billets suivent votre compte sur tous vos appareils. Une copie est aussi gardée sur ce téléphone.' : 'Vos inscriptions, billets et badges sont gardés sur ce téléphone. Créez un compte ou connectez-vous pour les retrouver sur vos autres appareils.'}</span>
         <button class="btn contour petit" style="align-self:flex-start" data-action="effacer-local">Effacer mes données de ce téléphone</button></div>
       <a class="lien-equipe" href="#admin">Espace organisateurs</a>
     </div>`;
@@ -3126,6 +3130,7 @@
 
   V.introuvable = () => `${entete('Page introuvable', 'accueil')}
     <div class="pad pile"><p class="vide" style="margin:0">Cette page n'existe pas ou plus. Le lien est peut-être incomplet.</p>
+      <form class="pile" style="gap:8px" data-pc-cherche role="search"><label class="champ">Rechercher un événement<input name="q" type="search" maxlength="80" placeholder="Nom, ville, organisation…"></label><button class="btn contour" type="submit">Rechercher</button></form>
       <a class="btn" href="#accueil">Revenir à l'accueil</a><a class="btn contour" href="#evenements">Voir les événements</a></div>`;
 
   V.rejoindre = () => (REJ ? REJ.vue() : `${entete("Rejoindre l'équipe", 'accueil')}<p class="vide">Indisponible.</p>`);
@@ -3217,11 +3222,30 @@
     return enEv;
   }
 
+  // Changement de page annoncé aux lecteurs d'écran (région discrète, hors de la zone qui change).
+  function annoncer(t) {
+    let z = document.getElementById('annonce-page');
+    if (!z) { z = document.createElement('div'); z.id = 'annonce-page'; z.className = 'sr'; z.setAttribute('aria-live', 'polite'); document.body.appendChild(z); }
+    z.textContent = ''; setTimeout(() => { z.textContent = 'Page : ' + t; }, 60);
+  }
+  // Fenêtres de double authentification : le focus reste dedans (Tab) et revient où il était à la fermeture.
+  function pieger(fond) {
+    const avant = document.activeElement;
+    fond.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const f = [...fond.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select,textarea')].filter((x) => x.offsetParent);
+      if (!f.length) return; const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    });
+    return () => { try { if (avant && avant.focus && document.contains(avant)) avant.focus(); } catch (e) { /* rien */ } };
+  }
   function rendre(haut) {
     const r = route();
     appliquerTheme(S.evContext);
     vue.innerHTML = V[r]();
     document.body.classList.toggle('plein-ecran', r === 'bienvenue');
+    const pcc = document.querySelector('.pc-compte');
+    if (pcc) { pcc.textContent = S.cpt ? 'Mon compte' : 'Se connecter'; pcc.setAttribute('href', S.cpt ? '#profil' : '#connexion'); }
     const enEv = majNav(r);
     if (!enEv) document.querySelectorAll('.tabs a').forEach((a) => {
       const groupes = { accueil: ['accueil', 'services', 'actualites', 'partenaires', 'formations', 'contenu', 'boutique', 'produits', 'fonds', 'don'],
@@ -3234,7 +3258,9 @@
     });
     const titres = { accueil: '', course: 'La course', inscription: 'Inscription', paiement: 'Paiement', dossard: 'Mon dossard', fonds: 'Fonds de solidarité', don: 'Faire un don', boutique: 'Boutique', produits: 'Produits partenaires', admin: 'Espace organisateurs', actualites: 'Actualités', benevoles: 'Bénévoles', resultats: 'Résultats', evenements: 'Événements', evenement: 'Événement', espace: S.evContext ? S.evContext.titre : 'Espace', actions: 'Actions', impact: 'Impact', communaute: 'Communauté', ambassadeurs: 'Ambassadeurs', projet: 'Proposer un projet', partenariat: 'Devenir partenaire', groupes: 'Groupes locaux', partenaires: 'Partenaires', parcours: 'Parcours', formations: 'Formations', contenu: 'Formation', profil: 'Profil', inscriptions: 'Mes inscriptions', services: 'Tous les services', bienvenue: 'Bienvenue', compte: 'Créer un compte', connexion: 'Se connecter', confirmation: 'Inscription confirmée', badges: 'Mes badges', ecoactions: 'Mes éco-actions', parametres: 'Paramètres', carte: 'Carte des événements', suivi: 'Carte du 10 KM', fil: "Fil d'actualité", publier: 'Publier une photo', motdepasse: 'Mot de passe', 'motdepasse-oubli': 'Mot de passe oublié' };
     document.title = enEv ? S.evContext.titre + ' · Odyssée Event-Connect' : (titres[r] ? titres[r] + ' · ' : '') + 'Odyssée Event-Connect';
-    if (haut) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); }
+    if (haut) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); annoncer(document.title.replace(/ · Odyssée Event-Connect$/, '') || 'Accueil'); }
+    // Liens qui ouvrent une nouvelle fenêtre : on le dit aux lecteurs d'écran.
+    vue.querySelectorAll('a[target=_blank]:not([data-nf])').forEach((a) => { a.dataset.nf = '1'; a.insertAdjacentHTML('beforeend', '<span class="sr"> (nouvelle fenêtre)</span>'); });
     apresRendu(r);
     tic();
   }
@@ -3516,6 +3542,7 @@
       const id = b.dataset.id; const l = S.panier[id] || { qte: 0, taille: 'M' };
       l.qte = Math.max(0, Math.min(10, l.qte + Number(b.dataset.d))); S.panier[id] = l; rendreBoutique();
     }
+    else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
     else if (a === 'adm-onglet') { if (scan) arreterScan(); S.adm.onglet = b.dataset.k; rendre(false); }
@@ -3603,7 +3630,8 @@
         <p class="erreur" role="alert" hidden></p>
         <div class="grille2"><button class="btn contour" type="button" data-mfa-non>Annuler</button><button class="btn" type="submit">Confirmer</button></div>
       </form>`;
-      const fin = (v) => { fond.remove(); document.removeEventListener('keydown', echap); ok(v); };
+      const rendreFocus = pieger(fond);
+      const fin = (v) => { fond.remove(); document.removeEventListener('keydown', echap); rendreFocus(); ok(v); };
       const echap = (e) => { if (e.key === 'Escape') fin(null); };
       document.addEventListener('keydown', echap);
       fond.querySelector('[data-mfa-non]').addEventListener('click', () => fin(null));
@@ -3632,7 +3660,8 @@
         <p class="erreur" role="alert" hidden></p>
         <div class="grille2"><button class="btn contour" type="button" data-mfa-non>Annuler</button><button class="btn" type="submit">Activer</button></div>
       </form>`;
-      const fin = (v) => { fond.remove(); document.removeEventListener('keydown', echap); ok(v); };
+      const rendreFocus = pieger(fond);
+      const fin = (v) => { fond.remove(); document.removeEventListener('keydown', echap); rendreFocus(); ok(v); };
       const echap = (e) => { if (e.key === 'Escape') fin(false); };
       document.addEventListener('keydown', echap);
       fond.querySelector('[data-mfa-non]').addEventListener('click', () => fin(false));
