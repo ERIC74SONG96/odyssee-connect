@@ -1731,19 +1731,65 @@
         : visioIci ? ''
         : ouvert ? `<a class="btn j" href="${lienOnglet(e, 'pass')}">${e.inscription === 'externe' ? 'Comment s\'inscrire' : e.rubrique === 'action' ? 'Je participe' : 'Je m\'inscris gratuitement'} ${I.fleche}</a>` : '';
       const sec = {
-        accueil: () => `${entete(e.titre, 'accueil', lib)}
-          <div class="pad pile ev-accueil">
-            ${e.image || HEROS[e.slug] ? `<img class="affiche-ev" src="${esc(e.image || HEROS[e.slug])}" alt="Affiche : ${esc(e.titre)}" width="1086" height="1448">` : e.inscription === 'course20km' ? `<img class="hero-course" src="images/hero-accueil.webp" alt="" width="1200" height="500">` : ''}
-            ${e.organisation_nom && e.organisation_slug !== 'odyssee' ? `<span class="note" style="margin:0">${esc(e.organisation_nom)}</span>` : ''}
-            <h2 style="margin:0;font-size:24px;line-height:1.2">${esc(e.titre)}</h2>
-            ${e.resume ? `<p style="margin:0;color:var(--doux)">${esc(e.resume)}</p>` : ''}
-            ${e.inscription === 'course20km' && !fini ? compte() : ''}
-            ${infos}
-            ${visioIci ? blocVisio(e) : ''}
-            ${e.description ? `<p style="margin:0;white-space:pre-line">${esc(e.description)}</p>` : ''}
-            ${bilanBloc}
-            ${e.slug && !fini ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : ''}
-          </div>${cta ? `<div class="barre-bas">${cta}</div>` : ''}`,
+        accueil: () => {
+          // Page d'un événement (maquette 24/12) : fil d'Ariane, titre, affiche + partage à gauche,
+          // informations à droite, barre d'inscription en bas. Uniquement des données réelles.
+          const affiche = e.image || HEROS[e.slug];
+          // Heure : celle du texte de date (« … · 20h00 ») si elle y est, sinon heure_debut ; jamais inventée.
+          const [jour, heureTexte] = String(quand(e)).split(' · ');
+          const hd = /^(\d{2}):(\d{2})/.exec(e.heure_debut || '');
+          const heure = heureTexte || (hd ? `${+hd[1]}h${hd[2]}` : '');
+          const org = e.organisation_nom && e.organisation_slug !== 'odyssee' ? e.organisation_nom : "L'Odyssée de l'environnement";
+          const retourListe = e.organisation_slug && e.organisation_slug !== 'odyssee' ? '#organisation/' + encodeURIComponent(e.organisation_slug) : '#explorer';
+          const restantes = e.places ? Math.max(0, e.places - (e.inscrits || 0)) : null;
+          const ligneContact = (String(e.description || '').split('\n').find((l) => /^\s*contact/i.test(l)) || '').replace(/^\s*contact\s*:?\s*/i, '').trim();
+          const contact = ligneContact || (!e.organisation_slug || e.organisation_slug === 'odyssee' ? telsContact(e).join(' / ') : '');
+          const description = String(e.description || '').split('\n').filter((l) => !/^\s*contact/i.test(l)).join('\n').trim();
+          const lienCarte = e.lat && e.lng ? `https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=17/${e.lat}/${e.lng}`
+            : (e.lieu || e.ville) && !enLigne ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lieuComplet(e)) : '';
+          const entree = e.inscription === 'course20km' ? ['Inscription payante', 'Voir les tarifs']
+            : e.inscription === 'participation' ? ['Entrée gratuite', 'Sur inscription']
+            : e.inscription === 'externe' ? ['Inscription', 'Sur le site de l\'événement'] : ['Entrée libre', 'Sans inscription'];
+          const urlEv = e.slug ? lienPublicEv(e) : '';
+          const partage = e.slug && !fini ? `<div class="carte ev2-partage">
+              <span class="note">Partager l'événement</span>
+              <span class="ev2-reseaux">
+                <a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(urlEv)}" target="_blank" rel="noopener" aria-label="Partager sur Facebook"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21h2.9z"/></svg></a>
+                <a href="https://twitter.com/intent/tweet?url=${encodeURIComponent(urlEv)}&text=${encodeURIComponent(e.titre)}" target="_blank" rel="noopener" aria-label="Partager sur X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg></a>
+                <a href="mailto:?subject=${encodeURIComponent(e.titre)}&body=${encodeURIComponent(e.titre + ' : ' + urlEv)}" aria-label="Partager par e-mail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
+              </span>
+              <a class="btn contour petit" href="${lienOnglet(e, 'cadre')}">Mon visuel</a>
+            </div>` : '';
+          return `${entete(e.titre, 'accueil', lib)}
+          <div class="pad ev2">
+            <nav class="ev2-fil" aria-label="Fil d'Ariane"><a class="ev2-retour" href="${retourListe}">${I.retour} Tous les événements</a><span class="note">Événements › <b>${esc(e.titre)}</b></span></nav>
+            <span class="ev2-chip">${esc(lib)}</span>
+            <h2 class="ev2-titre">${esc(e.titre)}</h2>
+            ${e.resume ? `<p class="ev2-resume">${esc(e.resume)}</p>` : ''}
+            <div class="ev2-grille">
+              <div class="ev2-gauche">
+                ${affiche ? `<figure class="ev2-affiche"><img class="affiche-ev" src="${esc(affiche)}" alt="Affiche : ${esc(e.titre)}" width="1086" height="1448"><figcaption>Affiche officielle</figcaption></figure>`
+                  : e.inscription === 'course20km' ? `<img class="hero-course" src="images/hero-accueil.webp" alt="" width="1200" height="500">` : ''}
+                ${partage}
+              </div>
+              <div class="ev2-droite">
+                <span class="ev2-org">Organisé par <b>${esc(org)}</b></span>
+                <div class="ev2-infos">
+                  <div class="carte ev2-info"><span class="ico">${I.cal}</span><span><b>${esc(jour || quand(e))}</b>${heure ? `<small>${/^(à partir|dès|de )/i.test(heure) ? esc(heure.charAt(0).toUpperCase() + heure.slice(1)) : 'Dès ' + esc(heure)}</small>` : ''}</span></div>
+                  ${e.lieu || e.ville ? `<div class="carte ev2-info"><span class="ico">${I.lieu}</span><span><b>${esc(lieuComplet(e))}</b>${lienCarte ? `<a href="${esc(lienCarte)}" target="_blank" rel="noopener">Voir sur la carte</a>` : ''}</span></div>` : ''}
+                  <div class="carte ev2-info"><span class="ico">${I.groupe}</span><span><b>${esc(entree[0])}</b><small>${esc(entree[1])}</small></span></div>
+                </div>
+                ${e.inscription === 'course20km' && !fini ? compte() : ''}
+                ${e.places ? `<div class="carte ev2-places"><span><b>${esc(e.inscrits || 0)}</b> inscrit${(e.inscrits || 0) > 1 ? 's' : ''} sur ${esc(e.places)} places</span>${!fini ? `<span class="ev2-badge${restantes <= 20 ? ' chaud' : ''}">${restantes ? esc(restantes) + ' place' + (restantes > 1 ? 's' : '') + ' restante' + (restantes > 1 ? 's' : '') : 'Complet'}</span>` : ''}</div>` : ''}
+                ${visioIci ? blocVisio(e) : ''}
+                ${description ? `<div class="carte ev2-desc"><b>À propos de l'événement</b><p>${esc(description)}</p></div>` : ''}
+                ${bilanBloc}
+                ${e.slug && !fini ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : ''}
+                ${contact ? `<div class="carte ev2-contact"><span class="ico">${I.telephone}</span><span>Contact organisateur : ${esc(contact)}</span></div>` : ''}
+              </div>
+            </div>
+          </div>${cta ? `<div class="barre-bas ev2-barre"><span class="ev2-barre-titre"><b>${esc(e.titre)}</b><small>${esc(jour || quand(e))}</small></span>${restantes !== null && !fini && restantes <= 20 ? `<span class="ev2-badge chaud">${restantes ? 'Dernières places : ' + esc(restantes) + ' restante' + (restantes > 1 ? 's' : '') : 'Complet'}</span>` : ''}${cta}</div>` : ''}`;
+        },
         programme: () => `${entete('Programme', retourEv(e), e.titre)}
           <div class="pad pile">${infos}${e.inscription === 'course20km' ? `<a class="carte lien-carte" href="#parcours"><b>Le parcours</b><span>Voir</span></a><a class="carte lien-carte" href="#suivi"><b>Carte et suivi des coureurs en direct</b><span>Voir</span></a>` : ''}${e.description ? `<div class="carte"><p style="margin:0;white-space:pre-line">${esc(e.description)}</p></div>` : '<p class="vide">Le programme détaillé sera publié bientôt.</p>'}
             ${AFFICHES_SUP[e.slug] ? `<img class="affiche-ev" src="${esc(AFFICHES_SUP[e.slug])}" alt="Affiche complémentaire : ${esc(e.titre)}" loading="lazy">` : ''}</div>`,
