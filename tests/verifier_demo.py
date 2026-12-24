@@ -1067,6 +1067,18 @@ def main():
         p14.fill("form[data-form=compte-connexion] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-connexion] input[name=mdp]", "motdepasse45")
         p14.click("form[data-form=compte-connexion] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
         retrouve = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').some(p=>p.reference==='%s' && p.jeton && p.jeton.length===64)" % ref_avant)
+        # Paramètres du compte : modifier ses informations et son mot de passe
+        p14.goto(f"{URL}#parametres"); p14.wait_for_timeout(900)
+        p14.fill("form[data-form=mon-profil] input[name=ville]", "Liège"); p14.click("form[data-form=mon-profil] button[type=submit]"); p14.wait_for_timeout(900)
+        ville_ok = p14.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); return ((d.comptes || {})['awa@exemple.be'] || {}).profil?.ville; })()") == "Liège"
+        p14.evaluate("document.querySelector('form[data-form=mon-mdp]').closest('details').open = true")
+        p14.fill("form[data-form=mon-mdp] input[name=ancien]", "motdepasse45"); p14.fill("form[data-form=mon-mdp] input[name=mdp]", "nouveau4567"); p14.fill("form[data-form=mon-mdp] input[name=mdp2]", "nouveau4567")
+        p14.evaluate("document.querySelector('form[data-form=mon-mdp]').requestSubmit()"); p14.wait_for_timeout(900)
+        mdp_ok = p14.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); return ((d.comptes || {})['awa@exemple.be'] || {}).mdp; })()") == "nouveau4567"
+        if not (ville_ok and mdp_ok):
+            echecs.append(f"compte : modification des informations ({ville_ok}) ou du mot de passe ({mdp_ok}) sans effet")
+        else:
+            print("ok  compte : informations et mot de passe modifiables dans Paramètres")
         # Déconnexion depuis l'accueil des invités : le compte et ses billets quittent aussi l'appareil
         p14.goto(f"{URL}#event/cmci-nouvel-an-2027/pointage"); p14.wait_for_timeout(1000)
         if p14.locator("form[data-form=connexion-pointage]").count():   # connexion de l'équipe d'accueil (démo)

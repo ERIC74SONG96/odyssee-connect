@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 9 : comptes personnels (24/12)
+- Paramètres (compte connecté) : modifier son prénom, son nom, son téléphone et sa ville ; changer son mot de passe ; changer son adresse e-mail (lien de confirmation envoyé à la nouvelle adresse).
+- Création de compte : bouton « Renvoyer l'e-mail de confirmation » et explication si l'adresse a déjà un compte.
+- À la connexion, les billets gardés sur le téléphone et ajoutés au compte sont annoncés.
+- « Mes inscriptions » : événements à venir d'abord (par date), puis « Événements passés ».
+
 ### Lot 7 : en-têtes de sécurité (24/12)
 - Application et Odyris : HTTPS imposé (HSTS, 6 mois), politique de contenu (CSP) qui n'autorise que le site lui-même et la base Supabase, interdiction d'affichage dans le cadre d'un autre site, permissions limitées (caméra et position seulement pour l'appli).
 - `/.well-known/security.txt` : contact pour signaler un problème de sécurité.

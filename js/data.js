@@ -66,6 +66,12 @@
       return m.replace(/^.*?ERROR:\s*/, '');
     }
     // Double authentification « fraîche » (step-up) avant d'ajouter ou de retirer un membre d'équipe.
+    async function D_verifier(ancien) {
+      const { data } = await sb.auth.getSession(); const email = data && data.session && data.session.user.email;
+      if (!email || !ancien) throw erreur('Saisissez votre mot de passe actuel.');
+      const { error } = await sb.auth.signInWithPassword({ email, password: ancien });
+      if (error) throw erreur(/rate|seconds|many/i.test(error.message) ? 'Trop de tentatives : réessayez dans quelques minutes.' : 'Mot de passe actuel incorrect.');
+    }
     async function confirmerMfa(code) {
       const c = String(code || '').replace(/\s/g, ''); if (!c) return;
       if (!/^\d{6}$/.test(c)) throw erreur('Le code de double authentification a 6 chiffres.');
@@ -108,6 +114,24 @@
         if (error) throw erreur(/confirm/i.test(error.message) ? 'Confirmez d’abord votre adresse : ouvrez le lien reçu par e-mail.' : 'Adresse ou mot de passe incorrect.');
       },
       monCompte: async () => { const { data } = await sb.auth.getSession(); if (!data || !data.session) return null; return rpc('mon_compte'); },
+      renvoyerConfirmation: async (email) => {
+        const { error } = await sb.auth.resend({ type: 'signup', email: String(email || '').trim(), options: { emailRedirectTo: location.origin + location.pathname } });
+        if (error) throw erreur(/rate|seconds/i.test(error.message) ? 'Patientez une minute avant de renvoyer l’e-mail.' : 'Envoi impossible pour le moment. Réessayez.');
+      },
+      // Changer le mot de passe ou l'adresse : le mot de passe ACTUEL est vérifié d'abord (D_verifier).
+      changerMotDePasse: async (mdp, ancien) => {
+        await D_verifier(ancien);
+        const { error } = await sb.auth.updateUser({ password: mdp });
+        if (error) throw erreur(/different|same/i.test(error.message) ? 'Choisissez un mot de passe différent de l’actuel.'
+          : /reauth|recent/i.test(error.message) ? 'Pour votre sécurité, déconnectez-vous puis reconnectez-vous avant de changer le mot de passe.'
+          : /weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : 'Changement impossible pour le moment. Réessayez.');
+      },
+      changerEmail: async (email, ancien) => {
+        await D_verifier(ancien);
+        const { error } = await sb.auth.updateUser({ email }, { emailRedirectTo: location.origin + location.pathname });
+        if (error) throw erreur(/registered|exists|already/i.test(error.message) ? 'Cette adresse est déjà utilisée par un autre compte.'
+          : /rate|seconds/i.test(error.message) ? 'Trop de demandes : réessayez dans quelques minutes.' : 'Changement impossible pour le moment. Réessayez.');
+      },
       enregistrerMonProfil: (p) => rpc('enregistrer_mon_profil', { p }),
       mesBillets: () => rpc('mes_billets'),
       mesCourses: () => rpc('mes_courses'),
@@ -625,6 +649,9 @@
         d.compteActif = k; ecrire(); return attendre();
       },
       monCompte: async () => { const d = lire(); const c = d.compteActif && (d.comptes || {})[d.compteActif]; return attendre(c ? { email: d.compteActif, profil: c.profil } : null); },
+      renvoyerConfirmation: async () => attendre(null),
+      changerMotDePasse: async (mdp, ancien) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); if (c.mdp !== ancien) throw erreur('Mot de passe actuel incorrect.'); if (c.mdp === mdp) throw erreur('Choisissez un mot de passe différent de l’actuel.'); c.mdp = mdp; ecrire(); return attendre(null); },
+      changerEmail: async (email, ancien) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); if (c.mdp !== ancien) throw erreur('Mot de passe actuel incorrect.'); return attendre(null); },
       enregistrerMonProfil: async (p) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); c.profil = { prenom: p.prenom, nom: p.nom, telephone: p.telephone || null, ville: p.ville || null }; ecrire(); return attendre(); },
       mesBillets: async () => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); return attendre(c.billets.map((b) => { const e = d.evenements.find((x) => x.id === b.evenement_id) || {}; return Object.assign({}, b, { evenement: { id: e.id, slug: e.slug, titre: e.titre, date_debut: e.date_debut } }); })); },
       mesCourses: async () => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); return attendre(c.courses.slice()); },
