@@ -303,6 +303,18 @@ def main():
         cadre_ok = page.evaluate("(() => { const c = document.getElementById('cadre-canvas'); return c && c.width === 1080 && c.height === 1920; })()")
         # Choix « Je suis invité / Je suis invitée » : mémorisé, reflété sur les boutons (soirée sans phrase propre ;
         # la soirée CMCI a sa phrase « JE SERAI LÀ ! », testée plus bas)
+        # Sans inscription : pas de visuel (réservé aux inscrits), lien « M'inscrire »
+        page.goto(f"{URL}#event/soiree-noel-amis-2026/cadre"); page.wait_for_timeout(900)
+        txt_reserve = page.inner_text("#vue")
+        if "réservé aux personnes inscrites" not in txt_reserve or page.locator("#cadre-canvas").count():
+            echecs.append(f"visuel : accessible sans inscription ({txt_reserve[:160]!r})")
+        else:
+            print("ok  visuel : réservé aux personnes inscrites à l'événement")
+        page.goto(f"{URL}#event/soiree-noel-amis-2026/pass"); page.wait_for_timeout(1200)
+        f = page.locator("form[data-form=participation]")
+        if f.count():
+            f.locator("[name=prenom]").fill("Iva"); f.locator("[name=nom]").fill("Visuel"); f.locator("[name=telephone]").fill("+32470999055"); email_si_vide(f)
+            f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); page.wait_for_timeout(1500)
         page.goto(f"{URL}#event/soiree-noel-amis-2026/cadre"); page.wait_for_timeout(900)
         page.click("button[data-action=cadre-genre][data-genre=f]"); page.wait_for_timeout(500)
         genre_ok = page.get_attribute("button[data-action=cadre-genre][data-genre=f]", "aria-checked") == "true" and page.evaluate("localStorage.getItem('odc_genre_visuel')") == '"f"'
@@ -657,6 +669,7 @@ def main():
         p6.evaluate("localStorage.removeItem('odc_parts')"); p6.reload(); p6.wait_for_timeout(1500)
         f = p6.locator("form[data-form=participation]")
         f.locator("[name=prenom]").fill("Hack"); f.locator("[name=nom]").fill("Test"); f.locator("[name=telephone]").fill("+32470999077"); email_si_vide(f)
+        if f.locator("[name=personnes]").count(): f.locator("[name=personnes]").fill("3")
         f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); p6.wait_for_timeout(1500)
         qr_h = p6.get_attribute(".qr-pass", "data-qr") if p6.locator(".qr-pass").count() else ""
         garder_h = p6.locator("text=Garder mon billet").count()
@@ -868,6 +881,11 @@ def main():
         # Bandeau contact en bas (036) : liseré doré et texte blanc présents sous la carte QR
         contact_px = p10.evaluate("""(() => { const d = document.getElementById('cadre-canvas').getContext('2d').getImageData(300, 1828, 600, 30).data;
           let blanc = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 230) blanc++; return blanc; })()""")
+        p10.goto(f"{URL}#event/soiree-noel-amis-2026/pass"); p10.wait_for_timeout(1200)
+        f10 = p10.locator("form[data-form=participation]")
+        if f10.count():
+            f10.locator("[name=prenom]").fill("Iva"); f10.locator("[name=nom]").fill("Genre"); f10.locator("[name=telephone]").fill("+32470999066"); email_si_vide(f10)
+            f10.locator("[name=consentement]").check(); f10.locator("button[type=submit]").click(); p10.wait_for_timeout(1500)
         p10.goto(f"{URL}#event/soiree-noel-amis-2026/cadre"); p10.wait_for_timeout(1500)
         genre_autre = p10.locator("button[data-action=cadre-genre]").count()
         p10.close()
