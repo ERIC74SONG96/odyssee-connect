@@ -37,10 +37,10 @@ set local role anon;
 do $t$
 declare b jsonb := '{"telephone":"+237699400001","email":"x@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699400002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1995-03-01"}';
 begin
-  perform public.creer_inscription(b || '{"nom":"Quatre","prenom":"Un"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
-  perform public.creer_inscription(b || '{"nom":"Quatre","prenom":"Deux"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || b || '{"nom":"Quatre","prenom":"Un"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || b || '{"nom":"Quatre","prenom":"Deux"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
   begin
-    perform public.creer_inscription(b || '{"nom":"Quatre","prenom":"Trois"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || b || '{"nom":"Quatre","prenom":"Trois"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
     raise exception 'ÉCHEC : 3e inscription acceptée pour 2 places';
   exception when others then if sqlerrm like 'ÉCHEC%' then raise; end if;
     if sqlerrm not like 'Complet%' then raise exception 'ÉCHEC : message inattendu (complet) : %', sqlerrm; end if; end;
@@ -60,10 +60,10 @@ do $t$
 declare b jsonb := '{"telephone":"+237699400001","email":"x@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699400002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1995-03-01"}';
 begin
   if (public.etat_public() -> 'inscriptions' ->> 'restantes')::int <> 1 then raise exception 'ÉCHEC : la place expirée n''est pas libérée'; end if;
-  perform public.creer_inscription(b || '{"nom":"Quatre","prenom":"Trois"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || b || '{"nom":"Quatre","prenom":"Trois"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
   -- La même personne qu'une inscription expirée peut se réinscrire (plus de place pour l'instant : complet)
   begin
-    perform public.creer_inscription(b || '{"nom":"Quatre","prenom":"Un"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || b || '{"nom":"Quatre","prenom":"Un"}' || jsonb_build_object('cle_envoi', gen_random_uuid()));
     raise exception 'ÉCHEC : inscription acceptée alors que c''est complet';
   exception when others then if sqlerrm like 'ÉCHEC%' then raise; end if;
     if sqlerrm not like 'Complet%' then raise exception 'ÉCHEC : la personne expirée est refusée pour un autre motif : %', sqlerrm; end if; end;
@@ -143,7 +143,7 @@ set local role anon;
 do $t$
 declare b jsonb := '{"nom":"Cinq","prenom":"Ancien","telephone":"+237699400011","email":"y@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699400012","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1988-07-07"}';
 begin
-  perform public.creer_inscription(b || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || b || jsonb_build_object('cle_envoi', gen_random_uuid()));
 end $t$;
 reset role;
 update public.inscriptions set paiement_avant = now() - interval '1 hour' where nom = 'Cinq';
@@ -152,7 +152,7 @@ do $t$
 declare b jsonb := '{"nom":"Cinq","prenom":"Ancien","telephone":"+237699400011","email":"y@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699400012","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1988-07-07"}';
   ancienne text := (select reference from public.inscriptions where nom = 'Cinq');
 begin
-  perform public.creer_inscription(b || jsonb_build_object('cle_envoi', gen_random_uuid()));
+  perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || b || jsonb_build_object('cle_envoi', gen_random_uuid()));
   begin
     perform public.declarer_paiement(ancienne, '+237699400011', 'mtn', 'TX-CINQ-ANCIEN');
     raise exception 'ÉCHEC : l''ancienne référence a pu être payée alors qu''une plus récente tient une place';

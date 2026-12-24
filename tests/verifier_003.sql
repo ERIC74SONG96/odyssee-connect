@@ -16,7 +16,7 @@ do $t$
 declare base jsonb := '{"nom":"Abena","prenom":"Marie","telephone":"+237699100001","email":"m@exemple.cm","sexe":"F","distance":"5","categorie":"etudiant","urgence_nom":"U","urgence_tel":"+237699100002","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1995-03-01"}';
 begin
   begin
-    perform public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid()));
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid()));
     raise exception 'ÉCHEC : inscription acceptée alors que les inscriptions sont fermées';
   exception when others then
     if sqlerrm like 'ÉCHEC%' then raise; end if;
@@ -24,7 +24,7 @@ begin
   end;
   -- Sans clé d'envoi : refus clair
   begin
-    perform public.creer_inscription(base);
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base);
     raise exception 'ÉCHEC : inscription sans clé d''envoi acceptée';
   exception when others then
     if sqlerrm like 'ÉCHEC%' then raise; end if;
@@ -80,12 +80,12 @@ declare
   k uuid := gen_random_uuid();
   r1 text; r2 text; r_paul text;
 begin
-  select reference into r1 from public.creer_inscription(base || jsonb_build_object('cle_envoi', k));
-  select reference into r2 from public.creer_inscription(base || jsonb_build_object('cle_envoi', k));
+  select reference into r1 from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', k));
+  select reference into r2 from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', k));
   if r1 is null or r1 <> r2 then raise exception 'ÉCHEC : envoi répété → deux références (% / %)', r1, r2; end if;
   -- Même clé et même téléphone mais données modifiées : pas de référence renvoyée en silence
   begin
-    perform public.creer_inscription(base || jsonb_build_object('cle_envoi', k, 'prenom', 'Mariette'));
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', k, 'prenom', 'Mariette'));
     raise exception 'ÉCHEC : même clé avec un autre prénom acceptée';
   exception when others then
     if sqlerrm like 'ÉCHEC%' then raise; end if;
@@ -93,29 +93,29 @@ begin
   end;
   -- Même clé avec un autre téléphone : refus
   begin
-    perform public.creer_inscription(base || jsonb_build_object('cle_envoi', k, 'telephone', '+237699100099'));
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', k, 'telephone', '+237699100099'));
     raise exception 'ÉCHEC : clé d''envoi réutilisée avec un autre téléphone';
   exception when others then if sqlerrm like 'ÉCHEC%' then raise; end if; end;
   -- 5. Même personne, nouvelle clé : refus (casse et espaces ignorés)
   begin
-    perform public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'nom', '  ABENA ', 'distance', '10'));
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'nom', '  ABENA ', 'distance', '10'));
     raise exception 'ÉCHEC : la même personne a pu s''inscrire deux fois';
   exception when others then
     if sqlerrm like 'ÉCHEC%' then raise; end if;
     if sqlerrm not like 'Cette personne est déjà inscrite%' then raise exception 'ÉCHEC : message inattendu (doublon) : %', sqlerrm; end if;
   end;
   -- 6. Deux autres personnes : le quota de 3 est atteint, la 4e est refusée
-  select reference into r_paul from public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'prenom', 'Paul', 'telephone', '+237699100003'));
-  perform public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'prenom', 'Rose', 'telephone', '+237699100004'));
+  select reference into r_paul from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'prenom', 'Paul', 'telephone', '+237699100003'));
+  perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'prenom', 'Rose', 'telephone', '+237699100004'));
   begin
-    perform public.creer_inscription(base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'prenom', 'Luc', 'telephone', '+237699100005'));
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', gen_random_uuid(), 'prenom', 'Luc', 'telephone', '+237699100005'));
     raise exception 'ÉCHEC : quota dépassé';
   exception when others then
     if sqlerrm like 'ÉCHEC%' then raise; end if;
     if sqlerrm not like 'Complet%' then raise exception 'ÉCHEC : message inattendu (quota) : %', sqlerrm; end if;
   end;
   -- … mais l'envoi répété d'une inscription déjà faite répond toujours, même complet
-  select reference into r2 from public.creer_inscription(base || jsonb_build_object('cle_envoi', k));
+  select reference into r2 from public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || base || jsonb_build_object('cle_envoi', k));
   if r2 <> r1 then raise exception 'ÉCHEC : envoi répété refusé une fois complet'; end if;
   if (public.etat_public() -> 'inscriptions' ->> 'restantes')::int <> 0 then raise exception 'ÉCHEC : places restantes mal comptées'; end if;
 
@@ -143,7 +143,7 @@ reset role;
 set local role anon;
 do $t$ begin
   begin
-    perform public.creer_inscription('{"nom":"Nkodo","prenom":"Jean","telephone":"+237699100006","email":"j@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699100007","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1988-08-08"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
+    perform public.creer_inscription('{"email":"test@exemple.be"}'::jsonb || '{"nom":"Nkodo","prenom":"Jean","telephone":"+237699100006","email":"j@exemple.cm","sexe":"M","distance":"10","categorie":"travailleur","urgence_nom":"U","urgence_tel":"+237699100007","consentement":true,"consentement_version":"2026-11-25","reglement":true,"reglement_version":"10km-2027-v1","date_naissance":"1988-08-08"}'::jsonb || jsonb_build_object('cle_envoi', gen_random_uuid()));
     raise exception 'ÉCHEC : inscription acceptée après suspension';
   exception when others then
     if sqlerrm like 'ÉCHEC%' then raise; end if;

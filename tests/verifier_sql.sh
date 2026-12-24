@@ -54,6 +54,7 @@ psql -v ON_ERROR_STOP=1 -q -f tests/verifier_045.sql
 psql -v ON_ERROR_STOP=1 -q -f tests/verifier_046.sql
 psql -v ON_ERROR_STOP=1 -q -f tests/verifier_047.sql
 psql -v ON_ERROR_STOP=1 -q -f tests/verifier_048.sql
+psql -v ON_ERROR_STOP=1 -q -f tests/verifier_049.sql
 if [ "${ODC_BASE_DE_TEST:-}" = "oui" ]; then
   tests/verifier_concurrence.sh
   tests/verifier_038_concurrence.sh

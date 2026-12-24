@@ -13,6 +13,13 @@ ECRANS = ["accueil", "services", "course", "inscription", "parcours", "resultats
           "actions", "impact", "communaute", "carte", "fil", "boutique",
           "formations", "profil", "inscriptions", "benevoles", "actualites", "admin", "event/demo-journees-innovation", "event/demo-journees-innovation/organisateur", "event/cmci-nouvel-an-2027/organisateur"]
 
+
+def email_si_vide(formulaire):
+    """Inscriptions (049) : l'e-mail est obligatoire ; on le remplit s'il est vide."""
+    champ = formulaire.locator("[name=email]")
+    if champ.count() and not champ.first.input_value():
+        champ.first.fill("test@exemple.be")
+
 def main():
     echecs = []
     with sync_playwright() as p:
@@ -272,7 +279,7 @@ def main():
             page.locator("[data-action=esp-inscrire]").first.click(); page.wait_for_timeout(300)
             f = page.locator("form[data-form=esp-participation]")
             f.locator("[name=prenom]").fill("Awa"); f.locator("[name=nom]").fill(f"Pass{i}")
-            f.locator("[name=telephone]").fill(f"+23767111000{i}"); f.locator("[name=consentement]").check()
+            f.locator("[name=telephone]").fill(f"+23767111000{i}"); email_si_vide(f); f.locator("[name=consentement]").check()
             f.locator("button[type=submit]").click(); page.wait_for_timeout(1200)
         page.goto(f"{URL}#event/demo-journees-innovation/pass"); page.reload(); page.wait_for_timeout(1800)
         n_pass = page.locator(".pass-ev").count(); n_ref = page.locator(".pass-ev .ref").count(); n_qr = page.locator(".qr-pass").count()
@@ -288,7 +295,7 @@ def main():
         erreurs.clear()
         page.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); page.reload(); page.wait_for_timeout(1500)
         f = page.locator("form[data-form=participation]")
-        f.locator("[name=prenom]").fill("Awa"); f.locator("[name=nom]").fill("Billet"); f.locator("[name=telephone]").fill("+32470999001")
+        f.locator("[name=prenom]").fill("Awa"); f.locator("[name=nom]").fill("Billet"); f.locator("[name=telephone]").fill("+32470999001"); email_si_vide(f)
         f.locator("[name=personnes]").fill("2"); f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); page.wait_for_timeout(1500)
         qr = page.get_attribute(".qr-pass", "data-qr") or ""
         page.goto(f"{URL}#event/cmci-nouvel-an-2027/cadre"); page.wait_for_timeout(900)
@@ -408,7 +415,7 @@ def main():
             page.goto(f"{URL}#event/{slug}/pass"); page.wait_for_timeout(1500)
             public_sans_lien = "meet.google.com" not in page.content()
             fp = page.locator("form[data-form=participation]")
-            fp.locator("[name=prenom]").fill("Ines"); fp.locator("[name=nom]").fill("Visio"); fp.locator("[name=telephone]").fill("+32470555001")
+            fp.locator("[name=prenom]").fill("Ines"); fp.locator("[name=nom]").fill("Visio"); fp.locator("[name=telephone]").fill("+32470555001"); email_si_vide(fp)
             fp.locator("[name=consentement]").check(); fp.locator("button[type=submit]").click(); page.wait_for_timeout(1500)
             page.goto(f"{URL}#event/{slug}"); page.wait_for_timeout(1200)
             page.click("button[data-action=rejoindre-visio]"); page.wait_for_timeout(1500)
@@ -628,7 +635,7 @@ def main():
         p6.goto(f"{URL}#event/brussels-hackathon-2027/pass"); p6.wait_for_timeout(800)
         p6.evaluate("localStorage.removeItem('odc_parts')"); p6.reload(); p6.wait_for_timeout(1500)
         f = p6.locator("form[data-form=participation]")
-        f.locator("[name=prenom]").fill("Hack"); f.locator("[name=nom]").fill("Test"); f.locator("[name=telephone]").fill("+32470999077")
+        f.locator("[name=prenom]").fill("Hack"); f.locator("[name=nom]").fill("Test"); f.locator("[name=telephone]").fill("+32470999077"); email_si_vide(f)
         f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); p6.wait_for_timeout(1500)
         qr_h = p6.get_attribute(".qr-pass", "data-qr") if p6.locator(".qr-pass").count() else ""
         garder_h = p6.locator("text=Garder mon billet").count()
@@ -654,7 +661,7 @@ def main():
         p5.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = false; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); localStorage.removeItem('odc_parts'); })()""")
         p5.reload(); p5.wait_for_timeout(1500)
         f = p5.locator("form[data-form=participation]")
-        f.locator("[name=prenom]").fill("Moussa"); f.locator("[name=nom]").fill("Perdu"); f.locator("[name=telephone]").fill("+32470999055")
+        f.locator("[name=prenom]").fill("Moussa"); f.locator("[name=nom]").fill("Perdu"); f.locator("[name=telephone]").fill("+32470999055"); email_si_vide(f)
         f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); p5.wait_for_timeout(1500)
         qr1 = p5.get_attribute(".qr-pass", "data-qr") or ""
         lien1 = p5.get_attribute("[data-action=copier-lien]", "data-lien") or ""
@@ -967,6 +974,7 @@ def main():
         p14.goto(f"{URL}#compte"); p14.wait_for_timeout(700)
         p14.fill("form[data-form=compte-creer] input[name=prenom]", "Awa"); p14.fill("form[data-form=compte-creer] input[name=nom]", "Compte")
         p14.fill("form[data-form=compte-creer] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-creer] input[name=mdp]", "motdepasse45")
+        p14.fill("form[data-form=compte-creer] input[name=telephone]", "+32470555123")
         p14.check("form[data-form=compte-creer] input[name=consentement]"); p14.click("form[data-form=compte-creer] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
         cpt_cree = "awa@exemple.be" in p14.inner_text("main")
         p14.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); p14.wait_for_timeout(1200)
