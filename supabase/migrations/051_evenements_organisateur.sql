@@ -26,6 +26,9 @@ create or replace function public._inscriptions_ouvertes() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_fin timestamptz;
 begin
+  -- Même verrou que les fonctions d'inscription (033) et que org_modifier_evenement : une date limite
+  -- ou un nombre de places modifié en même temps qu'une inscription est toujours pris en compte.
+  perform pg_advisory_xact_lock(hashtext('participation-' || new.evenement_id::text));
   select inscriptions_fin into v_fin from public.evenements where id = new.evenement_id;
   if v_fin is not null and clock_timestamp() > v_fin then
     raise exception 'Les inscriptions à cet événement sont closes';
@@ -57,6 +60,9 @@ returns void language plpgsql volatile security definer set search_path = public
 declare v_role text := public._exiger_role_evenement(p_evenement, array['owner', 'admin']);
         v_e public.evenements; v_date date; v_heure time; v_places integer; v_inscrits integer;
 begin
+  -- Verrou des inscriptions de cet événement (le même que creer_participation, 033) : le nombre d'inscrits
+  -- compté plus bas ne peut pas changer avant la fin de la modification.
+  perform pg_advisory_xact_lock(hashtext('participation-' || p_evenement::text));
   select * into v_e from public.evenements where id = p_evenement for update;
   if not found then raise exception 'Événement introuvable'; end if;
   if v_e.organisation_id is null or v_e.inscription = 'course20km' then
