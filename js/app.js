@@ -3239,14 +3239,14 @@
     </div>`;
   V.confidentialite = () => `${entete('Confidentialité', 'accueil')}
     <div class="pad pile texte-info">
-      <p>Cette page explique quelles données l'application utilise et pourquoi. Responsable du traitement : <b>${esc(ASSO.nom)}</b> (BCE ${esc(ASSO.bce)}), ${esc(ASSO.siege)}.</p>
+      <p>Cette page explique quelles données l'application utilise et pourquoi. Responsable du traitement : <b>${esc(ASSO.nom)}</b> (BCE ${esc(ASSO.bce)}), ${esc(ASSO.siege)}. Pour un événement organisé par une autre organisation (indiquée par « Organisé par »), cette organisation est responsable des données de ses inscrits ; L'Odyssée de l'environnement les héberge pour son compte dans l'application.</p>
       <h2 class="titre">Données utilisées</h2>
       <ul><li><b>Inscription à un événement</b> : prénom, nom, téléphone, e-mail, nombre de personnes, et les informations demandées par l'événement (par exemple une taille de t-shirt). Elles servent à vous inscrire, à vous envoyer votre billet et à vous accueillir.</li>
         <li><b>Compte</b> (facultatif) : adresse e-mail, mot de passe (jamais lisible par l'association), prénom, nom, téléphone, ville. Il sert à retrouver vos billets sur tous vos appareils.</li>
         <li><b>Entrée à l'événement</b> : l'heure de votre arrivée et le membre de l'équipe d'accueil qui a scanné le billet.</li>
         <li><b>Sur votre téléphone</b> : vos billets, votre profil et vos réglages sont gardés dans l'application ; « Paramètres → Effacer mes données de ce téléphone » les supprime.</li></ul>
       <h2 class="titre">Pourquoi (base légale)</h2>
-      <p>Vos inscriptions sont traitées pour exécuter ce que vous demandez (vous inscrire, vous envoyer votre billet, vous accueillir) et avec votre accord, donné en cochant la case de consentement. Vous pouvez retirer cet accord à tout moment.</p>
+      <p>Les données nécessaires à votre inscription (nom, prénom, téléphone, e-mail, nombre de personnes) sont traitées pour exécuter ce que vous demandez : vous inscrire, vous envoyer votre billet et vous accueillir. Les informations facultatives (par exemple la ville ou une photo) ne sont utilisées qu'avec votre accord, que vous pouvez retirer à tout moment sans conséquence sur votre inscription.</p>
       <h2 class="titre">Qui y a accès</h2>
       <p>L'organisateur de l'événement et son équipe voient la liste de leurs inscrits. L'équipe d'accueil ne voit ni votre téléphone ni votre e-mail. L'équipe de L'Odyssée de l'environnement y a accès pour gérer la plateforme. Les données ne sont ni vendues ni utilisées pour de la publicité.</p>
       <h2 class="titre">Prestataires</h2>
@@ -3254,7 +3254,7 @@
       <h2 class="titre">Durée de conservation</h2>
       <p>10 KM de Yaoundé : les données d'inscription sont effacées au plus tard trois mois après la course. Autres événements : les inscriptions sont gardées le temps de l'organisation de l'événement et de son suivi (présences, bilan). Un compte est gardé jusqu'à sa suppression. Vous pouvez demander l'effacement de vos données à tout moment ; certaines informations peuvent toutefois devoir être conservées plus longtemps lorsque la loi l'impose (par exemple les pièces comptables d'un paiement).</p>
       <h2 class="titre">Vos droits</h2>
-      <p>Conformément au RGPD et aux lois du pays où vous vous trouvez, vous pouvez accéder à vos données, les corriger, les faire effacer ou vous opposer à leur utilisation. Avec un compte : « Paramètres » (modifier ses informations, supprimer le compte). Sinon, écrivez à ${mailContact()}. Vous pouvez aussi introduire une réclamation auprès de l'Autorité de protection des données (Belgique) : rue de la Presse 35, 1000 Bruxelles — autoriteprotectiondonnees.be.</p>
+      <p>Conformément au RGPD et aux lois du pays où vous vous trouvez, vous pouvez accéder à vos données, les corriger, les faire effacer (sauf conservation imposée par la loi), en limiter l'utilisation et, lorsque la loi le prévoit, vous y opposer. Avec un compte : « Paramètres » (modifier ses informations, supprimer le compte). Sinon, écrivez à ${mailContact()}. Vous pouvez aussi introduire une réclamation auprès de l'Autorité de protection des données (Belgique) : rue de la Presse 35, 1000 Bruxelles — autoriteprotectiondonnees.be.</p>
       ${piedInfo()}
     </div>`;
   V.conditions = () => `${entete("Conditions d'utilisation", 'accueil')}
