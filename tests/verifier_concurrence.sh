@@ -130,7 +130,7 @@ echo "ok  annulation et déclaration simultanées (5 fois) : l'inscription finit
 ev5=$(q -c "insert into public.evenements (rubrique, type, titre, publie, date_debut, inscription, places)
             values ('evenement','soiree','Concurrence billets',true,current_date + 5,'participation',5) returning id" | tail -1)
 for i in $(seq 1 8); do
-  lancer "bil$i" "set role anon; select public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id','$ev5','prenom','B$i','nom','Concurrence',
+  lancer "bil$i" "set role anon; select public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'consentement', true, 'evenement_id','$ev5','prenom','B$i','nom','Concurrence',
       'telephone','+3247050$(printf '%04d' "$i")','personnes',2))"
 done
 wait
@@ -146,7 +146,7 @@ echo "ok  8 billets de 2 personnes pour 5 places en parallèle : 2 acceptés (4 
 # 6. Même pass scanné en même temps sur 5 téléphones : une seule entrée autorisée
 ev6=$(q -c "insert into public.evenements (rubrique, type, titre, publie, date_debut, inscription)
             values ('evenement','soiree','Concurrence scan',true,current_date + 5,'participation') returning id" | tail -1)
-jeton=$(q -c "set role anon; select public.creer_billet(jsonb_build_object('consentement', true, 'evenement_id','$ev6','prenom','S','nom','Concurrence','telephone','+32470600001')) ->> 'jeton'" | tail -1)
+jeton=$(q -c "set role anon; select public.creer_billet(jsonb_build_object('email', 'test@exemple.be', 'consentement', true, 'evenement_id','$ev6','prenom','S','nom','Concurrence','telephone','+32470600001')) ->> 'jeton'" | tail -1)
 for i in $(seq 1 5); do
   lancer "scan$i" "set role authenticated; set request.jwt.uid = '00000000-0000-0000-0000-00000000c0c0'; select public.pointer_billet('ODC|B|$jeton', '$ev6') ->> 'resultat'"
 done
