@@ -507,7 +507,7 @@
         <label class="champ">Mot de passe <small>8 caractères au moins</small><input name="mdp" required type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
         <label class="champ">Téléphone <small>avec l'indicatif du pays</small><input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …" value="${esc(P.telephone || '')}"></label>
         <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…" value="${esc(P.ville || '')}"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org).</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org). <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">Créer mon compte</button>
         <a class="btn contour" href="#connexion">J'ai déjà un compte : me connecter</a>
@@ -579,7 +579,7 @@
             <h2 class="titre-form">Mes informations</h2>
             <label class="champ ico-champ"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1">Nom *<input name="nom" required maxlength="80" autocomplete="family-name" value="${val('nom')}"></span></label>
             <label class="champ ico-champ"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1">Prénom *<input name="prenom" required maxlength="80" autocomplete="given-name" value="${val('prenom')}"></span></label>
-            <label class="champ ico-champ"><span class="i">${I.cal}</span><span class="pile" style="gap:4px;flex:1">Date de naissance *<input name="date_naissance" required type="date" max="${dateMaxNaissance()}" value="${val('date_naissance')}"></span></label>
+            <label class="champ ico-champ"><span class="i">${I.cal}</span><span class="pile" style="gap:4px;flex:1">Date de naissance * <small>jour, mois, année (touchez l'année pour la changer)</small><input name="date_naissance" required type="date" max="${dateMaxNaissance()}" value="${val('date_naissance')}"></span></label>
             <div class="champ ico-champ" role="group" aria-label="Sexe"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1"><span>Sexe *</span>
               <span class="radios" role="radiogroup" aria-label="Sexe">${[['M', 'Homme'], ['F', 'Femme']].map(([k, t]) => `<label><input type="radio" name="sexe" value="${k}" required ${D0.sexe === k ? 'checked' : ''}> ${t}</label>`).join('')}</span></span></div>
             <label class="champ ico-champ"><span class="i">${I.telephone}</span><span class="pile" style="gap:4px;flex:1">Téléphone Mobile Money *<input name="telephone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="+237 6XX XX XX XX" maxlength="20" value="${val('telephone')}"></span></label>
@@ -612,7 +612,7 @@
           <div class="tailles-ins" role="radiogroup" aria-label="Taille du t-shirt">${tailles.map((t) => `<button type="button" data-action="taille-ins" data-t="${t}" role="radio" aria-checked="${S.choix.taille === t}">${t}</button>`).join('')}</div>
           <label class="case"><input type="checkbox" name="reglement" required> <span>J'accepte le règlement de la course et je certifie être apte à la course à pied.</span></label>
           ${mineurLeJourJ((S.insData || {}).date_naissance) ? `<label class="case"><input type="checkbox" name="consentement_parental" required> <span><b>Moins de 18 ans le jour de la course :</b> un parent ou représentant légal autorise cette inscription et le traitement de ces données.</span></label>` : ''}
-          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement utilise mes données pour organiser la course (inscription, paiement, dossard, sécurité, résultats), conformément au RGPD et aux lois de protection des données du pays où je me trouve. Elles sont hébergées sur des serveurs en Europe (Supabase). Elles ne sont jamais vendues ni louées, et ne sont communiquées qu'aux prestataires techniques nécessaires (hébergement, paiement). Mes coordonnées (nom complet, téléphone, e-mail, contact d'urgence, date de naissance précise) sont effacées au plus tard trois mois après la course. Sont alors conservés : pour les résultats, mon prénom, l'initiale de mon nom, mon année de naissance, mon sexe, mon épreuve, ma catégorie, mon dossard et mon résultat ; pour la comptabilité, la référence de l'inscription, son statut, les montants payés et leurs dates. Pour consulter, corriger ou faire supprimer mes données : contact@odyssee-env.org.</span></label>
+          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement utilise mes données pour organiser la course (inscription, paiement, dossard, sécurité, résultats), conformément au RGPD et aux lois de protection des données du pays où je me trouve. Elles sont hébergées sur des serveurs en Europe (Supabase). Elles ne sont jamais vendues ni louées, et ne sont communiquées qu'aux prestataires techniques nécessaires (hébergement, paiement). Mes coordonnées (nom complet, téléphone, e-mail, contact d'urgence, date de naissance précise) sont effacées au plus tard trois mois après la course. Sont alors conservés : pour les résultats, mon prénom, l'initiale de mon nom, mon année de naissance, mon sexe, mon épreuve, ma catégorie, mon dossard et mon résultat ; pour la comptabilité, la référence de l'inscription, son statut, les montants payés et leurs dates. Pour consulter, corriger ou faire supprimer mes données : contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
           <p class="erreur" role="alert"></p>
           <div class="barre-bas" style="margin:0 -16px;bottom:72px">
             <div class="recap"><span>${esc(d.km)} · ${CAT[S.choix.categorie]}${S.choix.taille ? ' · ' + S.choix.taille : ''}</span><b data-total>${fcfa(prix)}</b></div>
@@ -886,7 +886,7 @@
   }
 
   V.actualites = () => `${entete('Actualités', 'accueil')}
-    <div class="pad pile">${S.annonces.length ? S.annonces.map((a) => carteAnnonce(a)).join('') : '<p class="vide">Aucune actualité pour le moment.</p>'}</div>`;
+    <div class="pad pile">${S.annonces.length ? S.annonces.map((a) => carteAnnonce(a)).join('') : `<p class="vide" style="margin:0">Aucune actualité pour le moment.</p><p class="note" style="margin:0">Les annonces de L'Odyssée (nouveaux événements, résultats, appels à bénévoles) paraîtront ici. En attendant, découvrez les événements à venir.</p><a class="btn" href="#evenements">Voir les événements</a>`}</div>`;
 
   const MISSIONS = [
     ['retrait', 'Accueil et inscriptions', 'Accueillir le public, scanner les billets, remettre les badges ou les dossards'],
@@ -923,7 +923,7 @@
             <label class="champ">Taille de t-shirt<select name="taille_tshirt"><option value="">Choisir</option>${['XS', 'S', 'M', 'L', 'XL', 'XXL'].map((t) => `<option>${t}</option>`).join('')}</select></label>
           </div>
           <label class="champ">Ville ou quartier<input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…"></label>
-          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le bénévolat, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
+          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le bénévolat, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">Envoyer ma candidature</button>
         </form>
@@ -1586,6 +1586,7 @@
         ${jeton ? `<div class="qr-pass" data-qr="${esc('ODC|B|' + jeton)}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>` : ''}
         <span class="ref">${esc(ref)}</span>
         <span class="note">${sous || 'Référence de votre inscription, enregistrée sur cet appareil. Gardez-la : l\'équipe peut vous la demander à l\'accueil.'}</span>
+        ${jeton ? '<button class="lien pass-imprimer" type="button" data-action="imprimer-billet">Imprimer mon billet</button>' : ''}
       </div>`;
   }
   // Bloc « Communauté » commun à tous les événements de L'Odyssée.
@@ -1672,7 +1673,7 @@
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
         <div class="grille2"><label class="champ">Taille de l'équipe <small>vous compris</small><input name="personnes" type="number" min="1" max="20" required placeholder="Ex. 4" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
@@ -1780,7 +1781,7 @@
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
             ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.'
-            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.`}</span></label>
+            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.`} <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : enLigne ? 'M\'inscrire au webinaire' : 'M\'inscrire et recevoir mon pass QR'}</button>
         </form>`;
@@ -1956,7 +1957,7 @@
       ${champs}
       <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
       <label class="champ">E-mail <small>${type === 'partenaire' ? '' : 'facultatif'}</small><input name="email" type="email" maxlength="120" ${type === 'partenaire' ? 'required' : ''}></label>
-      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour traiter ma demande, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
+      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour traiter ma demande, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
       <p class="erreur" role="alert"></p>
       <button class="btn" type="submit">Envoyer</button>
     </form>`;
@@ -2238,6 +2239,7 @@
       <div class="carte pile" style="gap:8px"><b>Mes données</b>
         <span class="note">${S.cpt ? 'Vos inscriptions et vos billets suivent votre compte sur tous vos appareils. Une copie est aussi gardée sur ce téléphone.' : 'Vos inscriptions, billets et badges sont gardés sur ce téléphone. Créez un compte ou connectez-vous pour les retrouver sur vos autres appareils.'}</span>
         <button class="btn contour petit" style="align-self:flex-start" data-action="effacer-local">Effacer mes données de ce téléphone</button></div>
+      ${piedInfo()}
       <a class="lien-equipe" href="#admin">Espace organisateurs</a>
     </div>`;
 
@@ -3223,6 +3225,49 @@
     return `${entete('Mon billet', 'accueil')}<div class="pad pile">${corps}<a class="btn contour" href="#evenements">Voir les événements</a></div>`;
   };
 
+  // ---------- Pages d'information (revue 1 n°39 et 90 ; revue 2 n°76 à 78) ----------
+  const ASSO = { nom: "L'Odyssée de l'environnement ASBL", bce: '1040.785.551', siege: 'boulevard de la Cambre 32 boîte 48, 1000 Bruxelles (Belgique)' };
+  const mailContact = () => (C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">${esc(C.contact.email)}</a>` : "l'association");
+  const piedInfo = () => `<nav class="pied-info" aria-label="Informations"><a href="#apropos">À propos</a><a href="#confidentialite">Confidentialité</a><a href="#conditions">Conditions d'utilisation</a>${C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">Contact</a>` : ''}</nav>`;
+  V.apropos = () => `${entete('À propos', 'accueil')}
+    <div class="pad pile texte-info">
+      <p><b>Odyssée Event-Connect</b> est l'application d'événements de <b>${esc(ASSO.nom)}</b> : inscriptions, billets QR, programme et accueil des invités, pour les événements de l'association et ceux des organisations qui l'utilisent (Belgique, Cameroun et ailleurs).</p>
+      <div class="carte pile" style="gap:4px"><b>Éditeur</b><span>${esc(ASSO.nom)}</span><span class="note">Numéro d'entreprise (BCE) : ${esc(ASSO.bce)}</span><span class="note">Siège : ${esc(ASSO.siege)}</span>
+        ${mailContact()}${C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}">${esc(C.contact.telephone)}</a>` : ''}</div>
+      <p class="note">Chaque événement indique son organisateur (« Organisé par »). L'organisateur est responsable du contenu et du déroulement de son événement.</p>
+      ${piedInfo()}
+    </div>`;
+  V.confidentialite = () => `${entete('Confidentialité', 'accueil')}
+    <div class="pad pile texte-info">
+      <p>Cette page explique quelles données l'application utilise et pourquoi. Responsable du traitement : <b>${esc(ASSO.nom)}</b> (BCE ${esc(ASSO.bce)}), ${esc(ASSO.siege)}.</p>
+      <h2 class="titre">Données utilisées</h2>
+      <ul><li><b>Inscription à un événement</b> : prénom, nom, téléphone, e-mail, nombre de personnes, et les informations demandées par l'événement (par exemple une taille de t-shirt). Elles servent à vous inscrire, à vous envoyer votre billet et à vous accueillir.</li>
+        <li><b>Compte</b> (facultatif) : adresse e-mail, mot de passe (jamais lisible par l'association), prénom, nom, téléphone, ville. Il sert à retrouver vos billets sur tous vos appareils.</li>
+        <li><b>Entrée à l'événement</b> : l'heure de votre arrivée et le membre de l'équipe d'accueil qui a scanné le billet.</li>
+        <li><b>Sur votre téléphone</b> : vos billets, votre profil et vos réglages sont gardés dans l'application ; « Paramètres → Effacer mes données de ce téléphone » les supprime.</li></ul>
+      <h2 class="titre">Qui y a accès</h2>
+      <p>L'organisateur de l'événement et son équipe voient la liste de leurs inscrits. L'équipe d'accueil ne voit ni votre téléphone ni votre e-mail. L'équipe de L'Odyssée de l'environnement y a accès pour gérer la plateforme. Les données ne sont ni vendues ni utilisées pour de la publicité.</p>
+      <h2 class="titre">Prestataires</h2>
+      <p>Base de données et comptes : Supabase. Envoi des e-mails de billet : Resend. Hébergement du site : LWS. Fonds de carte : OpenStreetMap.</p>
+      <h2 class="titre">Durée de conservation</h2>
+      <p>Les inscriptions sont gardées le temps de l'organisation de l'événement et de son suivi (présences, bilan). Un compte est gardé jusqu'à sa suppression. Vous pouvez demander l'effacement de vos données à tout moment.</p>
+      <h2 class="titre">Vos droits</h2>
+      <p>Conformément au RGPD et aux lois du pays où vous vous trouvez, vous pouvez accéder à vos données, les corriger, les faire effacer ou vous opposer à leur utilisation. Avec un compte : « Paramètres » (modifier ses informations, supprimer le compte). Sinon, écrivez à ${mailContact()}. En Belgique, vous pouvez aussi vous adresser à l'Autorité de protection des données.</p>
+      ${piedInfo()}
+    </div>`;
+  V.conditions = () => `${entete("Conditions d'utilisation", 'accueil')}
+    <div class="pad pile texte-info">
+      <p>En utilisant Odyssée Event-Connect, vous acceptez les règles suivantes.</p>
+      <ul><li><b>Billets</b> : un billet est personnel. Son QR code et son lien donnent accès à l'entrée : ne les partagez pas. Un billet peut être refusé s'il a déjà servi, s'il a été annulé ou bloqué par l'organisateur, ou après la fin de l'événement.</li>
+        <li><b>Informations exactes</b> : inscrivez-vous avec vos vraies coordonnées ; l'organisateur peut annuler une inscription fausse ou en double.</li>
+        <li><b>Événements</b> : chaque organisateur est responsable de son événement (programme, horaires, lieu, accueil). Les changements sont publiés dans l'application.</li>
+        <li><b>Compte</b> : gardez votre mot de passe pour vous. Vous pouvez supprimer votre compte dans « Paramètres ».</li>
+        <li><b>Usage correct</b> : il est interdit de tenter de contourner les contrôles, de créer de faux billets ou de perturber le service.</li>
+        <li><b>Service</b> : l'application est fournie gratuitement par une association ; nous faisons de notre mieux pour qu'elle fonctionne, sans pouvoir garantir l'absence de panne.</li></ul>
+      <p class="note">Questions : ${mailContact()}.</p>
+      ${piedInfo()}
+    </div>`;
+
   V.introuvable = () => `${entete('Page introuvable', 'accueil')}
     <div class="pad pile"><p class="vide" style="margin:0">Cette page n'existe pas ou plus. Le lien est peut-être incomplet.</p>
       <form class="pile" style="gap:8px" data-pc-cherche role="search"><label class="champ">Rechercher un événement<input name="q" type="search" maxlength="80" placeholder="Nom, ville, organisation…"></label><button class="btn contour" type="submit">Rechercher</button></form>
@@ -3339,6 +3384,7 @@
     appliquerTheme(S.evContext);
     vue.innerHTML = V[r]();
     document.body.classList.toggle('plein-ecran', r === 'bienvenue');
+    if (['accueil', 'explorer', 'evenements', 'profil'].includes(r)) vue.insertAdjacentHTML('beforeend', `<footer class="pad pied-page">${piedInfo()}</footer>`);
     const pcc = document.querySelector('.pc-compte');
     if (pcc) { pcc.textContent = S.cpt ? 'Mon compte' : 'Se connecter'; pcc.setAttribute('href', S.cpt ? '#profil' : '#connexion'); }
     const enEv = majNav(r);
@@ -3638,6 +3684,7 @@
       l.qte = Math.max(0, Math.min(10, l.qte + Number(b.dataset.d))); S.panier[id] = l; rendreBoutique();
     }
     else if (a === 'compte-renvoyer') { if (S.cptAttente && D.renvoyerConfirmation) { try { await D.renvoyerConfirmation(S.cptAttente); S.cptRenvoye = true; toast('E-mail de confirmation renvoyé'); } catch (x) { toast(x.message); } rendre(false); } }
+    else if (a === 'imprimer-billet') { const p = b.closest('.pass-ev'); if (p) { document.querySelectorAll('.pass-a-imprimer').forEach((x) => x.classList.remove('pass-a-imprimer')); p.classList.add('pass-a-imprimer'); window.print(); } }
     else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
