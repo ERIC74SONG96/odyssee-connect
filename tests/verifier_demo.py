@@ -367,6 +367,34 @@ def main():
         else:
             print("ok  expiration : après la fin, pass « Billet expiré » sans QR, scan refusé")
 
+        # Scan sans réseau : le billet est gardé, puis envoyé au retour du réseau
+        erreurs.clear()
+        pz = page.context.new_page(); pz.on("pageerror", lambda e: erreurs.append(str(e))); pz.route("**/js/config.js*", config_demo)
+        pz.add_init_script("""(() => { let v; Object.defineProperty(window, 'ODC_DATA', { configurable: true,
+          get() { return v; }, set(x) { const c = x.creer; x.creer = (...a) => { const d = c(...a); window.__D = d; return d; }; v = x; } }); })()""")
+        pz.goto(f"{URL}#event/soiree-noel-amis-2026/pass"); pz.wait_for_timeout(1200)
+        fz = pz.locator("form[data-form=participation]")
+        if fz.count():
+            fz.locator("[name=prenom]").fill("Zoe"); fz.locator("[name=nom]").fill("Reseau"); fz.locator("[name=telephone]").fill("+32470999088"); email_si_vide(fz)
+            fz.locator("[name=consentement]").check(); fz.locator("button[type=submit]").click(); pz.wait_for_timeout(1500)
+        qrz = pz.get_attribute(".qr-pass", "data-qr") or ""
+        pz.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()")
+        pz.goto(f"{URL}#event/soiree-noel-amis-2026/pointage"); pz.reload(); pz.wait_for_timeout(1500)
+        pz.evaluate("(() => { const D = window.__D; window.__vrai = D.pointerBillet.bind(D); D.pointerBillet = async () => { throw new Error('Connexion impossible. Vérifiez votre réseau et réessayez.'); }; })()")
+        pz.fill("form[data-form=pointage-manuel] [name=code]", qrz); pz.fill("form[data-form=pointage-manuel] [name=tel4]", "")
+        pz.click("form[data-form=pointage-manuel] button[type=submit]"); pz.wait_for_timeout(900)
+        res_hl = pz.inner_text("#pt-res"); file_hl = pz.evaluate("(JSON.parse(localStorage.getItem('odc_pt_file')) || []).length")
+        pz.evaluate("(() => { window.__D.pointerBillet = window.__vrai; window.dispatchEvent(new Event('online')); })()"); pz.wait_for_timeout(1500)
+        file_apres = pz.evaluate("(JSON.parse(localStorage.getItem('odc_pt_file')) || []).length")
+        entre = pz.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); const p = d.participations.find((x) => x.prenom === 'Zoe'); return !!(p && p.arrivee_le); })()")
+        pz.close()
+        if not qrz.startswith("ODC|B|") or "Pas de réseau" not in res_hl or file_hl != 1 or file_apres != 0 or not entre:
+            echecs.append(f"scan sans réseau : qr={qrz[:12]!r}, résultat={res_hl[:80]!r}, file {file_hl} → {file_apres}, entré={entre}")
+        elif erreurs:
+            echecs.append(f"scan sans réseau : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  scan sans réseau : billet gardé sur le téléphone, envoyé au retour du réseau, entrée enregistrée")
+
         # Console de l'équipe : un pass de 2 personnes scanné une fois = 2 entrés, 1 pass scanné (même règle que pointage_resume)
         page.goto(f"{URL}#admin"); page.reload(); page.wait_for_timeout(1800)
         carte = page.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")

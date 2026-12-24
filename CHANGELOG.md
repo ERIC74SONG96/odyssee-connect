@@ -8,6 +8,13 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 8 : l'accueil le soir de l'événement (24/12)
+- **Scan sans réseau** : si le réseau tombe, le QR du billet est gardé sur le téléphone (« Pas de réseau : billet gardé »), la personne entre, et le billet est envoyé au serveur dès le retour du réseau. Les refus découverts après coup sont affichés à l'agent.
+- **Accueil en direct** (appli et Odyris) : refus récents (déjà entré, invalide, bloqué…), membre de l'équipe qui a fait entrer chaque personne, nombre d'entrées par membre. Migration `050_accueil_direct_detail.sql`.
+- **Liste d'entrée imprimable** (Inscrits → « Imprimer la liste d'entrée ») : nom, prénom, référence, personnes, case à cocher ; ni téléphone ni e-mail.
+- Écran de scan : lien « Chercher un invité par son nom (responsable) ».
+- Odyris : l'événement du jour est choisi selon la date locale (et non UTC).
+
 ### Visuel réservé aux personnes inscrites (24/12)
 - « Mon visuel » / « Créer mon visuel » n'apparaît qu'après l'inscription à l'événement (inscription dans l'appli et hackathons). Ouvert sans inscription, l'écran du visuel invite à s'inscrire d'abord.
 
