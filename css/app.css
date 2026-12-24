@@ -99,7 +99,8 @@ label.champ{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 label.champ input,label.champ select{height:48px;border:1px solid #c3d1c6;border-radius:12px;padding:0 12px;font-size:16px;font-weight:500;background:#fff;width:100%}
 label.champ small{font-weight:500;color:var(--doux)}
 .case{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:#33433a}
-.case input{width:22px;height:22px;margin:0;accent-color:var(--vert);flex:none}
+.case input{width:24px;height:24px;margin:0;accent-color:var(--vert);flex:none}
+.case{min-height:44px}
 .erreur{color:var(--rouge);font-size:14px;font-weight:600;min-height:0}
 .erreur:empty{display:none}
 .recap{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}
@@ -595,7 +596,7 @@ img.dist-ico{width:40px;height:auto;object-fit:contain}
 /* Mode événement : la barre du bas devient celle de l'événement */
 body.mode-ev .tabs{border-top:3px solid var(--vert)}
 .tabs a.tab-sortie{color:#7a857e;border-right:1px solid var(--ligne)}
-.tabs .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tabs .sr,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pass-ev{align-items:center;text-align:center;gap:8px}
 .qr-pass{display:grid;place-items:center;min-height:170px;min-width:170px;padding:10px;background:#fff;border-radius:12px;border:1px solid var(--ligne)}
 .qr-pass img,.qr-pass canvas{display:block}
@@ -845,3 +846,17 @@ main#vue:focus{outline:none}
 button.org-invit{width:100%;background:none;border:0;border-top:1px solid var(--ligne);padding:10px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 button.org-invit:hover,button.org-invit.ouvert{background:var(--vert-c)}
 .org-invit-actions{padding:8px 0 4px}
+/* Liens d'équipe repliés sur la page d'un événement (lot 6) */
+.acces-equipe{margin:4px 0 0;text-align:center}
+.acces-equipe summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--doux);list-style:none}
+.acces-equipe summary::-webkit-details-marker{display:none}
+.acces-equipe[open] summary{color:var(--texte,#1b2a22)}
+/* Carrousel « À la une » : flèches (ordinateur) et indice de défilement (téléphone) — lot 6 */
+.une-boite{position:relative}
+.une-fleche{display:none;position:absolute;top:50%;transform:translateY(-60%);width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:var(--vert);font-size:26px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer;z-index:2}
+.une-fleche.g{left:6px}.une-fleche.d{right:6px}
+@media (min-width:900px){.une-fleche{display:block}}
+.une-carrousel::after{content:"";flex:0 0 4px}
+.profil-id a{display:inline-block;padding:12px 4px}
+.ex-champ input,.ex-champ select{min-height:32px}
+.info a{display:inline-block;padding:10px 0}

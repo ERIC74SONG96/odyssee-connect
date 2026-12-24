@@ -657,6 +657,7 @@ def main():
         p6.evaluate("localStorage.removeItem('odc_parts')"); p6.reload(); p6.wait_for_timeout(1500)
         f = p6.locator("form[data-form=participation]")
         f.locator("[name=prenom]").fill("Hack"); f.locator("[name=nom]").fill("Test"); f.locator("[name=telephone]").fill("+32470999077"); email_si_vide(f)
+        if f.locator("[name=personnes]").count(): f.locator("[name=personnes]").fill("3")
         f.locator("[name=consentement]").check(); f.locator("button[type=submit]").click(); p6.wait_for_timeout(1500)
         qr_h = p6.get_attribute(".qr-pass", "data-qr") if p6.locator(".qr-pass").count() else ""
         garder_h = p6.locator("text=Garder mon billet").count()

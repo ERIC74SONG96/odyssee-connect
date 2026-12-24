@@ -146,7 +146,7 @@ window.ODC_ORGANISATEUR = function (x) {
   function connexion(e) {
     return `${entete('Espace organisateur', retourEv(e), e.titre)}
       <div class="pad pile">
-        <p class="note" style="margin:0">Réservé aux organisateurs de cet événement. Connectez-vous avec le compte que L'Odyssée vous a remis.</p>
+        <p class="note" style="margin:0">Réservé aux organisateurs de cet événement. Connectez-vous avec votre compte (celui avec lequel vous avez rejoint l'équipe).</p>
         <form data-form="org-connexion" class="carte" novalidate>
           <label class="champ">E-mail<input name="email" type="email" required autocomplete="username"></label>
           <label class="champ">Mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label>
