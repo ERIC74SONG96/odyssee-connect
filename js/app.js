@@ -1168,7 +1168,14 @@
   };
   const cadreGenre = (e) => !phraseEv(e) && !!window.ODC_CADRE && window.ODC_CADRE.genree(e.type);
   const phraseCadre = (e, genre) => phraseEv(e) || (window.ODC_CADRE ? window.ODC_CADRE.phrase(e.type, genre) : (genre === 'f' ? 'JE SUIS INVITÉE !' : 'JE SUIS INVITÉ !'));
+  // Visuel « Je participe » : réservé aux personnes inscrites quand l'inscription se fait dans l'appli
+  // (événements et hackathons). Pour une inscription ailleurs (site externe, course), pas de contrôle possible.
+  const inscritA = (e) => S.parts.some((p) => p.evenement_id === e.id && p.statut !== 'annule');
+  const peutVisuel = (e) => (e.inscription === 'participation' || e.type === 'hackathon' ? inscritA(e) : true);
   function vueCadre(e) {
+    if (!peutVisuel(e)) return `${entete('Mon visuel', retourEv(e), e.titre)}
+      <div class="pad pile"><div class="info">${I.info}<span>Le visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} » est réservé aux personnes inscrites. Inscrivez-vous d'abord : vous pourrez ensuite créer votre visuel.</span></div>
+        <a class="btn j" href="${lienOnglet(e, 'pass')}">M'inscrire</a><a class="btn contour" href="${lienOnglet(e)}">Retour à l'événement</a></div>`;
     if (!S.cadre || S.cadre.ev !== e.id) S.cadre = { ev: e.id, img: null, zoom: 1, dx: 0, dy: 0, prenom: (S.moi && S.moi.prenom) || '', blob: null, genre: stockage.lire('odc_genre_visuel') === 'f' ? 'f' : 'm' };
     const ph = phraseCadre(e, S.cadre.genre);
     const choixGenre = cadreGenre(e)
@@ -1529,7 +1536,7 @@
         <b>Faire grandir la communauté</b>
         <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(e.titre)}.</span>
         <button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>
-        ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} »</a>` : ''}
+        ${e.slug && peutVisuel(e) ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} »</a>` : ''}
         <button class="btn contour" type="button" data-action="partager-ev">Partager ailleurs (e-mail, Messenger…)</button>
         ${off ? `<a class="btn contour" href="${esc(off.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>` : ''}
       </div>
@@ -1762,7 +1769,7 @@
                 <a href="https://twitter.com/intent/tweet?url=${encodeURIComponent(urlEv)}&text=${encodeURIComponent(e.titre)}" target="_blank" rel="noopener" aria-label="Partager sur X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg></a>
                 <a href="mailto:?subject=${encodeURIComponent(e.titre)}&body=${encodeURIComponent(e.titre + ' : ' + urlEv)}" aria-label="Partager par e-mail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
               </span>
-              <a class="btn contour petit" href="${lienOnglet(e, 'cadre')}">Mon visuel</a>
+              ${peutVisuel(e) ? `<a class="btn contour petit" href="${lienOnglet(e, 'cadre')}">Mon visuel</a>` : ''}
             </div>` : '';
           return `${entete(e.titre, 'accueil', lib)}
           <div class="pad ev2">
@@ -1788,7 +1795,7 @@
                 ${visioIci ? blocVisio(e) : ''}
                 ${description ? `<div class="carte ev2-desc"><b>À propos de l'événement</b><p>${esc(description)}</p></div>` : ''}
                 ${bilanBloc}
-                ${e.slug && !fini ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : ''}
+                ${e.slug && !fini ? (peutVisuel(e) ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : `<button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>`) : ''}
                 ${contact ? `<div class="carte ev2-contact"><span class="ico">${I.telephone}</span><span>Contact organisateur : ${esc(contact)}</span></div>` : ''}
               </div>
             </div>
