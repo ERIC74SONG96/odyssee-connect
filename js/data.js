@@ -126,6 +126,7 @@
       // fonction serveur organisation-creer-acces : la clé de service ne quitte jamais le serveur.
       equipeEvenement: (evenement) => rpc('equipe_evenement', { p_evenement: evenement }),
       orgEquipe: (evenement) => rpc('org_equipe', { p_evenement: evenement }),
+      orgInviter: async (organisation, role, email, code) => { await confirmerMfa(code); return rpc('odyris_org_inviter', { p_org: organisation, p_role: role, p_email: email || null }); },
       retirerEquipe: (evenement, user) => rpc('retirer_equipe_evenement', { p_evenement: evenement, p_user: user }),
       confirmerMfa: (code) => confirmerMfa(code),
       // Invitations d'équipe par lien (migration 027)
@@ -606,6 +607,13 @@
       connexionCompte: async (email, mdp) => {
         if (mdp !== 'odyssee2027') throw erreur('Adresse ou mot de passe incorrect.');
         lire().staff = true; lire().compteInvite = String(email || '').trim().toLowerCase(); ecrire(); return attendre(null);
+      },
+      orgInviter: async (organisation, role, email) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const b = new Uint8Array(32); crypto.getRandomValues(b); const jeton = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        d.invitations = d.invitations || [];
+        d.invitations.push({ id: 'inv-' + jeton.slice(0, 8), organisation_id: organisation, role, email: email || null, jeton_demo: jeton, expire_le: new Date(Date.now() + 7 * 864e5).toISOString() });
+        ecrire(); return attendre({ jeton, expire_le: d.invitations[d.invitations.length - 1].expire_le });
       },
       orgEquipe: async (evenement) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
