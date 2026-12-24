@@ -839,3 +839,8 @@ main#vue:focus{outline:none}
   .ev2-barre-titre small{color:var(--doux)}
   .ev2-barre .ev2-badge{margin-right:16px}
 }
+
+/* Invitations en attente cliquables (onglet Équipe) */
+button.org-invit{width:100%;background:none;border:0;border-top:1px solid var(--ligne);padding:10px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+button.org-invit:hover,button.org-invit.ouvert{background:var(--vert-c)}
+.org-invit-actions{padding:8px 0 4px}
