@@ -3754,6 +3754,10 @@
         const n = Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
         S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '', compte: !!S.cpt }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
         S.partFaite = S.evSel; chargerEtat();
+        // Billet aussi envoyé par e-mail si une adresse a été donnée (sans bloquer l'inscription).
+        if (jeton && v.email && D.envoyerBillet) {
+          Promise.resolve(D.envoyerBillet(ref, jeton)).then((r) => { if (r && r.ok) toast('Billet envoyé aussi à ' + String(v.email).trim()); }).catch(() => {});
+        }
         if (e && e.slug && S.evContext && S.evOnglet !== 'pass') location.hash = lienOnglet(e, 'pass'); else rendre(true);
       } else if (type === 'candidature') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');

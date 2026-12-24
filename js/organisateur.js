@@ -317,6 +317,9 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       const wa = /^\+|^00/.test(tel) ? tel.replace(/^\+|^00/, '') : '';   // numéro international seulement ; sinon WhatsApp demande le contact
       return `<div class="carte pile" style="gap:8px;background:var(--vert-c)"><b>Nouveau billet prêt pour ${esc(r.prenom || r.reference)}</b>
           <span class="note">L'ancien QR ne marche plus. Envoyez ce lien à la personne (il lui est personnel).</span>
+          ${o.renvoiMail === 'envoye' ? `<span class="note"><b>Billet envoyé automatiquement par e-mail</b> à l'adresse de l'inscription.</span>`
+            : o.renvoiMail === 'envoi' ? '<span class="note">Envoi du billet par e-mail…</span>'
+            : o.renvoiMail === 'echec' ? `<span class="note">L'e-mail automatique n'a pas pu partir : envoyez le lien par WhatsApp ou par votre messagerie.</span>` : ''}
           <div class="grille2"><a class="btn wa petit" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
             ${r.email ? `<a class="btn contour petit" href="mailto:${esc(r.email)}?subject=${encodeURIComponent('Votre billet')}&body=${encodeURIComponent(msg)}">Envoyer par e-mail</a>` : `<button class="btn contour petit" type="button" data-action="copier-lien" data-lien="${esc(lien)}">Copier le lien</button>`}</div>
           ${r.email ? `<button class="lien" type="button" data-action="copier-lien" data-lien="${esc(lien)}">Copier le lien</button>` : ''}</div>`;
@@ -482,7 +485,16 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       case 'org-renvoyer-non': o.renvoiDemande = null; rendre(false); return true;
       case 'org-renvoyer':
         Promise.resolve(D.orgRenvoyerBillet(o.evId, b.dataset.ref))
-          .then((r) => { o.renvoye = r; o.renvoiDemande = null; o.erreur = null; rendre(false); })
+          .then((r) => {
+            o.renvoye = r; o.renvoiDemande = null; o.erreur = null; o.renvoiMail = null;
+            // Le nouveau billet part aussi automatiquement à l'adresse de l'inscription (047).
+            if (r && r.email && r.jeton && D.envoyerBillet) {
+              o.renvoiMail = 'envoi';
+              Promise.resolve(D.envoyerBillet(r.reference, r.jeton)).then((m) => { if (o.renvoye === r) { o.renvoiMail = m && m.ok ? 'envoye' : 'echec'; rendre(false); } })
+                .catch(() => { if (o.renvoye === r) { o.renvoiMail = 'echec'; rendre(false); } });
+            }
+            rendre(false);
+          })
           .catch((err) => { o.renvoiDemande = null; o.erreur = err.utilisateur ? err.message : 'Action impossible pour le moment.'; rendre(false); });
         return true;
       case 'org-supprimer': act(() => D.supprimerActivite(b.dataset.id)); return true;
