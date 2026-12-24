@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 11 : outils des organisateurs (25/12)
+- Espace organisateur → Espace : **modifier l'événement** (titre, date, heure, lieu, ville, places, fin des inscriptions) et **dupliquer** pour une nouvelle date (mêmes textes, lieu, visuels, places, sans les inscrits). Migration `051_evenements_organisateur.sql` (org_modifier_evenement, org_dupliquer_evenement, colonne inscriptions_fin contrôlée par déclencheur, evenements_publics avec heure, date limite et identifiant d'organisation).
+- Page de l'événement : « Inscriptions ouvertes jusqu'au … », puis « Les inscriptions sont closes » ; bouton « Ajouter à mon agenda » (fichier .ics).
+- Profil : « Mes événements à gérer » avec le rôle et un lien direct vers l'espace organisateur (ou l'accueil des invités).
+
 ### Lot 10 : informations légales, pied de page, billets imprimables (24/12)
 - Nouvelles pages « À propos » (éditeur : L'Odyssée de l'environnement ASBL, BCE 1040.785.551, siège), « Confidentialité » (données, accès, prestataires, durée, droits RGPD) et « Conditions d'utilisation ».
 - Pied de page avec ces liens (accueil, événements, profil, paramètres) ; liens « Confidentialité · conditions » sous chaque case de consentement.

@@ -1108,6 +1108,51 @@ def main():
             echecs.append(f"Trouver un événement : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  « Trouver un événement » : recherche, filtres, recherche de la barre ordinateur, ouverture ; version ordinateur (barre en haut) et téléphone inchangé")
+        # Organisateur : modifier l'événement, date limite dépassée → inscriptions closes ; dupliquer ; agenda (.ics)
+        erreurs.clear()
+        p15 = nav.new_context(viewport={"width": 390, "height": 844}, service_workers="block", accept_downloads=True).new_page()
+        p15.on("pageerror", lambda e: erreurs.append(str(e))); p15.route("**/js/config.js*", config_demo)
+        p15.goto(f"{URL}#accueil"); p15.wait_for_timeout(600)
+        p15.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()")
+        p15.goto(f"{URL}#event/soiree-noel-amis-2026/organisateur"); p15.reload(); p15.wait_for_timeout(1800)
+        p15.click("button[data-cle=orgOnglet][data-v=espace]"); p15.wait_for_timeout(600)
+        fe = p15.locator("form[data-form=org-evenement]")
+        mod_form = fe.count() == 1
+        if mod_form:
+            from datetime import date, timedelta
+            futur = (date.today() + timedelta(days=20)).isoformat()
+            fe.locator("[name=titre]").fill("Soirée modifiée"); fe.locator("[name=date_debut]").fill(futur)
+            hier = (date.today() - timedelta(days=1)).isoformat() + "T10:00"
+            fe.locator("[name=inscriptions_fin]").fill(hier); fe.locator("button[type=submit]").click(); p15.wait_for_timeout(1500)
+        p15.goto(f"{URL}#event/soiree-noel-amis-2026/pass"); p15.wait_for_timeout(1500)
+        txt15 = p15.inner_text("#vue")
+        closes = "inscriptions sont closes" in txt15 and p15.locator("form[data-form=participation]").count() == 0
+        titre_ok = "Soirée modifiée" in txt15
+        p15.goto(f"{URL}#event/soiree-noel-amis-2026"); p15.wait_for_timeout(1200)
+        ics_txt = ""
+        if p15.locator("button[data-action=ajouter-agenda]").count():
+            with p15.expect_download() as dl:
+                p15.click("button[data-action=ajouter-agenda]")
+            ics_txt = open(dl.value.path(), encoding="utf-8").read()
+        p15.goto(f"{URL}#event/soiree-noel-amis-2026/organisateur"); p15.wait_for_timeout(1500)
+        p15.click("button[data-cle=orgOnglet][data-v=espace]"); p15.wait_for_timeout(600)
+        nb_avant = p15.evaluate("JSON.parse(localStorage.getItem('odc_demo_v1')).evenements.length")
+        p15.evaluate("document.querySelector('form[data-form=org-dupliquer]').closest('details').open = true")
+        p15.fill("form[data-form=org-dupliquer] [name=date_debut]", (date.today() + timedelta(days=60)).isoformat())
+        p15.evaluate("document.querySelector('form[data-form=org-dupliquer]').requestSubmit()"); p15.wait_for_timeout(1800)
+        nb_apres = p15.evaluate("JSON.parse(localStorage.getItem('odc_demo_v1')).evenements.length")
+        h15 = p15.evaluate("location.hash")
+        p15.close()
+        if not mod_form or not titre_ok or not closes:
+            echecs.append(f"organisateur : modification ({mod_form}, titre {titre_ok}) ou date limite ({closes}) sans effet")
+        elif "BEGIN:VCALENDAR" not in ics_txt or "SUMMARY:Soirée modifiée" not in ics_txt:
+            echecs.append(f"agenda : fichier .ics incorrect ({ics_txt[:120]!r})")
+        elif nb_apres != nb_avant + 1 or not h15.endswith("/organisateur") or "soiree-noel-amis-2026/" in h15:
+            echecs.append(f"organisateur : duplication ({nb_avant} → {nb_apres}, {h15})")
+        elif erreurs:
+            echecs.append(f"organisateur : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  organisateur : modifier l'événement, date limite (inscriptions closes), dupliquer ; ajout à l'agenda (.ics)")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))

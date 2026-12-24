@@ -1232,6 +1232,29 @@
   // (événements et hackathons). Pour une inscription ailleurs (site externe, course), pas de contrôle possible.
   const inscritA = (e) => S.parts.some((p) => p.evenement_id === e.id && p.statut !== 'annule');
   const peutVisuel = (e) => (e.inscription === 'participation' || e.type === 'hackathon' ? inscritA(e) : true);
+  // Date limite d'inscription choisie par l'organisateur (051)
+  const inscriptionsCloses = (e) => !!(e && e.inscriptions_fin && Date.now() > new Date(e.inscriptions_fin).getTime());
+  const fmtLimite = (x) => { try { return new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); } catch (err) { return ''; } };
+  // Fichier agenda (.ics) d'un événement : ouvert par Google Agenda, Outlook, le calendrier du téléphone.
+  function telechargerIcs(e) {
+    const z = (n) => String(n).padStart(2, '0');
+    const echIcs = (t) => String(t || '').replace(/[\\;,]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\n');
+    const [an, mo, jo] = String(e.date_debut).split('-').map(Number);
+    const h = String(e.heure_debut || '').match(/^(\d{1,2}):(\d{2})/);
+    let debut, fin;
+    if (h) { const d = new Date(an, mo - 1, jo, +h[1], +h[2]); const f = new Date(d.getTime() + 3 * 3600e3);
+      const loc = (x) => `${x.getFullYear()}${z(x.getMonth() + 1)}${z(x.getDate())}T${z(x.getHours())}${z(x.getMinutes())}00`;
+      debut = `DTSTART:${loc(d)}`; fin = `DTEND:${loc(f)}`; }
+    else { const f = new Date(an, mo - 1, jo + 1); debut = `DTSTART;VALUE=DATE:${an}${z(mo)}${z(jo)}`; fin = `DTEND;VALUE=DATE:${f.getFullYear()}${z(f.getMonth() + 1)}${z(f.getDate())}`; }
+    const url = urlAppli() + (e.slug ? '#event/' + encodeURIComponent(e.slug) : '');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Odyssee Event-Connect//FR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+      `UID:${e.id}@odyssee-env.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`, debut, fin,
+      `SUMMARY:${echIcs(e.titre)}`, `LOCATION:${echIcs([e.lieu, e.ville].filter(Boolean).join(', '))}`, `DESCRIPTION:${echIcs((e.resume ? e.resume + '\n' : '') + url)}`, `URL:${url}`,
+      'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const u = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = u; a.download = (e.slug || 'evenement') + '.ics'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 3000);
+  }
   function vueCadre(e) {
     if (!peutVisuel(e)) return `${entete('Mon visuel', retourEv(e), e.titre)}
       <div class="pad pile"><div class="info">${I.info}<span>Le visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} » est réservé aux personnes inscrites. Inscrivez-vous d'abord : vous pourrez ensuite créer votre visuel.</span></div>
@@ -1597,6 +1620,7 @@
         <b>Faire grandir la communauté</b>
         <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(e.titre)}.</span>
         <button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>
+        ${e.date_debut && !passe(e) ? `<button class="btn contour" type="button" data-action="ajouter-agenda">${I.cal} Ajouter à mon agenda</button>` : ''}
         ${e.slug && peutVisuel(e) ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} »</a>` : ''}
         <button class="btn contour" type="button" data-action="partager-ev">Partager ailleurs (e-mail, Messenger…)</button>
         ${off ? `<a class="btn contour" href="${esc(off.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>` : ''}
@@ -1771,10 +1795,11 @@
         : `<div class="info">${I.ok}<span>Inscription confirmée ! Votre pass QR est ci-dessus : présentez-le à l'entrée.</span></div>
            ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel pour mon statut</a>` : ''}
            <button class="btn contour" type="button" data-action="part-autre">Inscrire une autre personne</button>`;
+      else if (inscriptionsCloses(e)) action = `<div class="info j">${I.info}<span>Les inscriptions sont closes depuis le ${esc(fmtLimite(e.inscriptions_fin))}.</span></div>`;
       else if (plein) action = `<div class="info j">${I.info}<span>Complet. Suivez les actualités pour la prochaine date.</span></div>`;
       else action = `${deja && enLigne ? blocVisio(e) : ''}${deja ? `<div class="info">${I.ok}<span>Vous êtes inscrit (${esc(deja.reference)}). Vous pouvez inscrire une autre personne.</span></div>` : ''}
         <form data-form="participation" class="carte" novalidate>
-          <b>Je participe</b>
+          <b>Je participe</b>${e.inscriptions_fin ? `<span class="note" style="margin:0">Inscriptions ouvertes jusqu'au ${esc(fmtLimite(e.inscriptions_fin))}.</span>` : ''}
           <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" value="${esc(S.moi && !deja ? S.moi.prenom || '' : '')}"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
           <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
           <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email" value="${esc((S.cpt && S.cpt.email) || '')}"></label></div>
@@ -1857,6 +1882,7 @@
                 ${description ? `<div class="carte ev2-desc"><b>À propos de l'événement</b><p>${esc(description)}</p></div>` : ''}
                 ${bilanBloc}
                 ${e.slug && !fini ? (peutVisuel(e) ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : `<button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>`) : ''}
+                ${!fini && e.date_debut ? `<button class="btn contour" type="button" data-action="ajouter-agenda">${I.cal} Ajouter à mon agenda</button>` : ''}
                 ${contact ? `<div class="carte ev2-contact"><span class="ico">${I.telephone}</span><span>Contact organisateur : ${esc(contact)}</span></div>` : ''}
               </div>
             </div>
@@ -2151,6 +2177,7 @@
         ${S.compteEquipe ? `<div class="carte pile" id="profil-equipe" style="margin-top:12px;gap:8px"><b>Espace de l'équipe</b>
           <span class="note">Connecté avec ${esc(S.compteEquipe)}</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="deconnexion-equipe">Se déconnecter</button></div>` : ''}
+        ${S.cpt ? blocMesEvenementsGeres() : ''}
         ${S.cpt ? `<div class="carte pile" id="profil-compte" style="margin-top:12px;gap:8px"><b>Mon compte</b>
           <span class="note">Vos inscriptions et vos billets vous suivent sur tous vos appareils.</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="compte-sortir">Se déconnecter</button></div>` : ''}
@@ -2229,6 +2256,20 @@
           <label class="champ">Nouvelle adresse<input name="email" type="email" required maxlength="120" autocomplete="email"></label>
           <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
           <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer l'adresse</button></form></details>` : ''}`;
+  }
+  // Profil : événements que ce compte gère (revue 2, n°20 et 21), avec son rôle, lien direct vers l'espace organisateur.
+  const ROLES_LIB = { owner: 'Responsable', admin: 'Administrateur', scanner: 'Accueil des invités', lecteur: 'Lecteur' };
+  function blocMesEvenementsGeres() {
+    if (S.mesEvsOrg === undefined && D.mesEvenementsOrganisateur) {
+      S.mesEvsOrg = null;
+      D.mesEvenementsOrganisateur().then((l) => { S.mesEvsOrg = (l || []).filter((x) => x && x.slug); }, () => { S.mesEvsOrg = []; }).then(() => { if (route() === 'profil') rendre(false); });
+    }
+    const l = S.mesEvsOrg || [];
+    if (!l.length) return '';
+    const auj = aujourdhui();
+    const tri = l.slice().sort((a, b) => ((a.date_debut || '') < auj) - ((b.date_debut || '') < auj) || String(a.date_debut || '').localeCompare(String(b.date_debut || '')));
+    return `<div class="carte pile" style="margin-top:12px;gap:6px"><b>Mes événements à gérer</b>
+      ${tri.slice(0, 12).map((x) => `<a class="org-ligne" href="#event/${encodeURIComponent(x.slug)}/${x.role === 'scanner' ? 'pointage' : 'organisateur'}"><span><b>${esc(x.titre)}</b><span class="note"> · ${esc(x.organisation || '')}${x.date_debut ? ' · ' + esc(new Date(x.date_debut).toLocaleDateString('fr-FR')) : ''}</span></span><span class="note">${esc(ROLES_LIB[x.role] || x.role)} ›</span></a>`).join('')}</div>`;
   }
   V.parametres = () => `${entete('Paramètres', 'profil')}
     <div class="pad pile">
@@ -3184,7 +3225,7 @@
   V.espace = () => (S.evOnglet === 'organisateur' && ORG && S.evContext ? ORG.vue(S.evContext)
     : ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
   // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
-  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h), toast: (m) => toast(m), avecMfa: (f) => avecMfa(f) }) : null;
+  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h), toast: (m) => toast(m), avecMfa: (f) => avecMfa(f), rechargerEvs: () => chargerEtat() }) : null;
 
   // Mot de passe de l'équipe et des organisateurs (js/motdepasse.js)
   const CRE = window.ODC_CREATION ? window.ODC_CREATION({ S, D, esc, entete, quand, I, toast: (m) => toast(m), chargerEtat: () => chargerEtat(), rendre: (h) => rendre(h) }) : null;
@@ -3687,6 +3728,7 @@
     }
     else if (a === 'compte-renvoyer') { if (S.cptAttente && D.renvoyerConfirmation) { try { await D.renvoyerConfirmation(S.cptAttente); S.cptRenvoye = true; toast('E-mail de confirmation renvoyé'); } catch (x) { toast(x.message); } rendre(false); } }
     else if (a === 'imprimer-billet') { const p = b.closest('.pass-ev'); if (p) { document.querySelectorAll('.pass-a-imprimer').forEach((x) => x.classList.remove('pass-a-imprimer')); p.classList.add('pass-a-imprimer'); window.addEventListener('afterprint', () => p.classList.remove('pass-a-imprimer'), { once: true }); window.print(); } }
+    else if (a === 'ajouter-agenda') { const e = S.evContext || (S.evs || []).find((x) => x.id === S.evSel); if (e) telechargerIcs(e); }
     else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
