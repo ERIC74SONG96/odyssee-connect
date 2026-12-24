@@ -473,6 +473,10 @@ body.plein-ecran main{padding-bottom:0}
   body *{visibility:hidden!important}
   #dossard-imprimable,#dossard-imprimable *{visibility:visible!important}
   #dossard-imprimable{position:absolute;left:0;top:0;width:100%;box-shadow:none;border:0}
+  .pass-a-imprimer,.pass-a-imprimer *{visibility:visible!important}
+  .pass-a-imprimer{position:absolute;left:0;top:0;width:100%;box-shadow:none;border:1px solid #999}
+  .pass-a-imprimer .pass-imprimer{display:none}
+  .pass-a-imprimer .qr-img{width:60mm!important;height:60mm!important}
   .tabs,.demo{display:none!important}
 }
 fieldset.ico-champ,div.ico-champ{display:flex;align-items:center}
@@ -863,3 +867,10 @@ button.org-invit:hover,button.org-invit.ouvert{background:var(--vert-c)}
 .info a{display:inline-block;padding:10px 0}
 .org-refus b{color:#b3261e}
 .org-refus.org-neuf{background:#fde8e6}
+/* Pages d'information et pied de page (lot 10) */
+.pied-info{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;font-size:13px;margin:8px 0}
+.pied-info a{color:var(--doux);min-height:44px;display:inline-flex;align-items:center}
+.pied-page{padding-top:4px;padding-bottom:24px}
+.texte-info p,.texte-info li{line-height:1.55}
+.texte-info ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.texte-info h2.titre{margin:8px 0 0}
