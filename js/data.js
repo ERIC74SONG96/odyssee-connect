@@ -66,6 +66,12 @@
       return m.replace(/^.*?ERROR:\s*/, '');
     }
     // Double authentification « fraîche » (step-up) avant d'ajouter ou de retirer un membre d'équipe.
+    async function D_verifier(ancien) {
+      const { data } = await sb.auth.getSession(); const email = data && data.session && data.session.user.email;
+      if (!email || !ancien) throw erreur('Saisissez votre mot de passe actuel.');
+      const { error } = await sb.auth.signInWithPassword({ email, password: ancien });
+      if (error) throw erreur(/rate|seconds|many/i.test(error.message) ? 'Trop de tentatives : réessayez dans quelques minutes.' : 'Mot de passe actuel incorrect.');
+    }
     async function confirmerMfa(code) {
       const c = String(code || '').replace(/\s/g, ''); if (!c) return;
       if (!/^\d{6}$/.test(c)) throw erreur('Le code de double authentification a 6 chiffres.');
@@ -108,6 +114,24 @@
         if (error) throw erreur(/confirm/i.test(error.message) ? 'Confirmez d’abord votre adresse : ouvrez le lien reçu par e-mail.' : 'Adresse ou mot de passe incorrect.');
       },
       monCompte: async () => { const { data } = await sb.auth.getSession(); if (!data || !data.session) return null; return rpc('mon_compte'); },
+      renvoyerConfirmation: async (email) => {
+        const { error } = await sb.auth.resend({ type: 'signup', email: String(email || '').trim(), options: { emailRedirectTo: location.origin + location.pathname } });
+        if (error) throw erreur(/rate|seconds/i.test(error.message) ? 'Patientez une minute avant de renvoyer l’e-mail.' : 'Envoi impossible pour le moment. Réessayez.');
+      },
+      // Changer le mot de passe ou l'adresse : le mot de passe ACTUEL est vérifié d'abord (D_verifier).
+      changerMotDePasse: async (mdp, ancien) => {
+        await D_verifier(ancien);
+        const { error } = await sb.auth.updateUser({ password: mdp });
+        if (error) throw erreur(/different|same/i.test(error.message) ? 'Choisissez un mot de passe différent de l’actuel.'
+          : /reauth|recent/i.test(error.message) ? 'Pour votre sécurité, déconnectez-vous puis reconnectez-vous avant de changer le mot de passe.'
+          : /weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : 'Changement impossible pour le moment. Réessayez.');
+      },
+      changerEmail: async (email, ancien) => {
+        await D_verifier(ancien);
+        const { error } = await sb.auth.updateUser({ email }, { emailRedirectTo: location.origin + location.pathname });
+        if (error) throw erreur(/registered|exists|already/i.test(error.message) ? 'Cette adresse est déjà utilisée par un autre compte.'
+          : /rate|seconds/i.test(error.message) ? 'Trop de demandes : réessayez dans quelques minutes.' : 'Changement impossible pour le moment. Réessayez.');
+      },
       enregistrerMonProfil: (p) => rpc('enregistrer_mon_profil', { p }),
       mesBillets: () => rpc('mes_billets'),
       mesCourses: () => rpc('mes_courses'),
@@ -293,6 +317,8 @@
       orgRenvoyerBillet: (evenement, ref) => rpc('org_renvoyer_billet', { p_evenement: evenement, p_reference: ref }),
       billetPublic: (ref, jeton) => rpc('billet_public', { p_reference: ref, p_jeton: jeton }),
       orgModifierEspace: (evenement, p) => rpc('org_modifier_espace', { p_evenement: evenement, p }),
+      orgModifierEvenement: (evenement, p) => rpc('org_modifier_evenement', { p_evenement: evenement, p }),
+      orgDupliquerEvenement: (evenement, p) => rpc('org_dupliquer_evenement', { p_evenement: evenement, p }),
       enregistrerActivite: (p) => rpc('enregistrer_activite', { p }),
       supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
       creerCandidature: (f) => rpc('creer_candidature', { p: f }),
@@ -625,6 +651,9 @@
         d.compteActif = k; ecrire(); return attendre();
       },
       monCompte: async () => { const d = lire(); const c = d.compteActif && (d.comptes || {})[d.compteActif]; return attendre(c ? { email: d.compteActif, profil: c.profil } : null); },
+      renvoyerConfirmation: async () => attendre(null),
+      changerMotDePasse: async (mdp, ancien) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); if (c.mdp !== ancien) throw erreur('Mot de passe actuel incorrect.'); if (c.mdp === mdp) throw erreur('Choisissez un mot de passe différent de l’actuel.'); c.mdp = mdp; ecrire(); return attendre(null); },
+      changerEmail: async (email, ancien) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); if (c.mdp !== ancien) throw erreur('Mot de passe actuel incorrect.'); return attendre(null); },
       enregistrerMonProfil: async (p) => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); c.profil = { prenom: p.prenom, nom: p.nom, telephone: p.telephone || null, ville: p.ville || null }; ecrire(); return attendre(); },
       mesBillets: async () => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); return attendre(c.billets.map((b) => { const e = d.evenements.find((x) => x.id === b.evenement_id) || {}; return Object.assign({}, b, { evenement: { id: e.id, slug: e.slug, titre: e.titre, date_debut: e.date_debut } }); })); },
       mesCourses: async () => { const d = lire(); const c = (d.comptes || {})[d.compteActif]; if (!c) throw erreur('Connectez-vous à votre compte'); return attendre(c.courses.slice()); },
@@ -956,6 +985,7 @@
         if (!ev) throw erreur('Événement introuvable');
         if (ev.inscription !== 'participation') throw erreur("L'inscription à cet événement se fait ailleurs");
         const fin = ev.date_fin || ev.date_debut; if (fin && fin < new Date().toISOString().slice(0, 10)) throw erreur('Cet événement est terminé');
+        if (ev.inscriptions_fin && Date.now() > new Date(ev.inscriptions_fin).getTime()) throw erreur('Les inscriptions à cet événement sont closes');
         if (!telValide(f.telephone)) throw erreur('Numéro de téléphone invalide');
         const n = Math.max(1, Math.min(parseInt(f.personnes, 10) || 1, 20));
         const actifs = d.participations.filter((p) => p.evenement_id === ev.id && p.statut !== 'annule');
@@ -1103,6 +1133,28 @@
         const p = d.participations.find((x) => x.evenement_id === evenement && x.reference === String(ref).trim().toUpperCase() && x.statut !== 'annule');
         if (!p) throw erreur('Inscription introuvable ou déjà annulée');
         p.statut = 'annule'; ecrire(); return attendre(null);
+      },
+      orgModifierEvenement: async (evenement, p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
+        if (!e.organisation_id || e.inscription === 'course20km') throw erreur("Cet événement est géré par L'Odyssée : contactez l'équipe pour le modifier");
+        const places = p.places ? parseInt(p.places, 10) : null;
+        const inscrits = d.participations.filter((x) => x.evenement_id === e.id && x.statut !== 'annule').reduce((a, x) => a + (x.personnes || 1), 0);
+        if (places != null && places < inscrits) throw erreur(`Il y a déjà ${inscrits} personnes inscrites : le nombre de places ne peut pas être plus petit`);
+        if (p.inscriptions_fin && p.date_debut && new Date(p.inscriptions_fin).getTime() > new Date(p.date_debut).getTime() + 36 * 3600e3) throw erreur("La date limite d'inscription doit précéder l'événement");
+        Object.assign(e, { titre: texte(p, 'titre', 140, true), date_debut: p.date_debut, heure_debut: p.heure_debut || null, lieu: texte(p, 'lieu', 140, false) || e.lieu,
+          ville: texte(p, 'ville', 80, false), places, inscriptions_fin: p.inscriptions_fin || null });
+        ecrire(); return attendre(null);
+      },
+      orgDupliquerEvenement: async (evenement, p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
+        if (!p.date_debut || p.date_debut < new Date().toISOString().slice(0, 10)) throw erreur('La date est déjà passée');
+        const titre = texte(p, 'titre', 140, false) || e.titre;
+        let slug = titre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'evenement';
+        while (d.evenements.some((x) => x.slug === slug)) slug += '-2';
+        const n = Object.assign({}, e, { id: uid(), titre, slug, date_debut: p.date_debut, date_fin: null, date_texte: null, heure_debut: p.heure_debut || e.heure_debut || null, inscriptions_fin: null, publie: true });
+        d.evenements.push(n); ecrire(); return attendre({ id: n.id, slug });
       },
       orgModifierEspace: async (evenement, p) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');

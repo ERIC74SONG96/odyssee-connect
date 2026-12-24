@@ -451,11 +451,40 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
   }
 
   // ---------- Espace (textes et couleurs) ----------
+  // Informations de l'événement (051) : titre, date, heure, lieu, places, date limite ; et duplication.
+  function infosEvenement(ev) {
+    const pub = S.evContext || {};
+    if (!D.orgModifierEvenement || !pub.organisation_slug || pub.inscription === 'course20km') return '';
+    const h = String(pub.heure_debut || '').slice(0, 5);
+    const lim = pub.inscriptions_fin ? (() => { const d = new Date(pub.inscriptions_fin); const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; })() : '';
+    const enLigneEv = /^en ligne/i.test(ev.lieu || '');
+    return `<form data-form="org-evenement" class="carte pile" style="gap:10px" novalidate>
+      <b>Informations de l'événement</b>
+      <label class="champ">Titre<input name="titre" required maxlength="140" value="${esc(ev.titre || '')}"></label>
+      <div class="grille2"><label class="champ">Date<input name="date_debut" type="date" required value="${esc(ev.date_debut || '')}"></label>
+        <label class="champ">Heure de début <small>facultatif</small><input name="heure_debut" type="time" value="${esc(h)}"></label></div>
+      ${enLigneEv ? '' : `<div class="grille2"><label class="champ">Lieu<input name="lieu" required maxlength="140" value="${esc(ev.lieu || '')}"></label>
+        <label class="champ">Ville<input name="ville" maxlength="80" value="${esc(ev.ville || '')}"></label></div>`}
+      <div class="grille2"><label class="champ">Places <small>vide = sans limite</small><input name="places" type="number" min="1" max="100000" inputmode="numeric" value="${esc(ev.places || '')}"></label>
+        <label class="champ">Fin des inscriptions <small>facultatif</small><input name="inscriptions_fin" type="datetime-local" value="${esc(lim)}"></label></div>
+      <p class="erreur" role="alert"></p>
+      <button class="btn" type="submit">Enregistrer les informations</button>
+    </form>
+    <details class="carte"><summary><b>Dupliquer pour une nouvelle date</b></summary>
+      <form data-form="org-dupliquer" class="pile" style="gap:8px;margin-top:8px" novalidate>
+        <span class="note">Crée un nouvel événement publié avec les mêmes textes, lieu, visuels et places, sans les inscrits.</span>
+        <label class="champ">Titre de la nouvelle édition<input name="titre" required maxlength="140" value="${esc(ev.titre || '')}"></label>
+        <div class="grille2"><label class="champ">Nouvelle date<input name="date_debut" type="date" required></label>
+          <label class="champ">Heure <small>facultatif</small><input name="heure_debut" type="time" value="${esc(h)}"></label></div>
+        <p class="erreur" role="alert"></p>
+        <button class="btn contour" type="submit">Créer la nouvelle édition</button>
+      </form></details>`;
+  }
   function espace(t) {
     const ev = t.evenement;
     if (!peutEcrire()) return '<p class="vide">Réservé aux administrateurs de l\'organisation.</p>';
-    return `<form data-form="org-espace" class="carte pile" style="gap:10px" novalidate>
-      <p class="note" style="margin:0">Le titre, la date et la publication se décident avec L'Odyssée.</p>
+    return `${infosEvenement(ev)}<form data-form="org-espace" class="carte pile" style="gap:10px" novalidate>
+      <b>Présentation et couleurs</b>
       <label class="champ">Accroche<input name="resume" maxlength="300" value="${esc(ev.resume || '')}"></label>
       <label class="champ">Présentation<textarea name="description" rows="5" maxlength="5000">${esc(ev.description || '')}</textarea></label>
       <div class="grille2"><label class="champ">Date affichée<input name="date_texte" maxlength="80" placeholder="Ex. du 10 au 15 mai 2027" value="${esc(ev.date_texte || '')}"></label>
@@ -685,6 +714,25 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       const l = String(v.lien || '').trim();
       if (l && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(l)) { echec('Le lien doit commencer par https://'); return true; }
       await D.orgModifierVisio(o.evId, l); await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-evenement') {
+      if (!String(v.titre || '').trim()) { echec('Indiquez le titre.'); return true; }
+      if (!v.date_debut) { echec('Indiquez la date.'); return true; }
+      const fin = v.inscriptions_fin ? new Date(v.inscriptions_fin) : null;
+      if (fin && isNaN(fin.getTime())) { echec('Date de fin des inscriptions invalide.'); return true; }
+      await D.orgModifierEvenement(o.evId, { titre: v.titre.trim(), date_debut: v.date_debut, heure_debut: v.heure_debut || '', lieu: v.lieu, ville: v.ville,
+        places: v.places || '', inscriptions_fin: fin ? fin.toISOString() : '', resume: (o.tableau.evenement || {}).resume, description: (o.tableau.evenement || {}).description, date_texte: (o.tableau.evenement || {}).date_texte });
+      toast('Informations enregistrées');
+      if (x.rechargerEvs) await x.rechargerEvs();
+      await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-dupliquer') {
+      if (!v.date_debut) { echec('Indiquez la nouvelle date.'); return true; }
+      const r = await D.orgDupliquerEvenement(o.evId, { titre: String(v.titre || '').trim(), date_debut: v.date_debut, heure_debut: v.heure_debut || '' });
+      toast('Nouvelle édition créée');
+      if (x.rechargerEvs) await x.rechargerEvs();
+      if (r && r.slug) { location.hash = 'event/' + encodeURIComponent(r.slug) + '/organisateur'; }
+      return true;
     }
     if (type === 'org-espace') {
       const sans = v.sans_couleur === 'on';

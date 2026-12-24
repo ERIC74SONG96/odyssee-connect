@@ -180,7 +180,7 @@
     try {
       const locaux = S.parts.filter((p) => p.jeton && !p.compte).slice(0, 20).map((p) => ({ reference: p.reference, jeton: p.jeton, prenom: p.prenom, personnes: p.personnes, evenement_id: p.evenement_id }));
       const encore = () => gen === S.cptGen && !!S.cpt;   // session inchangée depuis le début
-      if (locaux.length) { await D.rattacherBillets(locaux); if (!encore()) return; }
+      if (locaux.length) { await D.rattacherBillets(locaux); if (!encore()) return; toast(`${locaux.length} billet${locaux.length > 1 ? 's' : ''} de ce téléphone ajouté${locaux.length > 1 ? 's' : ''} à votre compte`); }
       try { await D.rattacherMesCourses(); } catch (e) { /* adresse pas encore confirmée */ }
       if (!encore()) return;
       const [billets, courses] = await Promise.all([D.mesBillets(), D.mesCourses()]);
@@ -493,7 +493,9 @@
     if (S.cpt) return `${entete('Mon compte', 'profil')}<div class="pad pile"><div class="info">${I.ok}<span>Vous êtes connecté avec <b>${esc(S.cpt.email)}</b>.</span></div><a class="btn" href="#profil">Aller à mon profil</a></div>`;
     if (S.cptAttente) return `${entete('Confirmez votre adresse', 'bienvenue')}
       <div class="pad pile"><div class="info">${I.enveloppe}<span>Un e-mail de confirmation vient d'être envoyé à <b>${esc(S.cptAttente)}</b>. Ouvrez le lien qu'il contient, puis connectez-vous : vos inscriptions vous suivront sur tous vos appareils.</span></div>
-        <a class="btn" href="#connexion">Se connecter</a></div>`;
+        <p class="note" style="margin:0">Rien reçu après quelques minutes ? Regardez dans les courriers indésirables. Si un compte existe déjà avec cette adresse, aucun nouvel e-mail n'est envoyé : connectez-vous, ou utilisez « Mot de passe oublié ».</p>
+        <a class="btn" href="#connexion">Se connecter</a>
+        ${D.renvoyerConfirmation ? `<button class="btn contour" type="button" data-action="compte-renvoyer"${S.cptRenvoye ? ' disabled' : ''}>${S.cptRenvoye ? 'E-mail renvoyé' : 'Renvoyer l\'e-mail de confirmation'}</button>` : ''}</div>`;
     const P = S.profil || {};
     return `${entete('Créer un compte', 'bienvenue')}
     <div class="pad">
@@ -505,7 +507,7 @@
         <label class="champ">Mot de passe <small>8 caractères au moins</small><input name="mdp" required type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
         <label class="champ">Téléphone <small>avec l'indicatif du pays</small><input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …" value="${esc(P.telephone || '')}"></label>
         <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…" value="${esc(P.ville || '')}"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org).</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org). <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">Créer mon compte</button>
         <a class="btn contour" href="#connexion">J'ai déjà un compte : me connecter</a>
@@ -577,7 +579,7 @@
             <h2 class="titre-form">Mes informations</h2>
             <label class="champ ico-champ"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1">Nom *<input name="nom" required maxlength="80" autocomplete="family-name" value="${val('nom')}"></span></label>
             <label class="champ ico-champ"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1">Prénom *<input name="prenom" required maxlength="80" autocomplete="given-name" value="${val('prenom')}"></span></label>
-            <label class="champ ico-champ"><span class="i">${I.cal}</span><span class="pile" style="gap:4px;flex:1">Date de naissance *<input name="date_naissance" required type="date" max="${dateMaxNaissance()}" value="${val('date_naissance')}"></span></label>
+            <label class="champ ico-champ"><span class="i">${I.cal}</span><span class="pile" style="gap:4px;flex:1">Date de naissance * <small>jour, mois, année (touchez l'année pour la changer)</small><input name="date_naissance" required type="date" max="${dateMaxNaissance()}" value="${val('date_naissance')}"></span></label>
             <div class="champ ico-champ" role="group" aria-label="Sexe"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1"><span>Sexe *</span>
               <span class="radios" role="radiogroup" aria-label="Sexe">${[['M', 'Homme'], ['F', 'Femme']].map(([k, t]) => `<label><input type="radio" name="sexe" value="${k}" required ${D0.sexe === k ? 'checked' : ''}> ${t}</label>`).join('')}</span></span></div>
             <label class="champ ico-champ"><span class="i">${I.telephone}</span><span class="pile" style="gap:4px;flex:1">Téléphone Mobile Money *<input name="telephone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="+237 6XX XX XX XX" maxlength="20" value="${val('telephone')}"></span></label>
@@ -610,7 +612,7 @@
           <div class="tailles-ins" role="radiogroup" aria-label="Taille du t-shirt">${tailles.map((t) => `<button type="button" data-action="taille-ins" data-t="${t}" role="radio" aria-checked="${S.choix.taille === t}">${t}</button>`).join('')}</div>
           <label class="case"><input type="checkbox" name="reglement" required> <span>J'accepte le règlement de la course et je certifie être apte à la course à pied.</span></label>
           ${mineurLeJourJ((S.insData || {}).date_naissance) ? `<label class="case"><input type="checkbox" name="consentement_parental" required> <span><b>Moins de 18 ans le jour de la course :</b> un parent ou représentant légal autorise cette inscription et le traitement de ces données.</span></label>` : ''}
-          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement utilise mes données pour organiser la course (inscription, paiement, dossard, sécurité, résultats), conformément au RGPD et aux lois de protection des données du pays où je me trouve. Elles sont hébergées sur des serveurs en Europe (Supabase). Elles ne sont jamais vendues ni louées, et ne sont communiquées qu'aux prestataires techniques nécessaires (hébergement, paiement). Mes coordonnées (nom complet, téléphone, e-mail, contact d'urgence, date de naissance précise) sont effacées au plus tard trois mois après la course. Sont alors conservés : pour les résultats, mon prénom, l'initiale de mon nom, mon année de naissance, mon sexe, mon épreuve, ma catégorie, mon dossard et mon résultat ; pour la comptabilité, la référence de l'inscription, son statut, les montants payés et leurs dates. Pour consulter, corriger ou faire supprimer mes données : contact@odyssee-env.org.</span></label>
+          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement utilise mes données pour organiser la course (inscription, paiement, dossard, sécurité, résultats), conformément au RGPD et aux lois de protection des données du pays où je me trouve. Elles sont hébergées sur des serveurs en Europe (Supabase). Elles ne sont jamais vendues ni louées, et ne sont communiquées qu'aux prestataires techniques nécessaires (hébergement, paiement). Mes coordonnées (nom complet, téléphone, e-mail, contact d'urgence, date de naissance précise) sont effacées au plus tard trois mois après la course. Sont alors conservés : pour les résultats, mon prénom, l'initiale de mon nom, mon année de naissance, mon sexe, mon épreuve, ma catégorie, mon dossard et mon résultat ; pour la comptabilité, la référence de l'inscription, son statut, les montants payés et leurs dates. Pour consulter, corriger ou faire supprimer mes données : contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
           <p class="erreur" role="alert"></p>
           <div class="barre-bas" style="margin:0 -16px;bottom:72px">
             <div class="recap"><span>${esc(d.km)} · ${CAT[S.choix.categorie]}${S.choix.taille ? ' · ' + S.choix.taille : ''}</span><b data-total>${fcfa(prix)}</b></div>
@@ -884,7 +886,7 @@
   }
 
   V.actualites = () => `${entete('Actualités', 'accueil')}
-    <div class="pad pile">${S.annonces.length ? S.annonces.map((a) => carteAnnonce(a)).join('') : '<p class="vide">Aucune actualité pour le moment.</p>'}</div>`;
+    <div class="pad pile">${S.annonces.length ? S.annonces.map((a) => carteAnnonce(a)).join('') : `<p class="vide" style="margin:0">Aucune actualité pour le moment.</p><p class="note" style="margin:0">Les annonces de L'Odyssée (nouveaux événements, résultats, appels à bénévoles) paraîtront ici. En attendant, découvrez les événements à venir.</p><a class="btn" href="#evenements">Voir les événements</a>`}</div>`;
 
   const MISSIONS = [
     ['retrait', 'Accueil et inscriptions', 'Accueillir le public, scanner les billets, remettre les badges ou les dossards'],
@@ -921,7 +923,7 @@
             <label class="champ">Taille de t-shirt<select name="taille_tshirt"><option value="">Choisir</option>${['XS', 'S', 'M', 'L', 'XL', 'XXL'].map((t) => `<option>${t}</option>`).join('')}</select></label>
           </div>
           <label class="champ">Ville ou quartier<input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…"></label>
-          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le bénévolat, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
+          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour organiser le bénévolat, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">Envoyer ma candidature</button>
         </form>
@@ -1230,6 +1232,29 @@
   // (événements et hackathons). Pour une inscription ailleurs (site externe, course), pas de contrôle possible.
   const inscritA = (e) => S.parts.some((p) => p.evenement_id === e.id && p.statut !== 'annule');
   const peutVisuel = (e) => (e.inscription === 'participation' || e.type === 'hackathon' ? inscritA(e) : true);
+  // Date limite d'inscription choisie par l'organisateur (051)
+  const inscriptionsCloses = (e) => !!(e && e.inscriptions_fin && Date.now() > new Date(e.inscriptions_fin).getTime());
+  const fmtLimite = (x) => { try { return new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); } catch (err) { return ''; } };
+  // Fichier agenda (.ics) d'un événement : ouvert par Google Agenda, Outlook, le calendrier du téléphone.
+  function telechargerIcs(e) {
+    const z = (n) => String(n).padStart(2, '0');
+    const echIcs = (t) => String(t || '').replace(/[\\;,]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\n');
+    const [an, mo, jo] = String(e.date_debut).split('-').map(Number);
+    const h = String(e.heure_debut || '').match(/^(\d{1,2}):(\d{2})/);
+    let debut, fin;
+    if (h) { const d = new Date(an, mo - 1, jo, +h[1], +h[2]); const f = new Date(d.getTime() + 3 * 3600e3);
+      const loc = (x) => `${x.getFullYear()}${z(x.getMonth() + 1)}${z(x.getDate())}T${z(x.getHours())}${z(x.getMinutes())}00`;
+      debut = `DTSTART:${loc(d)}`; fin = `DTEND:${loc(f)}`; }
+    else { const f = new Date(an, mo - 1, jo + 1); debut = `DTSTART;VALUE=DATE:${an}${z(mo)}${z(jo)}`; fin = `DTEND;VALUE=DATE:${f.getFullYear()}${z(f.getMonth() + 1)}${z(f.getDate())}`; }
+    const url = urlAppli() + (e.slug ? '#event/' + encodeURIComponent(e.slug) : '');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Odyssee Event-Connect//FR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+      `UID:${e.id}@odyssee-env.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`, debut, fin,
+      `SUMMARY:${echIcs(e.titre)}`, `LOCATION:${echIcs([e.lieu, e.ville].filter(Boolean).join(', '))}`, `DESCRIPTION:${echIcs((e.resume ? e.resume + '\n' : '') + url)}`, `URL:${url}`,
+      'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const u = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = u; a.download = (e.slug || 'evenement') + '.ics'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 3000);
+  }
   function vueCadre(e) {
     if (!peutVisuel(e)) return `${entete('Mon visuel', retourEv(e), e.titre)}
       <div class="pad pile"><div class="info">${I.info}<span>Le visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} » est réservé aux personnes inscrites. Inscrivez-vous d'abord : vous pourrez ensuite créer votre visuel.</span></div>
@@ -1584,6 +1609,7 @@
         ${jeton ? `<div class="qr-pass" data-qr="${esc('ODC|B|' + jeton)}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>` : ''}
         <span class="ref">${esc(ref)}</span>
         <span class="note">${sous || 'Référence de votre inscription, enregistrée sur cet appareil. Gardez-la : l\'équipe peut vous la demander à l\'accueil.'}</span>
+        ${jeton ? '<button class="lien pass-imprimer" type="button" data-action="imprimer-billet">Imprimer mon billet</button>' : ''}
       </div>`;
   }
   // Bloc « Communauté » commun à tous les événements de L'Odyssée.
@@ -1594,6 +1620,7 @@
         <b>Faire grandir la communauté</b>
         <span class="note">Invitez vos amis, collègues ou camarades à rejoindre ${esc(e.titre)}.</span>
         <button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>
+        ${e.date_debut && !passe(e) ? `<button class="btn contour" type="button" data-action="ajouter-agenda">${I.cal} Ajouter à mon agenda</button>` : ''}
         ${e.slug && peutVisuel(e) ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel « ${esc(cadreGenre(e) ? 'Je suis invité / invitée !' : phraseCadre(e))} »</a>` : ''}
         <button class="btn contour" type="button" data-action="partager-ev">Partager ailleurs (e-mail, Messenger…)</button>
         ${off ? `<a class="btn contour" href="${esc(off.site)}" rel="noopener" target="_blank">Site officiel ${I.fleche}</a>` : ''}
@@ -1670,7 +1697,7 @@
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
         <div class="grille2"><label class="champ">Taille de l'équipe <small>vous compris</small><input name="personnes" type="number" min="1" max="20" required placeholder="Ex. 4" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">${off ? 'Me pré-inscrire' : 'Envoyer ma candidature'}</button>
       </form>`;
@@ -1768,17 +1795,18 @@
         : `<div class="info">${I.ok}<span>Inscription confirmée ! Votre pass QR est ci-dessus : présentez-le à l'entrée.</span></div>
            ${e.slug ? `<a class="btn j" href="${lienOnglet(e, 'cadre')}">Créer mon visuel pour mon statut</a>` : ''}
            <button class="btn contour" type="button" data-action="part-autre">Inscrire une autre personne</button>`;
+      else if (inscriptionsCloses(e)) action = `<div class="info j">${I.info}<span>Les inscriptions sont closes depuis le ${esc(fmtLimite(e.inscriptions_fin))}.</span></div>`;
       else if (plein) action = `<div class="info j">${I.info}<span>Complet. Suivez les actualités pour la prochaine date.</span></div>`;
       else action = `${deja && enLigne ? blocVisio(e) : ''}${deja ? `<div class="info">${I.ok}<span>Vous êtes inscrit (${esc(deja.reference)}). Vous pouvez inscrire une autre personne.</span></div>` : ''}
         <form data-form="participation" class="carte" novalidate>
-          <b>Je participe</b>
+          <b>Je participe</b>${e.inscriptions_fin ? `<span class="note" style="margin:0">Inscriptions ouvertes jusqu'au ${esc(fmtLimite(e.inscriptions_fin))}.</span>` : ''}
           <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" value="${esc(S.moi && !deja ? S.moi.prenom || '' : '')}"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
           <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
           <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email" value="${esc((S.cpt && S.cpt.email) || '')}"></label></div>
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
             ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.'
-            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.`}</span></label>
+            : `J'accepte que ${esc(e.organisation_nom)} reçoive mes coordonnées, via Odyssée Event-Connect, pour organiser cet événement et m'accueillir à l'entrée. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.`} <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">${e.rubrique === 'action' ? 'Confirmer ma participation' : enLigne ? 'M\'inscrire au webinaire' : 'M\'inscrire et recevoir mon pass QR'}</button>
         </form>`;
@@ -1854,6 +1882,7 @@
                 ${description ? `<div class="carte ev2-desc"><b>À propos de l'événement</b><p>${esc(description)}</p></div>` : ''}
                 ${bilanBloc}
                 ${e.slug && !fini ? (peutVisuel(e) ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : `<button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>`) : ''}
+                ${!fini && e.date_debut ? `<button class="btn contour" type="button" data-action="ajouter-agenda">${I.cal} Ajouter à mon agenda</button>` : ''}
                 ${contact ? `<div class="carte ev2-contact"><span class="ico">${I.telephone}</span><span>Contact organisateur : ${esc(contact)}</span></div>` : ''}
               </div>
             </div>
@@ -1954,7 +1983,7 @@
       ${champs}
       <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
       <label class="champ">E-mail <small>${type === 'partenaire' ? '' : 'facultatif'}</small><input name="email" type="email" maxlength="120" ${type === 'partenaire' ? 'required' : ''}></label>
-      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour traiter ma demande, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org.</span></label>
+      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour traiter ma demande, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
       <p class="erreur" role="alert"></p>
       <button class="btn" type="submit">Envoyer</button>
     </form>`;
@@ -2148,6 +2177,7 @@
         ${S.compteEquipe ? `<div class="carte pile" id="profil-equipe" style="margin-top:12px;gap:8px"><b>Espace de l'équipe</b>
           <span class="note">Connecté avec ${esc(S.compteEquipe)}</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="deconnexion-equipe">Se déconnecter</button></div>` : ''}
+        ${S.cpt ? blocMesEvenementsGeres() : ''}
         ${S.cpt ? `<div class="carte pile" id="profil-compte" style="margin-top:12px;gap:8px"><b>Mon compte</b>
           <span class="note">Vos inscriptions et vos billets vous suivent sur tous vos appareils.</span>
           <button class="btn contour petit" style="align-self:flex-start" type="button" data-action="compte-sortir">Se déconnecter</button></div>` : ''}
@@ -2171,11 +2201,16 @@
         <span class="pile" style="gap:2px;flex:1;text-align:left"><b>${esc(titre)}</b><span class="note">${esc(ref)}${note ? ' · ' + esc(note) : ''}</span></span><span class="chevron">›</span></a>`;
     verifierBillets(null);   // état réel de chaque billet (annulé, remplacé) : tant qu'il n'est pas connu, on ne le dit pas valable
     const enCours = (p) => p.jeton && D.billetPublic && ['verification', undefined].includes((S.billetEtat || {})[p.reference]);
-    const billets = S.parts.map((p) => {
+    const dateEv = (p) => { const e = evDe(p.evenement_id); return e && e.date_debut ? new Date(e.date_debut).getTime() : 0; };
+    const fini = (p) => { const e = evDe(p.evenement_id); return e ? passe(e) : false; };
+    const ligneBillet = (p) => {
       const e = evDe(p.evenement_id);
       const note = !billetValableIci(p) ? 'plus valable' : enCours(p) ? 'vérification…' : '';
       return ligne(e && e.slug ? lienOnglet(e, 'pass') : '#evenements', (e && e.titre) || p.titre || 'Événement', p.reference, note);
-    });
+    };
+    const avenir = S.parts.filter((p) => !fini(p)).sort((a, b) => (dateEv(a) || 9e15) - (dateEv(b) || 9e15)).map(ligneBillet);
+    const passes = S.parts.filter(fini).sort((a, b) => dateEv(b) - dateEv(a)).map(ligneBillet);
+    const billets = avenir.concat(passes.length ? [`<h2 class="titre" style="margin:10px 0 0">Événements passés</h2>`].concat(passes) : []);
     const coureurs = S.mes.map((m) => ligne(course ? lienOnglet(course, 'pass') : '#dossard', (course && course.titre) || 'Course', m.reference, m.prenom || ''));
     const cands = S.cands.map((c) => `<div class="carte ev"><span class="ev-vignette ev-motif" style="background:var(--vert);color:var(--jaune)">${I.feuille}</span>
         <span class="pile" style="gap:2px;flex:1"><b>Candidature${c.type ? ' · ' + esc(c.type) : ''}</b><span class="note">${esc(c.reference || '')}</span></span></div>`);
@@ -2200,14 +2235,52 @@
       ${Object.keys(S.quizFaits).length ? `<a class="carte lien-carte" href="#formations"><b>Mes quiz et attestations</b><span>${Object.keys(S.quizFaits).length}</span></a>` : ''}
     </div>`;
 
+  // Compte connecté : modifier ses informations, son mot de passe ou son adresse e-mail (revue 2, n°6 et 7).
+  function blocMonCompte() {
+    const P = (S.cpt && S.cpt.profil) || S.profil || {};
+    return `<form data-form="mon-profil" class="carte pile" style="gap:8px" novalidate><b>Mes informations</b>
+        <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name" value="${esc(P.prenom || '')}"></label>
+        <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc(P.nom || '')}"></label></div>
+        <label class="champ">Téléphone <small>avec l'indicatif du pays</small><input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" value="${esc(P.telephone || '')}"></label>
+        <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" value="${esc(P.ville || '')}"></label>
+        <p class="erreur" role="alert"></p><button class="btn petit" type="submit">Enregistrer</button></form>
+      ${D.changerMotDePasse ? `<details class="carte"><summary><b>Changer mon mot de passe</b></summary>
+        <form data-form="mon-mdp" class="pile" style="gap:8px;margin-top:8px" novalidate>
+          <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
+          <label class="champ">Nouveau mot de passe <small>8 caractères au moins</small><input name="mdp" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Encore une fois<input name="mdp2" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer le mot de passe</button></form></details>` : ''}
+      ${D.changerEmail ? `<details class="carte"><summary><b>Changer mon adresse e-mail</b></summary>
+        <form data-form="mon-email" class="pile" style="gap:8px;margin-top:8px" novalidate>
+          <span class="note">Adresse actuelle : ${esc(S.cpt.email || '')}. Un lien de confirmation est envoyé à la nouvelle adresse ; le changement se fait quand vous l'ouvrez.</span>
+          <label class="champ">Nouvelle adresse<input name="email" type="email" required maxlength="120" autocomplete="email"></label>
+          <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
+          <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer l'adresse</button></form></details>` : ''}`;
+  }
+  // Profil : événements que ce compte gère (revue 2, n°20 et 21), avec son rôle, lien direct vers l'espace organisateur.
+  const ROLES_LIB = { owner: 'Responsable', admin: 'Administrateur', scanner: 'Accueil des invités', lecteur: 'Lecteur' };
+  function blocMesEvenementsGeres() {
+    if (S.mesEvsOrg === undefined && D.mesEvenementsOrganisateur) {
+      S.mesEvsOrg = null;
+      D.mesEvenementsOrganisateur().then((l) => { S.mesEvsOrg = (l || []).filter((x) => x && x.slug); }, () => { S.mesEvsOrg = []; }).then(() => { if (route() === 'profil') rendre(false); });
+    }
+    const l = S.mesEvsOrg || [];
+    if (!l.length) return '';
+    const auj = aujourdhui();
+    const tri = l.slice().sort((a, b) => ((a.date_debut || '') < auj) - ((b.date_debut || '') < auj) || String(a.date_debut || '').localeCompare(String(b.date_debut || '')));
+    return `<div class="carte pile" style="margin-top:12px;gap:6px"><b>Mes événements à gérer</b>
+      ${tri.slice(0, 12).map((x) => `<a class="org-ligne" href="#event/${encodeURIComponent(x.slug)}/${x.role === 'scanner' ? 'pointage' : 'organisateur'}"><span><b>${esc(x.titre)}</b><span class="note"> · ${esc(x.organisation || '')}${x.date_debut ? ' · ' + esc(new Date(x.date_debut).toLocaleDateString('fr-FR')) : ''}</span></span><span class="note">${esc(ROLES_LIB[x.role] || x.role)} ›</span></a>`).join('')}</div>`;
+  }
   V.parametres = () => `${entete('Paramètres', 'profil')}
     <div class="pad pile">
       ${S.profil ? `<a class="carte lien-carte" href="#compte"><span class="pile" style="gap:2px"><b>Modifier mon compte</b><span class="note">${esc(S.profil.prenom)} ${esc(S.profil.nom)} · ${esc(S.profil.telephone)}</span></span><span>Modifier</span></a>` : '<div class="grille2"><a class="btn j" href="#compte">Créer mon compte</a><a class="btn contour" href="#connexion">Se connecter</a></div>'}
-      ${S.cpt ? `<div class="carte pile" style="gap:8px"><b>Mon compte</b><span class="note">Connecté avec ${esc(S.cpt.email)}. Supprimer le compte efface votre profil ; vos inscriptions restent valables mais ne sont plus rattachées à un compte.</span>
+      ${S.cpt ? blocMonCompte() : ''}
+      ${S.cpt ? `<div class="carte pile" style="gap:8px"><b>Supprimer mon compte</b><span class="note">Connecté avec ${esc(S.cpt.email)}. Supprimer le compte efface votre profil ; vos inscriptions restent valables mais ne sont plus rattachées à un compte.</span>
         <button class="btn ${S.cptSuppr ? 'rouge' : 'contour'} petit" style="align-self:flex-start" type="button" data-action="compte-supprimer">${S.cptSuppr ? 'Confirmer : supprimer définitivement mon compte' : 'Supprimer mon compte'}</button></div>` : ''}
       <div class="carte pile" style="gap:8px"><b>Mes données</b>
         <span class="note">${S.cpt ? 'Vos inscriptions et vos billets suivent votre compte sur tous vos appareils. Une copie est aussi gardée sur ce téléphone.' : 'Vos inscriptions, billets et badges sont gardés sur ce téléphone. Créez un compte ou connectez-vous pour les retrouver sur vos autres appareils.'}</span>
         <button class="btn contour petit" style="align-self:flex-start" data-action="effacer-local">Effacer mes données de ce téléphone</button></div>
+      ${piedInfo()}
       <a class="lien-equipe" href="#admin">Espace organisateurs</a>
     </div>`;
 
@@ -3152,7 +3225,7 @@
   V.espace = () => (S.evOnglet === 'organisateur' && ORG && S.evContext ? ORG.vue(S.evContext)
     : ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
   // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
-  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h), toast: (m) => toast(m), avecMfa: (f) => avecMfa(f) }) : null;
+  const ORG = window.ODC_ORGANISATEUR ? window.ODC_ORGANISATEUR({ S, D, esc, entete, segments, lienOnglet, retourEv, rendre: (h) => rendre(h), toast: (m) => toast(m), avecMfa: (f) => avecMfa(f), rechargerEvs: () => chargerEtat() }) : null;
 
   // Mot de passe de l'équipe et des organisateurs (js/motdepasse.js)
   const CRE = window.ODC_CREATION ? window.ODC_CREATION({ S, D, esc, entete, quand, I, toast: (m) => toast(m), chargerEtat: () => chargerEtat(), rendre: (h) => rendre(h) }) : null;
@@ -3192,6 +3265,51 @@
       : passQR(r.reference, r.prenom || r.evenement.titre, null, b.jeton, r.personnes, false);
     return `${entete('Mon billet', 'accueil')}<div class="pad pile">${corps}<a class="btn contour" href="#evenements">Voir les événements</a></div>`;
   };
+
+  // ---------- Pages d'information (revue 1 n°39 et 90 ; revue 2 n°76 à 78) ----------
+  const ASSO = { nom: "L'Odyssée de l'environnement ASBL", bce: '1040.785.551', siege: 'boulevard de la Cambre 32 boîte 48, 1000 Bruxelles (Belgique)' };
+  const mailContact = () => (C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">${esc(C.contact.email)}</a>` : "l'association");
+  const piedInfo = () => `<nav class="pied-info" aria-label="Informations"><a href="#apropos">À propos</a><a href="#confidentialite">Confidentialité</a><a href="#conditions">Conditions d'utilisation</a>${C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">Contact</a>` : ''}</nav>`;
+  V.apropos = () => `${entete('À propos', 'accueil')}
+    <div class="pad pile texte-info">
+      <p><b>Odyssée Event-Connect</b> est l'application d'événements de <b>${esc(ASSO.nom)}</b> : inscriptions, billets QR, programme et accueil des invités, pour les événements de l'association et ceux des organisations qui l'utilisent (Belgique, Cameroun et ailleurs).</p>
+      <div class="carte pile" style="gap:4px"><b>Éditeur</b><span>${esc(ASSO.nom)}</span><span class="note">Numéro d'entreprise (BCE) : ${esc(ASSO.bce)}</span><span class="note">Siège : ${esc(ASSO.siege)}</span>
+        ${mailContact()}${C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}">${esc(C.contact.telephone)}</a>` : ''}</div>
+      <p class="note">Chaque événement indique son organisateur (« Organisé par »). L'organisateur est responsable du contenu et du déroulement de son événement.</p>
+      ${piedInfo()}
+    </div>`;
+  V.confidentialite = () => `${entete('Confidentialité', 'accueil')}
+    <div class="pad pile texte-info">
+      <p>Cette page explique quelles données l'application utilise et pourquoi. Responsable du traitement : <b>${esc(ASSO.nom)}</b> (BCE ${esc(ASSO.bce)}), ${esc(ASSO.siege)}. Pour un événement organisé par une autre organisation (indiquée par « Organisé par »), cette organisation est responsable des données de ses inscrits ; L'Odyssée de l'environnement les héberge pour son compte dans l'application.</p>
+      <h2 class="titre">Données utilisées</h2>
+      <ul><li><b>Inscription à un événement</b> : prénom, nom, téléphone, e-mail, nombre de personnes, et les informations demandées par l'événement (par exemple une taille de t-shirt). Elles servent à vous inscrire, à vous envoyer votre billet et à vous accueillir.</li>
+        <li><b>Compte</b> (facultatif) : adresse e-mail, mot de passe (jamais lisible par l'association), prénom, nom, téléphone, ville. Il sert à retrouver vos billets sur tous vos appareils.</li>
+        <li><b>Entrée à l'événement</b> : l'heure de votre arrivée et le membre de l'équipe d'accueil qui a scanné le billet.</li>
+        <li><b>Sur votre téléphone</b> : vos billets, votre profil et vos réglages sont gardés dans l'application ; « Paramètres → Effacer mes données de ce téléphone » les supprime.</li></ul>
+      <h2 class="titre">Pourquoi (base légale)</h2>
+      <p>Les données nécessaires à votre inscription (nom, prénom, téléphone, e-mail, nombre de personnes) sont traitées pour exécuter ce que vous demandez : vous inscrire, vous envoyer votre billet et vous accueillir. Les informations facultatives (par exemple la ville ou une photo) ne sont utilisées qu'avec votre accord, que vous pouvez retirer à tout moment sans conséquence sur votre inscription.</p>
+      <h2 class="titre">Qui y a accès</h2>
+      <p>L'organisateur de l'événement et son équipe voient la liste de leurs inscrits. L'équipe d'accueil ne voit ni votre téléphone ni votre e-mail. L'équipe de L'Odyssée de l'environnement y a accès pour gérer la plateforme. Les données ne sont ni vendues ni utilisées pour de la publicité.</p>
+      <h2 class="titre">Prestataires</h2>
+      <p>Base de données et comptes : Supabase. Envoi des e-mails de billet : Resend. Hébergement du site : LWS. Fonds de carte : OpenStreetMap. Certains de ces prestataires peuvent traiter des données en dehors de l'Union européenne.</p>
+      <h2 class="titre">Durée de conservation</h2>
+      <p>10 KM de Yaoundé : les données d'inscription sont effacées au plus tard trois mois après la course. Autres événements : les inscriptions sont gardées le temps de l'organisation de l'événement et de son suivi (présences, bilan). Un compte est gardé jusqu'à sa suppression. Vous pouvez demander l'effacement de vos données à tout moment ; certaines informations peuvent toutefois devoir être conservées plus longtemps lorsque la loi l'impose (par exemple les pièces comptables d'un paiement).</p>
+      <h2 class="titre">Vos droits</h2>
+      <p>Conformément au RGPD et aux lois du pays où vous vous trouvez, vous pouvez accéder à vos données, les corriger, les faire effacer (sauf conservation imposée par la loi), en limiter l'utilisation et, lorsque la loi le prévoit, vous y opposer. Avec un compte : « Paramètres » (modifier ses informations, supprimer le compte). Sinon, écrivez à ${mailContact()}. Vous pouvez aussi introduire une réclamation auprès de l'Autorité de protection des données (Belgique) : rue de la Presse 35, 1000 Bruxelles — autoriteprotectiondonnees.be.</p>
+      ${piedInfo()}
+    </div>`;
+  V.conditions = () => `${entete("Conditions d'utilisation", 'accueil')}
+    <div class="pad pile texte-info">
+      <p>En utilisant Odyssée Event-Connect, vous acceptez les règles suivantes.</p>
+      <ul><li><b>Billets</b> : un billet est réservé aux personnes inscrites (il peut valoir pour plusieurs personnes, comme indiqué sur le billet). Son QR code et son lien donnent accès à l'entrée : ne les partagez pas avec d'autres. Un billet peut être refusé s'il a déjà servi, s'il a été annulé ou bloqué par l'organisateur, ou après la fin de l'événement.</li>
+        <li><b>Informations exactes</b> : inscrivez-vous avec vos vraies coordonnées ; l'organisateur peut annuler une inscription fausse ou en double.</li>
+        <li><b>Événements</b> : chaque organisateur est responsable de son événement (programme, horaires, lieu, accueil) et peut fixer ses propres conditions (annulation, accès), indiquées sur la page de l'événement. Les changements sont publiés dans l'application.</li>
+        <li><b>Compte</b> : gardez votre mot de passe pour vous. Vous pouvez supprimer votre compte dans « Paramètres ».</li>
+        <li><b>Usage correct</b> : il est interdit de tenter de contourner les contrôles, de créer de faux billets ou de perturber le service.</li>
+        <li><b>Service</b> : l'application est fournie gratuitement par une association ; nous faisons de notre mieux pour qu'elle fonctionne, sans pouvoir garantir l'absence de panne.</li></ul>
+      <p class="note">Questions : ${mailContact()}.</p>
+      ${piedInfo()}
+    </div>`;
 
   V.introuvable = () => `${entete('Page introuvable', 'accueil')}
     <div class="pad pile"><p class="vide" style="margin:0">Cette page n'existe pas ou plus. Le lien est peut-être incomplet.</p>
@@ -3309,6 +3427,7 @@
     appliquerTheme(S.evContext);
     vue.innerHTML = V[r]();
     document.body.classList.toggle('plein-ecran', r === 'bienvenue');
+    if (['accueil', 'explorer', 'evenements', 'profil'].includes(r)) vue.insertAdjacentHTML('beforeend', `<footer class="pad pied-page">${piedInfo()}</footer>`);
     const pcc = document.querySelector('.pc-compte');
     if (pcc) { pcc.textContent = S.cpt ? 'Mon compte' : 'Se connecter'; pcc.setAttribute('href', S.cpt ? '#profil' : '#connexion'); }
     const enEv = majNav(r);
@@ -3607,6 +3726,9 @@
       const id = b.dataset.id; const l = S.panier[id] || { qte: 0, taille: 'M' };
       l.qte = Math.max(0, Math.min(10, l.qte + Number(b.dataset.d))); S.panier[id] = l; rendreBoutique();
     }
+    else if (a === 'compte-renvoyer') { if (S.cptAttente && D.renvoyerConfirmation) { try { await D.renvoyerConfirmation(S.cptAttente); S.cptRenvoye = true; toast('E-mail de confirmation renvoyé'); } catch (x) { toast(x.message); } rendre(false); } }
+    else if (a === 'imprimer-billet') { const p = b.closest('.pass-ev'); if (p) { document.querySelectorAll('.pass-a-imprimer').forEach((x) => x.classList.remove('pass-a-imprimer')); p.classList.add('pass-a-imprimer'); window.addEventListener('afterprint', () => p.classList.remove('pass-a-imprimer'), { once: true }); window.print(); } }
+    else if (a === 'ajouter-agenda') { const e = S.evContext || (S.evs || []).find((x) => x.id === S.evSel); if (e) telechargerIcs(e); }
     else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
@@ -3949,6 +4071,20 @@
         await lireCompte();
         if (S.cpt && !S.cpt.profil && S.profil && S.profil.prenom && S.profil.nom) { try { await D.enregistrerMonProfil(S.profil); } catch (e) { /* profil incomplet */ } }
         toast(S.profil && S.profil.prenom ? `Bonjour ${S.profil.prenom} !` : 'Connecté'); location.hash = 'profil';
+      } else if (type === 'mon-profil') {
+        if (!String(v.prenom || '').trim() || !String(v.nom || '').trim()) return echec('Prénom et nom sont obligatoires.');
+        if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone (avec l’indicatif du pays).');
+        const p = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: v.telephone.trim(), ville: (v.ville || '').trim() };
+        await D.enregistrerMonProfil(p); S.profil = Object.assign({}, S.profil || {}, p); stockage.ecrire('odc_profil', S.profil);
+        await lireCompte(); toast('Informations enregistrées'); rendre(false);
+      } else if (type === 'mon-mdp') {
+        if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
+        if (v.mdp !== v.mdp2) return echec('Les deux mots de passe ne sont pas identiques.');
+        await D.changerMotDePasse(v.mdp, v.ancien); toast('Mot de passe changé'); f.reset(); f.closest('details').open = false;
+      } else if (type === 'mon-email') {
+        if (!emailValide(v.email)) return echec("L'adresse e-mail n'est pas valide.");
+        await D.changerEmail(v.email.trim(), v.ancien); f.reset();
+        const e2 = f.querySelector('.erreur'); if (e2) { e2.style.color = 'var(--vert)'; e2.textContent = 'Lien envoyé : ouvrez-le depuis la nouvelle adresse pour confirmer le changement.'; }
       } else if (type === 'profil') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Vérifiez le numéro de téléphone.');
         S.profil = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: v.telephone.trim(), ville: (v.ville || '').trim() };
