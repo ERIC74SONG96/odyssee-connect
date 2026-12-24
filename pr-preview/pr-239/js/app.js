@@ -3245,22 +3245,24 @@
         <li><b>Compte</b> (facultatif) : adresse e-mail, mot de passe (jamais lisible par l'association), prénom, nom, téléphone, ville. Il sert à retrouver vos billets sur tous vos appareils.</li>
         <li><b>Entrée à l'événement</b> : l'heure de votre arrivée et le membre de l'équipe d'accueil qui a scanné le billet.</li>
         <li><b>Sur votre téléphone</b> : vos billets, votre profil et vos réglages sont gardés dans l'application ; « Paramètres → Effacer mes données de ce téléphone » les supprime.</li></ul>
+      <h2 class="titre">Pourquoi (base légale)</h2>
+      <p>Vos inscriptions sont traitées pour exécuter ce que vous demandez (vous inscrire, vous envoyer votre billet, vous accueillir) et avec votre accord, donné en cochant la case de consentement. Vous pouvez retirer cet accord à tout moment.</p>
       <h2 class="titre">Qui y a accès</h2>
       <p>L'organisateur de l'événement et son équipe voient la liste de leurs inscrits. L'équipe d'accueil ne voit ni votre téléphone ni votre e-mail. L'équipe de L'Odyssée de l'environnement y a accès pour gérer la plateforme. Les données ne sont ni vendues ni utilisées pour de la publicité.</p>
       <h2 class="titre">Prestataires</h2>
-      <p>Base de données et comptes : Supabase. Envoi des e-mails de billet : Resend. Hébergement du site : LWS. Fonds de carte : OpenStreetMap.</p>
+      <p>Base de données et comptes : Supabase. Envoi des e-mails de billet : Resend. Hébergement du site : LWS. Fonds de carte : OpenStreetMap. Certains de ces prestataires peuvent traiter des données en dehors de l'Union européenne.</p>
       <h2 class="titre">Durée de conservation</h2>
-      <p>Les inscriptions sont gardées le temps de l'organisation de l'événement et de son suivi (présences, bilan). Un compte est gardé jusqu'à sa suppression. Vous pouvez demander l'effacement de vos données à tout moment.</p>
+      <p>10 KM de Yaoundé : les données d'inscription sont effacées au plus tard trois mois après la course. Autres événements : les inscriptions sont gardées le temps de l'organisation de l'événement et de son suivi (présences, bilan). Un compte est gardé jusqu'à sa suppression. Vous pouvez demander l'effacement de vos données à tout moment ; certaines informations peuvent toutefois devoir être conservées plus longtemps lorsque la loi l'impose (par exemple les pièces comptables d'un paiement).</p>
       <h2 class="titre">Vos droits</h2>
-      <p>Conformément au RGPD et aux lois du pays où vous vous trouvez, vous pouvez accéder à vos données, les corriger, les faire effacer ou vous opposer à leur utilisation. Avec un compte : « Paramètres » (modifier ses informations, supprimer le compte). Sinon, écrivez à ${mailContact()}. En Belgique, vous pouvez aussi vous adresser à l'Autorité de protection des données.</p>
+      <p>Conformément au RGPD et aux lois du pays où vous vous trouvez, vous pouvez accéder à vos données, les corriger, les faire effacer ou vous opposer à leur utilisation. Avec un compte : « Paramètres » (modifier ses informations, supprimer le compte). Sinon, écrivez à ${mailContact()}. Vous pouvez aussi introduire une réclamation auprès de l'Autorité de protection des données (Belgique) : rue de la Presse 35, 1000 Bruxelles — autoriteprotectiondonnees.be.</p>
       ${piedInfo()}
     </div>`;
   V.conditions = () => `${entete("Conditions d'utilisation", 'accueil')}
     <div class="pad pile texte-info">
       <p>En utilisant Odyssée Event-Connect, vous acceptez les règles suivantes.</p>
-      <ul><li><b>Billets</b> : un billet est personnel. Son QR code et son lien donnent accès à l'entrée : ne les partagez pas. Un billet peut être refusé s'il a déjà servi, s'il a été annulé ou bloqué par l'organisateur, ou après la fin de l'événement.</li>
+      <ul><li><b>Billets</b> : un billet est réservé aux personnes inscrites (il peut valoir pour plusieurs personnes, comme indiqué sur le billet). Son QR code et son lien donnent accès à l'entrée : ne les partagez pas avec d'autres. Un billet peut être refusé s'il a déjà servi, s'il a été annulé ou bloqué par l'organisateur, ou après la fin de l'événement.</li>
         <li><b>Informations exactes</b> : inscrivez-vous avec vos vraies coordonnées ; l'organisateur peut annuler une inscription fausse ou en double.</li>
-        <li><b>Événements</b> : chaque organisateur est responsable de son événement (programme, horaires, lieu, accueil). Les changements sont publiés dans l'application.</li>
+        <li><b>Événements</b> : chaque organisateur est responsable de son événement (programme, horaires, lieu, accueil) et peut fixer ses propres conditions (annulation, accès), indiquées sur la page de l'événement. Les changements sont publiés dans l'application.</li>
         <li><b>Compte</b> : gardez votre mot de passe pour vous. Vous pouvez supprimer votre compte dans « Paramètres ».</li>
         <li><b>Usage correct</b> : il est interdit de tenter de contourner les contrôles, de créer de faux billets ou de perturber le service.</li>
         <li><b>Service</b> : l'application est fournie gratuitement par une association ; nous faisons de notre mieux pour qu'elle fonctionne, sans pouvoir garantir l'absence de panne.</li></ul>
@@ -3684,7 +3686,7 @@
       l.qte = Math.max(0, Math.min(10, l.qte + Number(b.dataset.d))); S.panier[id] = l; rendreBoutique();
     }
     else if (a === 'compte-renvoyer') { if (S.cptAttente && D.renvoyerConfirmation) { try { await D.renvoyerConfirmation(S.cptAttente); S.cptRenvoye = true; toast('E-mail de confirmation renvoyé'); } catch (x) { toast(x.message); } rendre(false); } }
-    else if (a === 'imprimer-billet') { const p = b.closest('.pass-ev'); if (p) { document.querySelectorAll('.pass-a-imprimer').forEach((x) => x.classList.remove('pass-a-imprimer')); p.classList.add('pass-a-imprimer'); window.print(); } }
+    else if (a === 'imprimer-billet') { const p = b.closest('.pass-ev'); if (p) { document.querySelectorAll('.pass-a-imprimer').forEach((x) => x.classList.remove('pass-a-imprimer')); p.classList.add('pass-a-imprimer'); window.addEventListener('afterprint', () => p.classList.remove('pass-a-imprimer'), { once: true }); window.print(); } }
     else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
