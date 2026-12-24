@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 7 : en-têtes de sécurité (24/12)
+- Application et Odyris : HTTPS imposé (HSTS, 6 mois), politique de contenu (CSP) qui n'autorise que le site lui-même et la base Supabase, interdiction d'affichage dans le cadre d'un autre site, permissions limitées (caméra et position seulement pour l'appli).
+- `/.well-known/security.txt` : contact pour signaler un problème de sécurité.
+
 ### Lot 8 : l'accueil le soir de l'événement (24/12)
 - **Scan sans réseau** : si le réseau tombe, le QR du billet est gardé sur le téléphone (« Pas de réseau : billet gardé »), la personne entre, et le billet est envoyé au serveur dès le retour du réseau. Les refus découverts après coup sont affichés à l'agent.
 - **Accueil en direct** (appli et Odyris) : refus récents (déjà entré, invalide, bloqué…), membre de l'équipe qui a fait entrer chaque personne, nombre d'entrées par membre. Migration `050_accueil_direct_detail.sql`.
