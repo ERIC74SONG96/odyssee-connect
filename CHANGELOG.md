@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 16 (25/12, odc-v102)
+- Écran d'ouverture neutre : « Odyssée Event-Connect — vos événements, inscriptions et billets QR, partout dans le monde » (au lieu du nom et du slogan de l'association), et mis en page pour l'ordinateur (revue 1 n°33).
+- Trouver un événement : 24 cartes à la fois puis « Voir plus » (revue 2 n°63).
+- Espace organisateur plus large sur ordinateur (jusqu'à 1120 px), la liste des inscrits garde ses boutons à droite (revue 1 n°38, revue 2 n°61).
+
 ### Lot 15 (25/12, odc-v101)
 - Barre de recherche de l'ordinateur : suggestions (événements à venir, villes, organisations) (revue 1 n°40).
 - Carrousel « À la une » : points de position (revue 1 n°47).

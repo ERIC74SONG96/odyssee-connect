@@ -471,9 +471,9 @@
     <section class="ouverture">
       <div class="ouv-haut">
         <svg class="ouv-logo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="none" stroke="#f7c51e" stroke-width="4"/><circle cx="60" cy="60" r="48" fill="#f7c51e"/><path d="M36 84c0-30 21-46 49-49-3 30-21 49-49 49z" fill="#0b4d2c"/><path d="M42 78l34-34" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
-        <h1><span>L'ODYSSÉE</span><small>DE L'ENVIRONNEMENT</small></h1>
+        <h1><span>ODYSSÉE</span><small>EVENT-CONNECT</small></h1>
         <svg class="ouv-trait" viewBox="0 0 220 24" aria-hidden="true"><path d="M6 18 C70 2 150 0 214 8" fill="none" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
-        <p class="ouv-slogan">Ensemble, agissons<br>pour un avenir durable.</p>
+        <p class="ouv-slogan">Vos événements, inscriptions<br>et billets QR, partout dans le monde.</p>
       </div>
       <svg class="ouv-paysage" viewBox="0 0 390 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <g fill="#2f7a46" opacity=".55"><rect x="196" y="58" width="18" height="70"/><rect x="218" y="38" width="22" height="90"/><rect x="244" y="66" width="16" height="62"/><rect x="264" y="48" width="20" height="80"/><rect x="288" y="72" width="14" height="56"/><rect x="306" y="56" width="18" height="72"/></g>
@@ -1502,7 +1502,10 @@
   function exResultats() {
     if (!S.evs) return '<p class="vide">Chargement…</p>';
     const l = exFiltrer();
-    return `<p class="ex-compte">${l.length} événement${l.length > 1 ? 's' : ''}</p>${l.length ? `<div class="ex-grille">${l.map(exCarte).join('')}</div>`
+    // 24 cartes à la fois, puis « Voir plus » (revue 2 n°63) : la page reste légère avec des centaines d'événements.
+    const n = Math.max(24, S.exNb || 24), vus = l.slice(0, n);
+    return `<p class="ex-compte">${l.length} événement${l.length > 1 ? 's' : ''}</p>${l.length ? `<div class="ex-grille">${vus.map(exCarte).join('')}</div>
+      ${l.length > n ? `<button class="btn contour ex-plus" type="button" data-action="ex-plus">Voir plus d'événements (${l.length - n} autres)</button>` : ''}`
       : '<p class="vide">Aucun événement ne correspond. Essayez une autre ville ou une autre période.</p>'}`;
   }
   V.explorer = () => {
@@ -3803,6 +3806,7 @@
     else if (a === 'imprimer-billet') { const p = b.closest('.pass-ev'); if (p) { document.querySelectorAll('.pass-a-imprimer').forEach((x) => x.classList.remove('pass-a-imprimer')); p.classList.add('pass-a-imprimer'); window.addEventListener('afterprint', () => p.classList.remove('pass-a-imprimer'), { once: true }); window.print(); } }
     else if (a === 'ajouter-agenda') { const e = S.evContext || (S.evs || []).find((x) => x.id === S.evSel); if (e) telechargerIcs(e); }
     else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
+    else if (a === 'ex-plus') { const avant = Math.max(24, S.exNb || 24); S.exNb = avant + 24; const r = document.getElementById('ex-res'); if (r) { r.innerHTML = exResultats(); const c = r.querySelectorAll('.ex-grille > *')[avant]; const f = c && (c.matches('a,button') ? c : c.querySelector('a,button')); if (f) f.focus(); } }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
@@ -3864,6 +3868,7 @@
     const t = ev.target;
     if (t.dataset.cadre === 'zoom' && S.cadre) { S.cadre.zoom = parseFloat(t.value) || 1; dessinerCadre(); return; }
     if (t.dataset.cadre === 'prenom' && S.cadre) { S.cadre.prenom = t.value.slice(0, 40); dessinerCadre(); return; }
+    if (t.dataset.ex) S.exNb = 24;
     if (t.dataset.ex === 'exQ') { S.exQ = t.value.slice(0, 80); const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
     if (t.dataset.hub === 'q') {
       S.hubQ = t.value.slice(0, 80); S.hubTout = false;
@@ -3956,7 +3961,7 @@
 
   document.addEventListener('change', async (ev) => {
     const t = ev.target;
-    if (t.dataset && ['exVille', 'exType', 'exQuand'].includes(t.dataset.ex)) { S[t.dataset.ex] = t.value; const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
+    if (t.dataset && ['exVille', 'exType', 'exQuand'].includes(t.dataset.ex)) { S[t.dataset.ex] = t.value; S.exNb = 24; const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
     if (t.matches && t.matches('input[data-cadre-photo]') && t.files && t.files[0] && S.cadre) {
       // Lecture locale uniquement : l'image n'est envoyée nulle part.
       // Les photos de téléphone (12 Mpx et plus) sont réduites à 1 600 px : le visuel reste net et la mémoire tient sur les petits téléphones.
