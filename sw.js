@@ -1,7 +1,7 @@
 /* Odyssée Event-Connect · fonctionnement hors connexion (coquille de l'appli) */
-const CACHE = 'odc-v90';
+const CACHE = 'odc-v93';
 const FICHIERS = ['./', './index.html', './css/app.css', './css/polices.css', './css/polices/inter-latin.woff2',
-  './js/config.js', './js/data.js', './js/parcours.js', './js/espaces.js', './js/organisateur.js', './js/motdepasse.js', './js/creation.js', './js/rejoindre.js', './js/cadre.js', './js/app.js', './js/vendor/qrcode.min.js',
+  './js/config.js', './js/demarrage.js', './js/data.js', './js/parcours.js', './js/espaces.js', './js/organisateur.js', './js/motdepasse.js', './js/creation.js', './js/rejoindre.js', './js/cadre.js', './js/app.js', './js/vendor/qrcode.min.js',
   './parcours/parcours-3km.gpx', './parcours/parcours-5km.gpx', './parcours/parcours-10km.gpx',
   './fonts/playfair-display-700.woff2', './fonts/playfair-display-700-italic.woff2', './fonts/inter-500.woff2', './fonts/inter-600.woff2', './fonts/inter-800.woff2', './images/logo-cmci.png',
   './images/hero-accueil.webp', './images/coureur-blanc.webp', './images/coureur-vert.webp', './images/coureur-blanc-petit.webp',

@@ -1112,6 +1112,8 @@
         <button class="lien" type="button" data-action="pt-file-vu">Effacer cette liste</button></div>` : ''}`;
   }
   window.addEventListener('online', () => { envoyerFile(); });
+  // Champs à copier (liens d'invitation, clé de double authentification) : un clic sélectionne tout le texte.
+  document.addEventListener('click', (ev) => { const t = ev.target; if (t && t.matches && t.matches('input[data-selectionner]')) { try { t.select(); } catch (x) { /* rien */ } } });
   setInterval(() => { if (fileLire().length && navigator.onLine !== false) envoyerFile(); }, 20000);
   function surPointage(texte, tel4) {
     // Le scanner se relance seul après un résultat : si le même QR est encore devant la caméra,
@@ -1232,6 +1234,24 @@
   // (événements et hackathons). Pour une inscription ailleurs (site externe, course), pas de contrôle possible.
   const inscritA = (e) => S.parts.some((p) => p.evenement_id === e.id && p.statut !== 'annule');
   const peutVisuel = (e) => (e.inscription === 'participation' || e.type === 'hackathon' ? inscritA(e) : true);
+  // Étiquette de la page d'un événement (maquette 24/12)
+  const CHIP_EV = { soiree: 'Fête & Convivialité', hackathon: 'Innovation & Hackathon', webinaire: 'Webinaire en ligne', conference: 'Conférence',
+    forum: 'Forum', atelier: 'Atelier', course: 'Sport & Environnement' };
+  // Programme (activités publiées par l'organisateur dans son espace, onglet « Programme ») en accordéon.
+  function programmeEv(e) {
+    if (!e.organisation_slug || !e.slug || !D.espace) return '';
+    S.progEv = S.progEv || {};
+    if (S.progEv[e.slug] === undefined) {
+      S.progEv[e.slug] = null;
+      D.espace(e.slug).then((x) => { S.progEv[e.slug] = (x && x.activites) || []; }, () => { S.progEv[e.slug] = []; })
+        .then(() => { if (route() === 'evenement' && ongletEv() === 'accueil' && S.evContext && S.evContext.slug === e.slug) rendre(false); });
+      return '';
+    }
+    const l = (S.progEv[e.slug] || []).filter((a) => a.titre).slice(0, 12);
+    if (!l.length) return '';
+    const h = (d) => { try { return new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h'); } catch (x) { return ''; } };
+    return `<div class="ev2-prog"><h3>Le programme</h3>${l.map((a, i) => `<details class="ev2-prog-item"${i === 0 ? ' open' : ''}><summary><b>${a.debut ? esc(h(a.debut)) + ' - ' : ''}${esc(a.titre)}</b></summary>${a.resume || a.lieu ? `<p>${esc(a.resume || '')}${a.lieu ? `${a.resume ? ' · ' : ''}${esc(a.lieu)}` : ''}</p>` : ''}</details>`).join('')}</div>`;
+  }
   // Date limite d'inscription choisie par l'organisateur (051)
   const inscriptionsCloses = (e) => !!(e && e.inscriptions_fin && Date.now() > new Date(e.inscriptions_fin).getTime());
   const fmtLimite = (x) => { try { return new Date(x).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); } catch (err) { return ''; } };
@@ -1860,7 +1880,7 @@
           return `${entete(e.titre, 'accueil', lib)}
           <div class="pad ev2">
             <nav class="ev2-fil" aria-label="Fil d'Ariane"><a class="ev2-retour" href="${retourListe}">${I.retour} Tous les événements</a><span class="note">Événements › <b>${esc(e.titre)}</b></span></nav>
-            <span class="ev2-chip">${esc(lib)}</span>
+            <span class="ev2-chip">${esc(CHIP_EV[e.type] || lib)}</span>
             <h2 class="ev2-titre">${esc(e.titre)}</h2>
             ${e.resume ? `<p class="ev2-resume">${esc(e.resume)}</p>` : ''}
             <div class="ev2-grille">
@@ -1870,22 +1890,31 @@
                 ${partage}
               </div>
               <div class="ev2-droite">
-                <span class="ev2-org">Organisé par <b>${esc(org)}</b></span>
+                <span class="ev2-org">${e.logo_url && /^(https:\/\/|images\/)/.test(e.logo_url) ? `<img class="ev2-avatar" src="${esc(e.logo_url)}" alt="" width="28" height="28">` : `<span class="ev2-avatar ev2-initiale" aria-hidden="true">${esc(org.replace(/^L'/, '').charAt(0).toUpperCase())}</span>`}Organisé par <b>${esc(org)}</b></span>
                 <div class="ev2-infos">
                   <div class="carte ev2-info"><span class="ico">${I.cal}</span><span><b>${esc(jour || quand(e))}</b>${heure ? `<small>${/^(à partir|dès|de )/i.test(heure) ? esc(heure.charAt(0).toUpperCase() + heure.slice(1)) : 'Dès ' + esc(heure)}</small>` : ''}</span></div>
                   ${e.lieu || e.ville ? `<div class="carte ev2-info"><span class="ico">${I.lieu}</span><span><b>${esc(lieuComplet(e))}</b>${lienCarte ? `<a href="${esc(lienCarte)}" target="_blank" rel="noopener">Voir sur la carte</a>` : ''}</span></div>` : ''}
                   <div class="carte ev2-info"><span class="ico">${I.groupe}</span><span><b>${esc(entree[0])}</b><small>${esc(entree[1])}</small></span></div>
                 </div>
                 ${e.inscription === 'course20km' && !fini ? compte() : ''}
-                ${e.places ? `<div class="carte ev2-places"><span><b>${esc(e.inscrits || 0)}</b> inscrit${(e.inscrits || 0) > 1 ? 's' : ''} sur ${esc(e.places)} places</span>${!fini ? `<span class="ev2-badge${restantes <= 20 ? ' chaud' : ''}">${restantes ? esc(restantes) + ' place' + (restantes > 1 ? 's' : '') + ' restante' + (restantes > 1 ? 's' : '') : 'Complet'}</span>` : ''}</div>` : ''}
+                ${(e.inscrits || 0) > 0 || e.places ? `<div class="carte ev2-places"><span>${(e.inscrits || 0) > 0 ? `Déjà <b>${esc(e.inscrits)}</b> participant${e.inscrits > 1 ? 's' : ''} inscrit${e.inscrits > 1 ? 's' : ''}${e.places ? ` sur ${esc(e.places)} places` : ''}` : `${esc(e.places)} places`}</span>
+                  <span class="ev2-droite-places">${(e.inscrits || 0) > 0 ? `<span class="ev2-pastilles" aria-hidden="true">${Array.from({ length: Math.min(5, e.inscrits) }, () => `<span>${I.personne}</span>`).join('')}</span>` : ''}
+                  ${e.places && !fini ? `<span class="ev2-badge${restantes <= Math.max(5, e.places * 0.2) ? ' chaud' : ''}">${!restantes ? 'Complet' : restantes <= Math.max(5, e.places * 0.2) ? 'Dernières places disponibles' : esc(restantes) + ' places restantes'}</span>` : ''}</span></div>` : ''}
+                ${programmeEv(e)}
                 ${visioIci ? blocVisio(e) : ''}
                 ${description ? `<div class="carte ev2-desc"><b>À propos de l'événement</b><p>${esc(description)}</p></div>` : ''}
                 ${bilanBloc}
-                ${e.slug && !fini ? (peutVisuel(e) ? `<div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn contour" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div>` : `<button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>`) : ''}
+                ${e.slug && !fini ? (() => {
+                  const wa = /^https:\/\/(chat\.whatsapp\.com|(www\.)?whatsapp\.com\/channel|wa\.me)\/[A-Za-z0-9]+\/?$/.test(e.lien_whatsapp || '') ? `<a class="btn wa-contour" href="${esc(e.lien_whatsapp)}" target="_blank" rel="noopener">${I.bulle} Rejoindre le groupe WhatsApp de l'événement</a>`
+                    : `<button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>`;
+                  const vis = peutVisuel(e) ? `<a class="btn contour" href="${lienOnglet(e, 'cadre')}">${I.image} Mon visuel</a>` : '';
+                  return vis ? `<div class="grille2 ev2-actions">${wa}${vis}</div>` : wa;
+                })() : ''}
                 ${!fini && e.date_debut ? `<button class="btn contour" type="button" data-action="ajouter-agenda">${I.cal} Ajouter à mon agenda</button>` : ''}
                 ${contact ? `<div class="carte ev2-contact"><span class="ico">${I.telephone}</span><span>Contact organisateur : ${esc(contact)}</span></div>` : ''}
               </div>
             </div>
+            ${piedInfo()}
           </div>${cta ? `<div class="barre-bas ev2-barre"><span class="ev2-barre-titre"><b>${esc(e.titre)}</b><small>${esc(jour || quand(e))}</small></span>${restantes !== null && !fini && restantes <= 20 ? `<span class="ev2-badge chaud">${restantes ? 'Dernières places : ' + esc(restantes) + ' restante' + (restantes > 1 ? 's' : '') : 'Complet'}</span>` : ''}${cta}</div>` : ''}`;
         },
         programme: () => `${entete('Programme', retourEv(e), e.titre)}
@@ -2679,7 +2708,7 @@
         <b>Ou inviter par lien</b>
         <span class="note" style="margin:0">La personne ouvre le lien, crée son compte (e-mail + mot de passe) et confirme son adresse par e-mail : son accès est alors activé.</span>
         ${lien ? `<div class="carte pile" style="gap:8px"><b>Lien d'invitation · ${esc(nomRole(lien.role))}</b>
-            <input class="champ-lien" readonly value="${esc(lien.url)}" aria-label="Lien d'invitation" onclick="this.select()">
+            <input class="champ-lien" readonly value="${esc(lien.url)}" aria-label="Lien d'invitation" data-selectionner>
             <div class="grille2"><button class="btn petit" type="button" data-action="adm-lien-copier" data-lien="${esc(lien.url)}">Copier le lien</button>
               <a class="btn wa petit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a></div>
             <a class="btn contour petit" href="mailto:?subject=${encodeURIComponent('Invitation : équipe « ' + e.titre + ' »')}&body=${encodeURIComponent(msg)}">Envoyer par e-mail</a>
@@ -3269,7 +3298,7 @@
   // ---------- Pages d'information (revue 1 n°39 et 90 ; revue 2 n°76 à 78) ----------
   const ASSO = { nom: "L'Odyssée de l'environnement ASBL", bce: '1040.785.551', siege: 'boulevard de la Cambre 32 boîte 48, 1000 Bruxelles (Belgique)' };
   const mailContact = () => (C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">${esc(C.contact.email)}</a>` : "l'association");
-  const piedInfo = () => `<nav class="pied-info" aria-label="Informations"><a href="#apropos">À propos</a><a href="#confidentialite">Confidentialité</a><a href="#conditions">Conditions d'utilisation</a>${C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">Contact</a>` : ''}</nav>`;
+  const piedInfo = () => `<nav class="pied-info" aria-label="Informations"><span>Odyssée Event-Connect © ${new Date().getFullYear()}</span><a href="#apropos">Mentions légales</a><a href="#confidentialite">Politique de confidentialité</a><a href="#conditions">Conditions d'utilisation</a>${C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">Contactez-nous</a>` : ''}</nav>`;
   V.apropos = () => `${entete('À propos', 'accueil')}
     <div class="pad pile texte-info">
       <p><b>Odyssée Event-Connect</b> est l'application d'événements de <b>${esc(ASSO.nom)}</b> : inscriptions, billets QR, programme et accueil des invités, pour les événements de l'association et ceux des organisations qui l'utilisent (Belgique, Cameroun et ailleurs).</p>
@@ -3843,7 +3872,7 @@
         <p class="note" style="margin:0">Une seule fois pour ce compte. Dans Google Authenticator, Microsoft Authenticator ou une application semblable : ajoutez un compte, scannez ce code (ou copiez la clé), puis entrez le code à 6 chiffres affiché.</p>
         ${/^data:image\//.test(f.qr || '') ? `<img class="mfa-qr" alt="QR code à scanner avec l'application d'authentification" src="${esc(f.qr)}">` : ''}
         ${/^otpauth:\/\//.test(f.uri || '') ? `<a class="btn contour petit" href="${esc(f.uri)}">Ouvrir l'application d'authentification (sur ce téléphone)</a>` : ''}
-        <label class="champ">Clé à copier si vous ne pouvez pas scanner<input readonly value="${esc(f.secret || '')}" onclick="this.select()"></label>
+        <label class="champ">Clé à copier si vous ne pouvez pas scanner<input readonly value="${esc(f.secret || '')}" data-selectionner></label>
         <label class="champ">Code à 6 chiffres<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
         <p class="erreur" role="alert" hidden></p>
         <div class="grille2"><button class="btn contour" type="button" data-mfa-non>Annuler</button><button class="btn" type="submit">Activer</button></div>
