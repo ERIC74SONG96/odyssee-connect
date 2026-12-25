@@ -4,6 +4,9 @@ RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 Options -Indexes
 
+# Aperçu de partage d'un événement (revue 1, n°100) : /e/<slug> → partage.php
+RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ partage.php?s=$1 [L,QSA]
+
 # Types
 AddType application/manifest+json .webmanifest
 AddType image/webp .webp

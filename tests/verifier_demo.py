@@ -1167,6 +1167,41 @@ def main():
             echecs.append(f"organisateur : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  organisateur : modifier l'événement, date limite (inscriptions closes), dupliquer ; ajout à l'agenda (.ics)")
+        # Lot 12 : recherche de la page Événements, groupe WhatsApp et programme sur la page d'un événement
+        erreurs = []
+        p16 = nav.new_context(viewport={"width": 390, "height": 844}, service_workers="block").new_page()
+        p16.on("pageerror", lambda e: erreurs.append(str(e))); p16.route("**/js/config.js*", config_demo)
+        p16.goto(f"{URL}#accueil"); p16.wait_for_timeout(600)
+        p16.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()")
+        p16.goto(f"{URL}#evenements"); p16.reload(); p16.wait_for_timeout(1200)
+        p16.fill("#rech-ev", "hackathon"); p16.press("#rech-ev", "Enter"); p16.wait_for_timeout(900)
+        q16 = p16.evaluate("location.hash") == "#explorer" and p16.input_value("input[data-ex=exQ]") == "hackathon"
+        p16.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p16.wait_for_timeout(1500)
+        p16.click("button[data-cle=orgOnglet][data-v=espace]"); p16.wait_for_timeout(600)
+        refus = ""
+        if p16.locator("form[data-form=org-whatsapp]").count():
+            p16.evaluate("document.querySelector('form[data-form=org-whatsapp]').closest('details') && (document.querySelector('form[data-form=org-whatsapp]').closest('details').open = true)")
+            p16.fill("form[data-form=org-whatsapp] [name=lien]", "https://exemple.com/piege"); p16.evaluate("document.querySelector('form[data-form=org-whatsapp]').requestSubmit()"); p16.wait_for_timeout(900)
+            refus = p16.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); const e = (d.evenements || []).find((x) => x.slug === 'cmci-nouvel-an-2027') || {}; return (e.modules || {}).lien_whatsapp || ''; })()")
+            p16.fill("form[data-form=org-whatsapp] [name=lien]", "https://chat.whatsapp.com/AbCdEfGhIjKlMnOp"); p16.evaluate("document.querySelector('form[data-form=org-whatsapp]').requestSubmit()"); p16.wait_for_timeout(1200)
+        p16.goto(f"{URL}#event/cmci-nouvel-an-2027"); p16.reload(); p16.wait_for_timeout(1800)
+        wa16 = p16.get_attribute("a.wa-contour", "href") if p16.locator("a.wa-contour").count() else None
+        pied16 = p16.locator(".ev2 .pied-info").count() == 1
+        p16.goto(f"{URL}#produits"); p16.wait_for_timeout(700)
+        prod16 = p16.locator(".carte.article").count() > 0
+        p16.close()
+        if not q16:
+            echecs.append("événements : la recherche n'ouvre pas « Trouver un événement » avec le texte")
+        elif refus:
+            echecs.append(f"groupe WhatsApp : lien non WhatsApp accepté ({refus})")
+        elif wa16 != "https://chat.whatsapp.com/AbCdEfGhIjKlMnOp" or not pied16:
+            echecs.append(f"page de l'événement : bouton du groupe WhatsApp ({wa16}) ou pied de page ({pied16}) absent")
+        elif not prod16:
+            echecs.append("produits partenaires : les exemples doivent rester visibles en démonstration")
+        elif erreurs:
+            echecs.append(f"lot 12 : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  lot 12 : recherche des événements, groupe WhatsApp (lien vérifié), pied de page de l'événement")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
