@@ -40,7 +40,9 @@ jobs:
           mkdir -p site/.well-known && cp .well-known/assetlinks.json .well-known/security.txt site/.well-known/   # lien site ↔ appli Android (Play) ; contact sécurité
           find site -type f | sort
 
-      # Aperçus de partage par événement (site/e/<slug>.html). Jamais bloquant pour un dépôt normal ;
+      # Aperçus de partage par événement (site/e/<slug>.html). Jamais bloquant pour un dépôt normal
+      # (une nouvelle version ne doit pas attendre la base ; au pire, /e/<slug> renvoie vers l'événement
+      # jusqu'au dépôt planifié suivant, qui recrée les pages) ;
       # pour le dépôt planifié, rien n'est envoyé si la liste n'a pas pu être lue (sinon le FTP, qui
       # synchronise aussi les suppressions, effacerait les aperçus en ligne).
       - name: Aperçus de partage
