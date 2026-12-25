@@ -17,7 +17,9 @@ begin
   begin
     insert into public.odyris_journal (acteur, acteur_nom, action, cible, details, aal)
     values (new.id, null, 'compte_public_cree', new.id::text, '{}'::jsonb, null);
-  exception when others then null;   -- la trace ne doit jamais empêcher la création du compte
+  exception when others then
+    -- la trace ne doit jamais empêcher la création du compte ; l'échec reste visible dans les journaux Postgres
+    raise warning 'odc : trace de création de compte impossible (%)', sqlerrm;
   end;
   return new;
 end $$;
@@ -52,7 +54,8 @@ declare v_ev uuid;
 begin
   begin v_ev := nullif(p ->> 'evenement_id', '')::uuid; exception when others then return; end;
   if v_ev is null then return; end if;   -- la fonction d'origine refuse elle-même un événement manquant
-  -- même verrou que les inscriptions de l'événement (033) : pas de dépassement par envois simultanés
+  -- même verrou (même clé) que les inscriptions de l'événement (033) : pas de dépassement par envois
+  -- simultanés ; une collision de clé entre deux événements ne ferait que les attendre l'un l'autre
   perform pg_advisory_xact_lock(hashtext('participation-' || v_ev::text));
   if (select count(*) from public.participations
        where evenement_id = v_ev and statut <> 'annule' and lower(btrim(coalesce(email, ''))) = p_email) >= 5 then
