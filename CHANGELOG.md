@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Page d'un événement : éléments de la maquette (25/12)
+- Logo (ou initiale) de l'organisateur, étiquette (« Fête & Convivialité »…), « Déjà N participants inscrits » avec le nombre réel et « Dernières places disponibles » quand il reste peu de places.
+- « Le programme » en accordéon (activités publiées par l'organisateur dans l'onglet Programme de son espace).
+- Bouton « Rejoindre le groupe WhatsApp de l'événement » : lien saisi par l'organisateur (Espace → Groupe WhatsApp), vérifié par la base (migration `052_lien_groupe_whatsapp.sql`).
+- Pied de page « Odyssée Event-Connect © · Mentions légales · Politique de confidentialité · Conditions · Contactez-nous » aussi sur la page des événements.
+
 ### Référencement et partage (25/12)
 - Titre et description plus clairs, adresse canonique, balises de partage (Open Graph, Twitter) avec une image dédiée (`images/partage.jpg`) : aperçu propre sur WhatsApp, Facebook et LinkedIn (revue 1, n°100, pour la page d'accueil).
 - Données structurées (organisation, application), `robots.txt` et `sitemap.xml`, texte de présentation lisible sans JavaScript, icônes avec tailles, scripts de démarrage différés.
