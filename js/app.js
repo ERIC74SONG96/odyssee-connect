@@ -3806,7 +3806,7 @@
     else if (a === 'imprimer-billet') { const p = b.closest('.pass-ev'); if (p) { document.querySelectorAll('.pass-a-imprimer').forEach((x) => x.classList.remove('pass-a-imprimer')); p.classList.add('pass-a-imprimer'); window.addEventListener('afterprint', () => p.classList.remove('pass-a-imprimer'), { once: true }); window.print(); } }
     else if (a === 'ajouter-agenda') { const e = S.evContext || (S.evs || []).find((x) => x.id === S.evSel); if (e) telechargerIcs(e); }
     else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
-    else if (a === 'ex-plus') { S.exNb = Math.max(24, S.exNb || 24) + 24; const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); }
+    else if (a === 'ex-plus') { const avant = Math.max(24, S.exNb || 24); S.exNb = avant + 24; const r = document.getElementById('ex-res'); if (r) { r.innerHTML = exResultats(); const c = r.querySelectorAll('.ex-grille > *')[avant]; const f = c && (c.matches('a,button') ? c : c.querySelector('a,button')); if (f) f.focus(); } }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
