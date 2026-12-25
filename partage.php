@@ -106,7 +106,7 @@ $resume = court((string) ($ev['resume'] ?? ''), 160);
 $desc = court(implode(' · ', array_filter([$quand, $lieu, $resume])), 200);
 if ($desc === '') $desc = 'Inscription et billet QR sur Odyssée Event-Connect.';
 
-$image = HOTE . '/images/partage.jpg';
+$image = HOTE . '/images/partage-app.jpg';
 $img = (string) ($ev['image'] ?? '');
 // Images de l'application ou du stockage de la base seulement (pas de domaine quelconque).
 if (preg_match('#^' . preg_quote(HOTE, '#') . '/images/[A-Za-z0-9/_.%-]+$#', $img) && strpos($img, '..') === false) $image = $img;
