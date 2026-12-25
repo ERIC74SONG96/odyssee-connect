@@ -10,7 +10,7 @@ Options -Indexes
 # (chemin du fichier demandé, sans barre finale, + .html : indépendant de DOCUMENT_ROOT sur un mutualisé)
 RewriteCond %{REQUEST_FILENAME} ^(.+?)/?$
 RewriteCond %1.html -f
-RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ e/$1.html [L]
+RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ /e/$1.html [L]
 RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ /#event/$1 [R=302,NE,L]
 
 # Types
