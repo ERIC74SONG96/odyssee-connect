@@ -923,3 +923,14 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[role=button]:focus-v
 .une-points i{width:7px;height:7px;border-radius:4px;background:var(--ligne);transition:width .2s,background .2s}
 .une-points i.actif{width:18px;background:var(--vert)}
 @media (prefers-reduced-motion:reduce){.une-points i{transition:none}}
+/* Lot 16 : écran d'ouverture sur ordinateur (revue 1 n°33) — carte centrée, boutons à taille humaine */
+@media (min-width:1024px){
+  .ouverture{min-height:calc(100vh - 40px);border-radius:var(--r)}
+  .ouv-haut{padding-top:56px}
+  .ouv-boutons{align-items:center;padding-bottom:40px}
+  .ouv-boutons .btn{width:100%;max-width:420px}
+  .ouv-passer{align-self:center}
+}
+.ex-plus{display:flex;margin:18px auto 0;width:auto;max-width:360px}
+/* Lot 16 : espace organisateur plus large sur ordinateur, listes d'inscrits lisibles (revue 1 n°38, revue 2 n°61) */
+@media (min-width:1024px){ main>.pad.pile.org-espace,main>div>.pad.pile.org-espace{max-width:1120px} }
