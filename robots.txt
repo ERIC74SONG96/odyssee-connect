@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /outils/
+Sitemap: https://inscription.odyssee-env.com/sitemap.xml

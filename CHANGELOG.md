@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Référencement et partage (25/12)
+- Titre et description plus clairs, adresse canonique, balises de partage (Open Graph, Twitter) avec une image dédiée (`images/partage.jpg`) : aperçu propre sur WhatsApp, Facebook et LinkedIn (revue 1, n°100, pour la page d'accueil).
+- Données structurées (organisation, application), `robots.txt` et `sitemap.xml`, texte de présentation lisible sans JavaScript, icônes avec tailles, scripts de démarrage différés.
+
 ### Sécurité : analyse webanalyzer.dev (25/12)
 - Plus aucun `document.write` ni `onclick` dans la page d'accueil : démarrage par `js/demarrage.js` (mêmes garde-fous : jamais de démonstration sur le site public, écran « Connexion au serveur impossible » si la base ne répond pas).
 - Politique de contenu plus stricte : les scripts ne viennent que du site (`script-src 'self'`, sans `unsafe-inline`) ; exception limitée à l'outil interne `outils/latence.html`.
