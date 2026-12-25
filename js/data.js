@@ -36,6 +36,8 @@
 
   // Fuseau horaire du navigateur (« Europe/Brussels », « Africa/Douala »…) ; le serveur le revérifie.
   const fuseauLocal = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Brussels'; } catch (e) { return 'Europe/Brussels'; } };
+  // Même règle que la base (052) : groupe chat.whatsapp.com, chaîne whatsapp.com/channel ou wa.me
+  const RX_WA = /^https:\/\/(chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}|(www\.)?whatsapp\.com\/channel\/[A-Za-z0-9]{10,40}|wa\.me\/[0-9]{6,15})\/?$/;
   function erreur(message) { const e = new Error(message); e.utilisateur = true; return e; }
 
   // ------------------------------------------------------------------
@@ -318,6 +320,7 @@
       billetPublic: (ref, jeton) => rpc('billet_public', { p_reference: ref, p_jeton: jeton }),
       orgModifierEspace: (evenement, p) => rpc('org_modifier_espace', { p_evenement: evenement, p }),
       orgModifierEvenement: (evenement, p) => rpc('org_modifier_evenement', { p_evenement: evenement, p }),
+      orgModifierLienWhatsapp: (evenement, lien) => rpc('org_modifier_lien_whatsapp', { p_evenement: evenement, p_lien: lien || null }),
       orgDupliquerEvenement: (evenement, p) => rpc('org_dupliquer_evenement', { p_evenement: evenement, p }),
       enregistrerActivite: (p) => rpc('enregistrer_activite', { p }),
       supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
@@ -933,7 +936,8 @@
         return attendre(d.evenements.filter((e) => e.publie && (!e.organisation_id || org(e))).map((e) => ({ ...e,
           couleur: e.couleur || (org(e) && org(e).couleur) || null, couleur_accent: e.couleur_accent || (org(e) && org(e).couleur_accent) || null,
           logo_url: e.logo_url || (org(e) && org(e).logo_url) || null, cadre_phrase: e.cadre_phrase || null, cadre_contact: e.cadre_contact || null,
-          organisation_slug: org(e) ? org(e).slug : null, organisation_nom: org(e) ? org(e).nom : null, mini_app: !!(e.modules && e.modules.mini_app), inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
+          organisation_slug: org(e) ? org(e).slug : null, organisation_nom: org(e) ? org(e).nom : null, mini_app: !!(e.modules && e.modules.mini_app),
+          lien_whatsapp: e.modules && RX_WA.test(e.modules.lien_whatsapp || '') ? e.modules.lien_whatsapp : null, inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
           .sort((a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999')));
       },
       groupes: async () => attendre(lire().groupes.filter((g) => g.publie)),
@@ -1144,6 +1148,14 @@
         if (p.inscriptions_fin && p.date_debut && new Date(p.inscriptions_fin).getTime() > new Date(p.date_debut).getTime() + 36 * 3600e3) throw erreur("La date limite d'inscription doit précéder l'événement");
         Object.assign(e, { titre: texte(p, 'titre', 140, true), date_debut: p.date_debut, heure_debut: p.heure_debut || null, lieu: texte(p, 'lieu', 140, false) || e.lieu,
           ville: texte(p, 'ville', 80, false), places, inscriptions_fin: p.inscriptions_fin || null });
+        ecrire(); return attendre(null);
+      },
+      orgModifierLienWhatsapp: async (evenement, lien) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const l = String(lien || '').trim();
+        if (l && !RX_WA.test(l)) throw erreur("Lien WhatsApp invalide : collez le lien d'invitation du groupe (https://chat.whatsapp.com/…) ou de la chaîne (https://whatsapp.com/channel/…)");
+        const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
+        e.modules = Object.assign({}, e.modules || {}); if (l) e.modules.lien_whatsapp = l; else delete e.modules.lien_whatsapp;
         ecrire(); return attendre(null);
       },
       orgDupliquerEvenement: async (evenement, p) => {

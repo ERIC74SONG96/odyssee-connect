@@ -868,9 +868,34 @@ button.org-invit:hover,button.org-invit.ouvert{background:var(--vert-c)}
 .org-refus b{color:#b3261e}
 .org-refus.org-neuf{background:#fde8e6}
 /* Pages d'information et pied de page (lot 10) */
-.pied-info{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;font-size:13px;margin:8px 0}
+.pied-info{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;align-items:center;font-size:13px;margin:8px 0;color:var(--doux)}
 .pied-info a{color:var(--doux);min-height:44px;display:inline-flex;align-items:center}
 .pied-page{padding-top:4px;padding-bottom:24px}
 .texte-info p,.texte-info li{line-height:1.55}
 .texte-info ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .texte-info h2.titre{margin:8px 0 0}
+/* Page d'un événement, compléments de la maquette (25/12) */
+.ev2-org{display:flex;align-items:center;gap:8px}
+.ev2-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;background:#fff;border:1px solid var(--ligne,#dde5e0)}
+.ev2-initiale{display:inline-flex;align-items:center;justify-content:center;background:var(--vert);color:#fff;font-weight:700;font-size:13px}
+.ev2-places{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ev2-droite-places{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ev2-pastilles{display:flex}
+.ev2-pastilles span{width:26px;height:26px;border-radius:50%;background:#e7efe9;color:var(--vert);border:2px solid #fff;margin-left:-8px;display:flex;align-items:center;justify-content:center}
+.ev2-pastilles span:first-child{margin-left:0}
+.ev2-pastilles svg{width:15px;height:15px}
+.ev2-prog{display:flex;flex-direction:column;gap:0}
+.ev2-prog h3{margin:6px 0 8px;font-size:17px}
+.ev2-prog-item{background:#fff;border:1px solid var(--ligne,#dde5e0);border-top:0;padding:0 14px}
+.ev2-prog-item:first-of-type{border-top:1px solid var(--ligne,#dde5e0);border-radius:12px 12px 0 0}
+.ev2-prog-item:last-of-type{border-radius:0 0 12px 12px}
+.ev2-prog-item:only-of-type{border-radius:12px}
+.ev2-prog-item summary{cursor:pointer;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.ev2-prog-item summary::-webkit-details-marker{display:none}
+.ev2-prog-item summary::after{content:"⌄";color:var(--doux);font-size:18px;transition:transform .2s}
+.ev2-prog-item[open] summary::after{transform:rotate(180deg)}
+.ev2-prog-item p{margin:-4px 0 12px;color:var(--doux);font-size:14px}
+.btn.wa-contour{background:#fff;color:#128c4b;border:1.5px solid #25d366;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.wa-contour svg,.ev2-actions .btn svg{width:18px;height:18px}
+.ev2-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.ev2 .pied-info{margin-top:18px}
