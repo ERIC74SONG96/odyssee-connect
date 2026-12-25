@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Image de partage (25/12, odc-v96)
+- Image d'aperçu de l'application sans la mention « L'Odyssée de l'environnement » (risque de confusion signalé par Gédéon) ; nouveau nom de fichier `images/partage-app.jpg` pour que WhatsApp recharge l'aperçu.
+
 ### Correctif (25/12, odc-v95)
 - L'hébergement refuse pour l'instant la page PHP (`partage.php` répond 403) : les boutons de partage reviennent au lien classique `#event/<slug>`. Le lien court `/e/<slug>` renvoie vers l'événement. L'aperçu par événement se réactivera avec `partageCourt: true` dans `js/config.js` (et un fichier `partage-actif` à la racine) une fois PHP activé chez LWS.
 
