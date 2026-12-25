@@ -485,7 +485,13 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
   function espace(t) {
     const ev = t.evenement;
     if (!peutEcrire()) return '<p class="vide">Réservé aux administrateurs de l\'organisation.</p>';
-    return `${infosEvenement(ev)}<form data-form="org-espace" class="carte pile" style="gap:10px" novalidate>
+    const pub = S.evContext || {};
+    const wa = D.orgModifierLienWhatsapp && pub.organisation_slug ? `<form data-form="org-whatsapp" class="carte pile" style="gap:8px" novalidate>
+        <b>Groupe WhatsApp de l'événement</b>
+        <span class="note">Affiche « Rejoindre le groupe WhatsApp de l'événement » sur la page publique. Collez le lien d'invitation du groupe (https://chat.whatsapp.com/…) ou de la chaîne (https://whatsapp.com/channel/…). Laissez vide pour le retirer.</span>
+        <label class="champ">Lien WhatsApp<input name="lien" type="url" maxlength="200" placeholder="https://chat.whatsapp.com/…" value="${esc(pub.lien_whatsapp || '')}"></label>
+        <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Enregistrer le lien</button></form>` : '';
+    return `${infosEvenement(ev)}${wa}<form data-form="org-espace" class="carte pile" style="gap:10px" novalidate>
       <b>Présentation et couleurs</b>
       <label class="champ">Accroche<input name="resume" maxlength="300" value="${esc(ev.resume || '')}"></label>
       <label class="champ">Présentation<textarea name="description" rows="5" maxlength="5000">${esc(ev.description || '')}</textarea></label>
@@ -725,6 +731,13 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       await D.orgModifierEvenement(o.evId, { titre: v.titre.trim(), date_debut: v.date_debut, heure_debut: v.heure_debut || '', lieu: v.lieu, ville: v.ville,
         places: v.places || '', inscriptions_fin: fin ? fin.toISOString() : '', resume: (o.tableau.evenement || {}).resume, description: (o.tableau.evenement || {}).description, date_texte: (o.tableau.evenement || {}).date_texte });
       toast('Informations enregistrées');
+      if (x.rechargerEvs) await x.rechargerEvs();
+      await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-whatsapp') {
+      const l = String(v.lien || '').trim();
+      await D.orgModifierLienWhatsapp(o.evId, l);
+      toast(l ? 'Lien du groupe WhatsApp enregistré' : 'Lien du groupe WhatsApp retiré');
       if (x.rechargerEvs) await x.rechargerEvs();
       await charger(o, 'tout'); return true;
     }
