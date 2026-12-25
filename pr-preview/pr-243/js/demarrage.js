@@ -33,7 +33,10 @@
     if (ko) s.onerror = ko;
     document.body.appendChild(s);
   }
-  function lancer() { FICHIERS.forEach(function (f) { ajouter(f); }); }
+  // Un fichier de l'appli qui n'arrive pas (coupure, filtre réseau) : écran « indisponible » plutôt qu'une page vide.
+  var enPanne = false;
+  function panne() { if (!enPanne) { enPanne = true; indisponible(); } }
+  function lancer() { FICHIERS.forEach(function (f) { ajouter(f, null, panne); }); }
 
   if (c && c.supabaseUrl && c.supabaseAnonKey) {
     // @supabase/supabase-js 2.119.2 (UMD officiel), servie depuis le site
