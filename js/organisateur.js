@@ -329,10 +329,12 @@ ${serie.length > 1 ? `<h2>Personnes inscrites par jour</h2>${barres(serie, 'Pers
 ${arr ? `<h2>Arrivées à l'entrée · ${esc(fmtJour(arr.jour, true))}</h2><p class="doux">Pic à ${esc(arr.pic.h)} h (${esc(pl(arr.pic.n, 'personne'))}).</p>${barres(arr.points, 'Personnes arrivées par heure', (p) => p.h + ' h').replace(/var\(--vert\)/g, '${coul}').replace(/var\(--ligne\)/g, '#dde7df')}` : ''}
 ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `${a.inscrits} inscrit${a.inscrits > 1 ? 's' : ''} · ${a.presents} présent${a.presents > 1 ? 's' : ''}`)).join('')}</table>` : ''}
 <footer>Rapport généré le ${esc(new Date().toLocaleString('fr-FR'))} avec Odyssée Event-Connect. Chiffres agrégés uniquement : aucune donnée personnelle des participants.</footer>
-<button type="button" onclick="window.print()">Imprimer ou enregistrer en PDF</button>
+<button type="button" data-imprimer>Imprimer ou enregistrer en PDF</button>
 </body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const w = window.open(url, '_blank');
+    // Pas de onclick dans la page (politique de contenu) : le bouton est branché depuis ici.
+    if (w) w.addEventListener('load', () => { const bt = w.document.querySelector('[data-imprimer]'); if (bt) bt.addEventListener('click', () => w.print()); });
     if (!w) toast('Autorisez les fenêtres pour ce site afin d\'ouvrir le rapport.');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }

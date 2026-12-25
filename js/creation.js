@@ -136,7 +136,7 @@ window.ODC_CREATION = function (x) {
         <div class="info">${I.ok}<span><b>${esc(f.titre)}</b> est en ligne. Partagez le lien : les invités s'inscrivent dans l'appli${f.en_ligne ? ' puis touchent « Rejoindre le webinaire » pour se connecter' : ' et reçoivent leur pass QR'}.</span></div>
         <div class="carte pile" style="gap:8px">
           <b>Lien à partager</b>
-          <input class="champ-lien" readonly value="${esc(url)}" aria-label="Lien de l'événement" onclick="this.select()">
+          <input class="champ-lien" readonly value="${esc(url)}" aria-label="Lien de l'événement" data-selectionner>
           <div class="grille2">
             <button class="btn" type="button" data-action="cre-copier" data-url="${esc(url)}">Copier le lien</button>
             <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${I.partage} WhatsApp</a>

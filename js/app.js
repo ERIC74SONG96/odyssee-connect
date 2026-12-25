@@ -1112,6 +1112,8 @@
         <button class="lien" type="button" data-action="pt-file-vu">Effacer cette liste</button></div>` : ''}`;
   }
   window.addEventListener('online', () => { envoyerFile(); });
+  // Champs à copier (liens d'invitation, clé de double authentification) : un clic sélectionne tout le texte.
+  document.addEventListener('click', (ev) => { const t = ev.target; if (t && t.matches && t.matches('input[data-selectionner]')) { try { t.select(); } catch (x) { /* rien */ } } });
   setInterval(() => { if (fileLire().length && navigator.onLine !== false) envoyerFile(); }, 20000);
   function surPointage(texte, tel4) {
     // Le scanner se relance seul après un résultat : si le même QR est encore devant la caméra,
@@ -2679,7 +2681,7 @@
         <b>Ou inviter par lien</b>
         <span class="note" style="margin:0">La personne ouvre le lien, crée son compte (e-mail + mot de passe) et confirme son adresse par e-mail : son accès est alors activé.</span>
         ${lien ? `<div class="carte pile" style="gap:8px"><b>Lien d'invitation · ${esc(nomRole(lien.role))}</b>
-            <input class="champ-lien" readonly value="${esc(lien.url)}" aria-label="Lien d'invitation" onclick="this.select()">
+            <input class="champ-lien" readonly value="${esc(lien.url)}" aria-label="Lien d'invitation" data-selectionner>
             <div class="grille2"><button class="btn petit" type="button" data-action="adm-lien-copier" data-lien="${esc(lien.url)}">Copier le lien</button>
               <a class="btn wa petit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a></div>
             <a class="btn contour petit" href="mailto:?subject=${encodeURIComponent('Invitation : équipe « ' + e.titre + ' »')}&body=${encodeURIComponent(msg)}">Envoyer par e-mail</a>
@@ -3843,7 +3845,7 @@
         <p class="note" style="margin:0">Une seule fois pour ce compte. Dans Google Authenticator, Microsoft Authenticator ou une application semblable : ajoutez un compte, scannez ce code (ou copiez la clé), puis entrez le code à 6 chiffres affiché.</p>
         ${/^data:image\//.test(f.qr || '') ? `<img class="mfa-qr" alt="QR code à scanner avec l'application d'authentification" src="${esc(f.qr)}">` : ''}
         ${/^otpauth:\/\//.test(f.uri || '') ? `<a class="btn contour petit" href="${esc(f.uri)}">Ouvrir l'application d'authentification (sur ce téléphone)</a>` : ''}
-        <label class="champ">Clé à copier si vous ne pouvez pas scanner<input readonly value="${esc(f.secret || '')}" onclick="this.select()"></label>
+        <label class="champ">Clé à copier si vous ne pouvez pas scanner<input readonly value="${esc(f.secret || '')}" data-selectionner></label>
         <label class="champ">Code à 6 chiffres<input name="code_mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
         <p class="erreur" role="alert" hidden></p>
         <div class="grille2"><button class="btn contour" type="button" data-mfa-non>Annuler</button><button class="btn" type="submit">Activer</button></div>
