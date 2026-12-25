@@ -9,7 +9,7 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
 ### Lot 12 (25/12)
-- Aperçu de partage propre à chaque événement : le lien court `https://inscription.odyssee-env.com/e/<slug>` (page `partage.php`) donne à WhatsApp, Facebook et X le titre, la date, le lieu et l'affiche de l'événement, puis ouvre la page de l'événement. Les boutons de partage et le QR de l'événement utilisent ce lien (revue 1 n°100).
+- Aperçu de partage propre à chaque événement : le lien court `https://inscription.odyssee-env.com/e/<slug>` (page `partage.php`, sans stockage sur le serveur ; images limitées à l'application et au stockage de la base) donne à WhatsApp, Facebook et X le titre, la date, le lieu et l'affiche de l'événement, puis ouvre la page de l'événement. Les boutons de partage et le QR de l'événement utilisent ce lien (revue 1 n°100).
 - Page Événements : vraie zone de recherche au lieu d'un bouton (revue 1 n°61).
 - Boutique, produits partenaires : les produits d'exemple ne s'affichent plus qu'en démonstration ; en ligne, un message annonce les partenaires à venir (revue 1 n°22, revue 2 n°80).
 

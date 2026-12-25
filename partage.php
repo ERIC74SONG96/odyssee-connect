@@ -11,7 +11,7 @@
  *
  * Données : la liste publique evenements_publics() (la même que l'application),
  * lue avec la clé publique (« publishable ») de js/config.js. Aucune clé secrète.
- * Réponse gardée 5 minutes dans le dossier temporaire du serveur.
+ * Aucune donnée gardée sur le serveur.
  */
 
 declare(strict_types=1);
@@ -36,40 +36,40 @@ function reglages(): ?array {
     return [$u[1], $k[1]];
 }
 
-function evenements(): ?array {
-    $cache = sys_get_temp_dir() . '/odc_ev_' . substr(sha1(__DIR__), 0, 12) . '.json';
-    // Dossier temporaire parfois partagé : on ne relit que notre propre fichier.
-    if (is_file($cache) && @fileowner($cache) === getmyuid() && (time() - (int) @filemtime($cache)) < 300) {
-        $d = json_decode((string) @file_get_contents($cache), true);
-        if (is_array($d)) return $d;
-    }
+function evenements(?string &$base): ?array {
+    // Pas de cache sur disque (dossier temporaire partagé sur un hébergement mutualisé) :
+    // une seule lecture de la liste publique par ouverture de lien.
     $r = reglages();
     if ($r === null) return null;
     [$url, $cle] = $r;
+    $base = $url;
     $adresse = $url . '/rest/v1/rpc/evenements_publics';
     $entetes = ['apikey: ' . $cle, 'Authorization: Bearer ' . $cle, 'Content-Type: application/json', 'Accept: application/json'];
     $corps = null;
     if (function_exists('curl_init')) {
         $ch = curl_init($adresse);
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '{}', CURLOPT_HTTPHEADER => $entetes,
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5]);
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5]);
         $corps = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         if ($code !== 200) $corps = null;
     } elseif (ini_get('allow_url_fopen')) {
-        $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $entetes), 'content' => '{}', 'timeout' => 5]]);
+        $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $entetes), 'content' => '{}',
+            'timeout' => 5, 'follow_location' => 0, 'ignore_errors' => true]]);
         $corps = @file_get_contents($adresse, false, $ctx);
+        $statut = isset($http_response_header[0]) ? (string) $http_response_header[0] : '';
+        if (!preg_match('#^HTTP/\S+\s+200\b#', $statut)) $corps = null;
     }
     if (!is_string($corps)) return null;
     $d = json_decode($corps, true);
-    if (!is_array($d)) return null;
-    @file_put_contents($cache, $corps, LOCK_EX);
+    if (!is_array($d) || ($d !== [] && !array_key_exists(0, $d))) return null;
     return $d;
 }
 
 $ancre = '#event/' . rawurlencode($slug);
-$liste = evenements();
+$base = null;
+$liste = evenements($base);
 $ev = null;
 if (is_array($liste)) {
     foreach ($liste as $x) {
@@ -81,6 +81,11 @@ if ($ev === null) vers_appli($ancre);
 function h(?string $t): string { return htmlspecialchars((string) $t, ENT_QUOTES | ENT_HTML5, 'UTF-8'); }
 function court(string $t, int $n): string {
     $t = trim(preg_replace('/\s+/u', ' ', $t) ?? '');
+    if (!function_exists('mb_strlen')) {
+        // Sans mbstring : coupe sur un caractère complet grâce à preg_split en mode UTF-8.
+        $c = preg_split('//u', $t, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        return count($c) > $n ? rtrim(implode('', array_slice($c, 0, $n - 1))) . '…' : $t;
+    }
     return mb_strlen($t, 'UTF-8') > $n ? rtrim(mb_substr($t, 0, $n - 1, 'UTF-8')) . '…' : $t;
 }
 
@@ -92,7 +97,7 @@ if (!empty($ev['date_texte'])) {
 } elseif (!empty($ev['date_debut']) && preg_match('/^(\d{4})-(\d{2})-(\d{2})/', (string) $ev['date_debut'], $m)) {
     $quand = ((int) $m[3]) . ' ' . $mois[(int) $m[2]] . ' ' . $m[1];
     if (!empty($ev['heure_debut']) && preg_match('/^(\d{1,2}):(\d{2})/', (string) $ev['heure_debut'], $hm)) {
-        $quand .= ' à ' . ((int) $hm[1]) . ' h' . ($hm[2] !== '00' ? $hm[2] : '');
+        $quand .= ' à ' . ((int) $hm[1]) . ' h' . ($hm[2] !== '00' ? ' ' . $hm[2] : '');
     }
 }
 $lieu = trim(implode(', ', array_filter([(string) ($ev['lieu'] ?? ''),
@@ -103,7 +108,9 @@ if ($desc === '') $desc = 'Inscription et billet QR sur Odyssée Event-Connect.'
 
 $image = HOTE . '/images/partage.jpg';
 $img = (string) ($ev['image'] ?? '');
-if (preg_match('#^https://[^\s"<>]+$#', $img)) $image = $img;
+// Images de l'application ou du stockage de la base seulement (pas de domaine quelconque).
+if (preg_match('#^' . preg_quote(HOTE, '#') . '/images/[A-Za-z0-9/_.%-]+$#', $img) && strpos($img, '..') === false) $image = $img;
+elseif (is_string($base) && preg_match('#^' . preg_quote($base, '#') . '/storage/v1/object/public/[A-Za-z0-9/_.%-]+$#', $img) && strpos($img, '..') === false) $image = $img;
 elseif (preg_match('#^images/[A-Za-z0-9/_.-]+$#', $img) && strpos($img, '..') === false) $image = HOTE . '/' . $img;
 
 $adresse = HOTE . '/e/' . rawurlencode($slug);
