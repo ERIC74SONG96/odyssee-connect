@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Sécurité : analyse webanalyzer.dev (25/12)
+- Plus aucun `document.write` ni `onclick` dans la page d'accueil : démarrage par `js/demarrage.js` (mêmes garde-fous : jamais de démonstration sur le site public, écran « Connexion au serveur impossible » si la base ne répond pas).
+- Politique de contenu plus stricte : les scripts ne viennent que du site (`script-src 'self'`, sans `unsafe-inline`) ; exception limitée à l'outil interne `outils/latence.html`.
+- HSTS porté à 1 an (appli et Odyris). Champs « à copier » et rapport partenaires sans gestionnaire inline.
+
 ### Lot 11 : outils des organisateurs (25/12)
 - Espace organisateur → Espace : **modifier l'événement** (titre, date, heure, lieu, ville, places, fin des inscriptions) et **dupliquer** pour une nouvelle date (mêmes textes, lieu, visuels, places, sans les inscrits). Migration `051_evenements_organisateur.sql` (org_modifier_evenement, org_dupliquer_evenement, colonne inscriptions_fin contrôlée par déclencheur, evenements_publics avec heure, date limite et identifiant d'organisation).
 - Page de l'événement : « Inscriptions ouvertes jusqu'au … », puis « Les inscriptions sont closes » ; bouton « Ajouter à mon agenda » (fichier .ics).

@@ -20,6 +20,15 @@ def email_si_vide(formulaire):
     if champ.count() and not champ.first.input_value():
         champ.first.fill("test@exemple.be")
 
+def noel_futur(pg):
+    """La soirée de démonstration du 24/12/2026 est passée : on la met dans 10 jours pour pouvoir s'y inscrire."""
+    pg.wait_for_timeout(600)
+    pg.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || 'null'); if (!d || !d.evenements) return;
+      const e = d.evenements.find((x) => x.slug === 'soiree-noel-amis-2026');
+      if (e) { const f = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10); e.date_debut = f; e.date_fin = f; }
+      localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+    pg.reload(); pg.wait_for_timeout(1200)
+
 def main():
     echecs = []
     with sync_playwright() as p:
@@ -311,6 +320,7 @@ def main():
         else:
             print("ok  visuel : réservé aux personnes inscrites à l'événement")
         page.goto(f"{URL}#event/soiree-noel-amis-2026/pass"); page.wait_for_timeout(1200)
+        noel_futur(page)
         f = page.locator("form[data-form=participation]")
         if f.count():
             f.locator("[name=prenom]").fill("Iva"); f.locator("[name=nom]").fill("Visuel"); f.locator("[name=telephone]").fill("+32470999055"); email_si_vide(f)
@@ -373,6 +383,7 @@ def main():
         pz.add_init_script("""(() => { let v; Object.defineProperty(window, 'ODC_DATA', { configurable: true,
           get() { return v; }, set(x) { const c = x.creer; x.creer = (...a) => { const d = c(...a); window.__D = d; return d; }; v = x; } }); })()""")
         pz.goto(f"{URL}#event/soiree-noel-amis-2026/pass"); pz.wait_for_timeout(1200)
+        noel_futur(pz)
         fz = pz.locator("form[data-form=participation]")
         if fz.count():
             fz.locator("[name=prenom]").fill("Zoe"); fz.locator("[name=nom]").fill("Reseau"); fz.locator("[name=telephone]").fill("+32470999088"); email_si_vide(fz)
@@ -910,6 +921,7 @@ def main():
         contact_px = p10.evaluate("""(() => { const d = document.getElementById('cadre-canvas').getContext('2d').getImageData(300, 1828, 600, 30).data;
           let blanc = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 230) blanc++; return blanc; })()""")
         p10.goto(f"{URL}#event/soiree-noel-amis-2026/pass"); p10.wait_for_timeout(1200)
+        noel_futur(p10)
         f10 = p10.locator("form[data-form=participation]")
         if f10.count():
             f10.locator("[name=prenom]").fill("Iva"); f10.locator("[name=nom]").fill("Genre"); f10.locator("[name=telephone]").fill("+32470999066"); email_si_vide(f10)
@@ -1115,6 +1127,7 @@ def main():
         p15.goto(f"{URL}#accueil"); p15.wait_for_timeout(600)
         p15.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()")
         p15.goto(f"{URL}#event/soiree-noel-amis-2026/organisateur"); p15.reload(); p15.wait_for_timeout(1800)
+        noel_futur(p15)
         p15.click("button[data-cle=orgOnglet][data-v=espace]"); p15.wait_for_timeout(600)
         fe = p15.locator("form[data-form=org-evenement]")
         mod_form = fe.count() == 1
@@ -1125,6 +1138,7 @@ def main():
             hier = (date.today() - timedelta(days=1)).isoformat() + "T10:00"
             fe.locator("[name=inscriptions_fin]").fill(hier); fe.locator("button[type=submit]").click(); p15.wait_for_timeout(1500)
         p15.goto(f"{URL}#event/soiree-noel-amis-2026/pass"); p15.wait_for_timeout(1500)
+        noel_futur(p15)
         txt15 = p15.inner_text("#vue")
         closes = "inscriptions sont closes" in txt15 and p15.locator("form[data-form=participation]").count() == 0
         titre_ok = "Soirée modifiée" in txt15
