@@ -918,3 +918,8 @@ button.org-invit:hover,button.org-invit.ouvert{background:var(--vert-c)}
 }
 /* Revue 2 n°66 : focus clavier visible partout (liens, boutons, résumés, repères de la carte) */
 a:focus-visible,button:focus-visible,summary:focus-visible,[role=button]:focus-visible,[tabindex]:focus-visible,.leaflet-marker-icon:focus-visible{outline:3px solid var(--jaune);outline-offset:2px;border-radius:6px}
+/* Lot 15 : position dans le carrousel « À la une » (revue 1 n°47) */
+.une-points{display:flex;justify-content:center;gap:6px;padding:6px 0 2px}
+.une-points i{width:7px;height:7px;border-radius:4px;background:var(--ligne);transition:width .2s,background .2s}
+.une-points i.actif{width:18px;background:var(--vert)}
+@media (prefers-reduced-motion:reduce){.une-points i{transition:none}}

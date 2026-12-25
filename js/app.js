@@ -438,7 +438,8 @@
       <p class="note" style="margin:0 16px 8px">Notre sélection du moment. La recherche et les catégories filtrent la liste plus bas.</p>
       <div class="une-boite"><div class="une-carrousel" id="une-carrousel" tabindex="0" aria-label="Événements à la une (faites glisser)">${hubUne()}</div>
         <button type="button" class="une-fleche g" data-action="une-defiler" data-d="-1" aria-label="Événements précédents">‹</button>
-        <button type="button" class="une-fleche d" data-action="une-defiler" data-d="1" aria-label="Événements suivants">›</button></div>
+        <button type="button" class="une-fleche d" data-action="une-defiler" data-d="1" aria-label="Événements suivants">›</button>
+        <div class="une-points" id="une-points" aria-hidden="true"></div></div>
       <div class="pad pile hub-liste" style="padding-bottom:0">
         <h2 class="titre" style="margin:6px 0 0">${esc(!S.hubCat || S.hubCat === 'tous' ? 'Tous les événements' : (HUB_CATS.find((c) => c[0] === S.hubCat) || HUB_CATS[0])[1])}</h2>
         <div id="hub-res" class="pile" aria-live="polite">${hubCatalogue()}</div>
@@ -490,7 +491,7 @@
     </section>`;
 
   V.compte = () => {
-    if (S.cpt) return `${entete('Mon compte', 'profil')}<div class="pad pile"><div class="info">${I.ok}<span>Vous êtes connecté avec <b>${esc(S.cpt.email)}</b>.</span></div><a class="btn" href="#profil">Aller à mon profil</a></div>`;
+    if (S.cpt) return `${entete('Mon profil', 'profil')}<div class="pad pile"><div class="info">${I.ok}<span>Vous êtes connecté avec <b>${esc(S.cpt.email)}</b>.</span></div><a class="btn" href="#profil">Aller à mon profil</a></div>`;
     if (S.cptAttente) return `${entete('Confirmez votre adresse', 'bienvenue')}
       <div class="pad pile"><div class="info">${I.enveloppe}<span>Un e-mail de confirmation vient d'être envoyé à <b>${esc(S.cptAttente)}</b>. Ouvrez le lien qu'il contient, puis connectez-vous : vos inscriptions vous suivront sur tous vos appareils.</span></div>
         <p class="note" style="margin:0">Rien reçu après quelques minutes ? Regardez dans les courriers indésirables. Si un compte existe déjà avec cette adresse, aucun nouvel e-mail n'est envoyé : connectez-vous, ou utilisez « Mot de passe oublié ».</p>
@@ -908,7 +909,7 @@
       <div class="pad">
         <form data-form="benevole" novalidate>
           <p class="note" style="margin:0">Événements, hackathons, courses, actions de terrain : partout où L'Odyssée agit, en Belgique, au Cameroun ou ailleurs. Choisissez où et comment aider ; l'équipe vous forme et vous accompagne.</p>
-          <label class="champ">Pour quel événement ?<select name="evenement"><option value="">Tous les événements et actions de L'Odyssée</option>${evsOdy.map((e) => `<option value="${esc(e.titre)}">${esc(e.titre)}${e.ville ? ' · ' + esc(e.ville) : ''}</option>`).join('')}</select></label>
+          <label class="champ">Pour quel événement ?<select name="evenement"><option value="">Tous les événements</option>${evsOdy.map((e) => `<option value="${esc(e.titre)}">${esc(e.titre)}${e.ville ? ' · ' + esc(e.ville) : ''}</option>`).join('')}</select></label>
           <fieldset style="border:0;padding:0;margin:0" class="pile"><legend style="font-size:13px;font-weight:700;margin-bottom:6px">Missions qui m'intéressent</legend>
             ${MISSIONS.map(([id, t, d]) => `<label class="case carte" style="padding:12px"><input type="checkbox" name="missions" value="${id}"><span><b>${t}</b><br><span class="note">${d}</span></span></label>`).join('')}
           </fieldset>
@@ -2475,7 +2476,7 @@
           // Repères utilisables au clavier (Tab puis Entrée) et nommés pour les lecteurs d'écran (revue 1 n°67).
           const mk = L.marker([e.lat, e.lng], { icon: icone(e.couleur, e.ico), title: e.titre, alt: e.titre, keyboard: true }).addTo(carteEtat.calques)
             .bindPopup(`<b>${esc(e.titre)}</b><br>${esc(e.sous)}${e.approx ? '<br><i>Position approximative (centre de la ville)</i>' : ''}${e.lien ? `<br><a href="${esc(e.lien)}">Voir l'événement</a>` : ''}`);
-          mk.on('add', () => { const el = mk.getElement(); if (el) { el.setAttribute('role', 'button'); el.setAttribute('aria-label', e.titre + (e.sous ? ', ' + e.sous : '')); } });
+          const elm = mk.getElement(); if (elm) { elm.setAttribute('role', 'button'); elm.setAttribute('aria-label', e.titre + (e.sous ? ', ' + e.sous : '')); }
         }
         if (S.maPos) {
           L.circleMarker([S.maPos.lat, S.maPos.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#1d5f99', fillOpacity: 1 }).bindTooltip('Vous êtes ici').addTo(carteEtat.calques);
@@ -3465,6 +3466,34 @@
     });
     return () => { try { if (avant && avant.focus && document.contains(avant)) avant.focus(); } catch (e) { /* rien */ } };
   }
+  // Barre de recherche de l'ordinateur : suggestions (événements à venir, villes, organisations) (revue 1 n°40).
+  let suggCle = '';
+  function suggestionsRecherche() {
+    const dl = document.getElementById('pc-suggestions'); if (!dl || !S.evs) return;
+    const evs = S.evs.filter((e) => !passe(e));
+    const cle = evs.map((e) => e.id).join(','); if (cle === suggCle) return; suggCle = cle;
+    const vus = new Set(), l = [];
+    for (const v of [...evs.map((e) => e.titre), ...evs.map((e) => e.ville), ...evs.map((e) => e.organisation_nom)]) {
+      const t = String(v || '').trim(); if (t && !vus.has(t.toLowerCase())) { vus.add(t.toLowerCase()); l.push(t); }
+    }
+    dl.innerHTML = l.slice(0, 60).map((t) => `<option value="${esc(t)}"></option>`).join('');
+  }
+  // Carrousel « À la une » : petits points qui montrent la carte visible (revue 1 n°47).
+  function pointsUne() {
+    const c = document.getElementById('une-carrousel'), p = document.getElementById('une-points');
+    if (!c || !p) return;
+    const cartes = [...c.children].filter((x) => x.classList.contains('une-carte'));
+    if (cartes.length < 2) { p.innerHTML = ''; return; }
+    p.innerHTML = cartes.map(() => '<i></i>').join('');
+    const maj = () => {
+      const x = c.scrollLeft; let k = 0, d = Infinity;
+      cartes.forEach((el, i) => { const e = Math.abs(el.offsetLeft - c.offsetLeft - x); if (e < d) { d = e; k = i; } });
+      if (c.scrollLeft + c.clientWidth >= c.scrollWidth - 4) k = cartes.length - 1;
+      [...p.children].forEach((el, i) => el.classList.toggle('actif', i === k));
+    };
+    if (!c.dataset.points) { c.dataset.points = '1'; c.addEventListener('scroll', () => requestAnimationFrame(maj), { passive: true }); }
+    maj();
+  }
   function rendre(haut) {
     const r = route();
     appliquerTheme(S.evContext);
@@ -3472,7 +3501,7 @@
     document.body.classList.toggle('plein-ecran', r === 'bienvenue');
     if (['accueil', 'explorer', 'evenements', 'profil'].includes(r)) vue.insertAdjacentHTML('beforeend', `<footer class="pad pied-page">${piedInfo()}</footer>`);
     const pcc = document.querySelector('.pc-compte');
-    if (pcc) { pcc.textContent = S.cpt ? 'Mon compte' : 'Se connecter'; pcc.setAttribute('href', S.cpt ? '#profil' : '#connexion'); }
+    if (pcc) { pcc.textContent = S.cpt ? 'Mon profil' : 'Se connecter'; pcc.setAttribute('href', S.cpt ? '#profil' : '#connexion'); }
     const enEv = majNav(r);
     if (!enEv) document.querySelectorAll('.tabs a').forEach((a) => {
       const groupes = { accueil: ['accueil', 'services', 'actualites', 'partenaires', 'formations', 'contenu', 'boutique', 'produits', 'fonds', 'don'],
@@ -3488,6 +3517,7 @@
     if (haut) { window.scrollTo(0, 0); vue.focus({ preventScroll: true }); annoncer(document.title.replace(/ · Odyssée Event-Connect$/, '') || 'Accueil'); }
     // Liens qui ouvrent une nouvelle fenêtre : on le dit aux lecteurs d'écran.
     vue.querySelectorAll('a[target=_blank]:not([data-nf])').forEach((a) => { a.dataset.nf = '1'; a.insertAdjacentHTML('beforeend', '<span class="sr"> (nouvelle fenêtre)</span>'); });
+    pointsUne(); suggestionsRecherche();
     apresRendu(r);
     tic();
   }
