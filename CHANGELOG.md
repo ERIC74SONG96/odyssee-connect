@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Correctif (25/12, odc-v95)
+- L'hébergement refuse pour l'instant la page PHP (`partage.php` répond 403) : les boutons de partage reviennent au lien classique `#event/<slug>`. Le lien court `/e/<slug>` renvoie vers l'événement. L'aperçu par événement se réactivera avec `partageCourt: true` dans `js/config.js` (et un fichier `partage-actif` à la racine) une fois PHP activé chez LWS.
+
 ### Lot 12 (25/12)
 - Aperçu de partage propre à chaque événement : le lien court `https://inscription.odyssee-env.com/e/<slug>` (page `partage.php`, sans stockage sur le serveur ; images limitées à l'application et au stockage de la base) donne à WhatsApp, Facebook et X le titre, la date, le lieu et l'affiche de l'événement, puis ouvre la page de l'événement. Les boutons de partage et le QR de l'événement utilisent ce lien (revue 1 n°100).
 - Page Événements : vraie zone de recherche au lieu d'un bouton (revue 1 n°61).
