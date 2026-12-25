@@ -1340,7 +1340,9 @@
   }
   // Sur l'hôte public, le lien court /e/<slug> donne l'aperçu de l'événement (titre, date, affiche)
   // dans WhatsApp et les réseaux, puis ouvre la page de l'événement (partage.php, revue 1 n°100).
-  const lienPublicEv = (e) => (location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
+  // Lien court /e/<slug> (partage.php) seulement quand config.js l'active (partageCourt: true), après
+  // vérification que l'hébergement exécute bien la page PHP ; sinon le lien classique #event/<slug>.
+  const lienPublicEv = (e) => (C.partageCourt === true && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
     ? location.origin + '/e/' + e.slug : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
   function texteInvitation(e) {
     const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
