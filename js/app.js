@@ -1905,7 +1905,7 @@
                 ${description ? `<div class="carte ev2-desc"><b>À propos de l'événement</b><p>${esc(description)}</p></div>` : ''}
                 ${bilanBloc}
                 ${e.slug && !fini ? (() => {
-                  const wa = e.lien_whatsapp ? `<a class="btn wa-contour" href="${esc(e.lien_whatsapp)}" target="_blank" rel="noopener">${I.bulle} Rejoindre le groupe WhatsApp de l'événement</a>`
+                  const wa = /^https:\/\/(chat\.whatsapp\.com|(www\.)?whatsapp\.com\/channel|wa\.me)\/[A-Za-z0-9]+\/?$/.test(e.lien_whatsapp || '') ? `<a class="btn wa-contour" href="${esc(e.lien_whatsapp)}" target="_blank" rel="noopener">${I.bulle} Rejoindre le groupe WhatsApp de l'événement</a>`
                     : `<button class="btn wa" type="button" data-action="partager-wa">${I.partage} Partager sur WhatsApp</button>`;
                   const vis = peutVisuel(e) ? `<a class="btn contour" href="${lienOnglet(e, 'cadre')}">${I.image} Mon visuel</a>` : '';
                   return vis ? `<div class="grille2 ev2-actions">${wa}${vis}</div>` : wa;
