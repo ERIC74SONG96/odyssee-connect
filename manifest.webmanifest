@@ -1,7 +1,7 @@
 {
   "name": "Odyssée Event-Connect",
   "short_name": "Event-Connect",
-  "description": "L'application officielle de L'Odyssée de l'environnement : 10 KM de Yaoundé, dossard, Fonds de solidarité, boutique.",
+  "description": "Événements, inscriptions et billets QR, partout dans le monde.",
   "lang": "fr",
   "start_url": "./#accueil",
   "scope": "./",

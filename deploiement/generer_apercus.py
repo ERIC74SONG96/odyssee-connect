@@ -52,7 +52,7 @@ def page(ev, base):
         lieu = ", ".join(x for x in (lieu, ville) if x)
     desc = court(" · ".join(x for x in (quand, lieu, court(ev.get("resume"), 160)) if x), 200) \
         or "Inscription et billet QR sur Odyssée Event-Connect."
-    image = HOTE + "/images/partage-app.jpg"
+    image = HOTE + "/images/partage-monde.jpg"
     img = str(ev.get("image") or "")
     if ".." not in img:
         if re.match(r"^images/[A-Za-z0-9/_.%-]+$", img):

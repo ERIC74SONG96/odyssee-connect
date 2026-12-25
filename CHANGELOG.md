@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Application neutre, ouverte à tous (25/12, odc-v97)
+- Décision de Gédéon : l'application ne se présente plus comme celle de L'Odyssée de l'environnement ; L'Odyssée y apparaît comme un organisateur parmi d'autres, et l'application vaut pour le monde entier. Description, données structurées, manifeste, page « À propos », consentement du compte, textes de l'espace organisateur et image de partage (« Partout dans le monde », nouveau fichier `images/partage-monde.jpg`) revus. L'éditeur reste nommé dans la mention légale (« À propos ») et dans la politique de confidentialité, comme la loi l'exige.
+
 ### Aperçu de partage par événement, sans PHP (25/12, odc-v97)
 - L'hébergement n'exécute pas PHP : `partage.php` est retiré. Le dépôt génère à la place une page `e/<slug>.html` par événement (`deploiement/generer_apercus.py`, titre, date, lieu, affiche), régénérée toutes les heures. Les boutons de partage et le QR de l'événement utilisent de nouveau `/e/<slug>` ; un événement sans page renvoie vers `#event/<slug>`.
 
