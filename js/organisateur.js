@@ -499,7 +499,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       <label class="champ">Lieu<input name="lieu" maxlength="140" value="${esc(ev.lieu || '')}"></label></div>
       <div class="grille2"><label class="champ">Couleur principale<input name="couleur" type="color" value="${esc(ev.couleur || '#0b4d2c')}"></label>
       <label class="champ">Couleur d'accent<input name="couleur_accent" type="color" value="${esc(ev.couleur_accent || '#f7c51e')}"></label></div>
-      <label class="case"><input type="checkbox" name="sans_couleur"${ev.couleur ? '' : ' checked'}> <span>Garder les couleurs de L'Odyssée</span></label>
+      <label class="case"><input type="checkbox" name="sans_couleur"${ev.couleur ? '' : ' checked'}> <span>Garder les couleurs par défaut de l'application</span></label>
       <label class="champ">Logo <small>adresse https:// d'une image</small><input name="logo_url" type="url" placeholder="https://" value="${esc(ev.logo_url || '')}"></label>
       <p class="erreur" role="alert"></p>
       <button class="btn" type="submit">Enregistrer</button>
@@ -532,7 +532,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     else contenu = { tableau: () => (enLigne(t) ? carteVisio(o) : '') + tableau(e, t), inscrits: () => inscrits(o), programme: () => programme(e, t, o), espace: () => espace(t), equipe: () => equipe(o) }[S.orgOnglet]();
     return `${entete('Espace organisateur', retourEv(e), e.titre)}
       <div class="pad pile">
-        <span class="note">Connecté comme ${esc({ owner: 'responsable', admin: 'administrateur', lecteur: 'lecteur', staff: "équipe de L'Odyssée" }[o.role] || o.role)}</span>
+        <span class="note">Connecté comme ${esc({ owner: 'responsable', admin: 'administrateur', lecteur: 'lecteur', staff: "équipe Odyssée Event-Connect" }[o.role] || o.role)}</span>
         ${segments('orgOnglet', onglets)}
         ${contenu}
       </div>`;
@@ -695,7 +695,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       // La liste publique des événements ne donne que le « slug » de l'organisation : on retrouve son
       // identifiant parmi les organisations que ce compte gère (odyris_org_contexte).
       const orgId = ev.organisation_id || (ev.organisation_slug && D.orgIdParSlug ? await D.orgIdParSlug(ev.organisation_slug) : null);
-      if (!orgId) return echec("Organisation introuvable pour ce compte : seuls son responsable, ses administrateurs et L'Odyssée peuvent inviter."), true;
+      if (!orgId) return echec("Organisation introuvable pour ce compte : seuls son responsable, ses administrateurs et l'équipe de l'application peuvent inviter."), true;
       const email = String(v.email || '').trim();
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return echec("L'adresse e-mail n'est pas valide."), true;
       const r = await avecMfa(() => D.orgInviter(orgId, v.role, email || null));
