@@ -2419,7 +2419,7 @@
       const p = positionEv(e); if (!p) continue;
       l.push({ id: e.id, lien: e.slug ? '#event/' + encodeURIComponent(e.slug) : '', action: 'ouvrir-ev', titre: e.titre, sous: `${(TYPES[e.type] || TYPES.autre)[0]} · ${quand(e)}${e.ville ? ' · ' + e.ville : ''}`, lat: p.lat, lng: p.lng, approx: p.approx, couleur: k === 'actions' ? '#2f7a46' : '#0b4d2c', ico: e.type === 'course' ? I.coureur : (TYPES[e.type] || TYPES.autre)[1] });
     }
-    if (S.couches.points && S.points) for (const p of S.points) if (Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180) l.push({ id: p.id, action: 'voir-point', titre: p.nom, sous: [TYPES_POINT[p.type], p.horaires].filter(Boolean).join(' · '), lat: p.lat, lng: p.lng, couleur: '#c9a400', ico: I.recycle });
+    if (S.couches.points && S.points) for (const p of S.points) if (p.lat != null && p.lng != null && p.lat !== '' && p.lng !== '' && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180) l.push({ id: p.id, action: 'voir-point', titre: p.nom, sous: [TYPES_POINT[p.type], p.horaires].filter(Boolean).join(' · '), lat: p.lat, lng: p.lng, couleur: '#c9a400', ico: I.recycle });
     if (S.maPos) { for (const e of l) e.dist = distanceKm(S.maPos, e); l.sort((a, b) => a.dist - b.dist); }
     return l;
   }
@@ -2457,6 +2457,8 @@
       const m = L.map(zone, { zoomControl: true, attributionControl: true }).setView(CARTE.centre, CARTE.zoom);
       const fc = C.carte || {};
       L.tileLayer(fc.tuiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: fc.zoomMax || 19, attribution: fc.attribution || '© contributeurs OpenStreetMap' }).addTo(m);
+      // Taille recalculée quand la zone change (disposition ordinateur, rotation du téléphone).
+      try { if (window.ResizeObserver) new ResizeObserver(() => m.invalidateSize()).observe(zone); else setTimeout(() => m.invalidateSize(), 300); } catch (x) { /* sans recalcul */ }
       carteEtat.leaflet = m; carteEtat.calques = L.layerGroup().addTo(m); const coureurs = L.layerGroup().addTo(m);
       const tr = course ? (window.ODC_TRACES || {})['10'] : null;
       if (tr) {
