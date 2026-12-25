@@ -858,12 +858,14 @@
   const ANCIENS_ARTICLES = { pack: 'Pack coureur', short: 'Short de course', gourde: 'Gourde réutilisable', sac: 'Sac écologique' };
   const nomArticle = (id) => { const a = C.boutique.articles.find((x) => x.id === id); return a ? a.nom : (ANCIENS_ARTICLES[id] || id); };
 
+  // Données réelles seulement : les produits d'exemple ne s'affichent qu'en démonstration (revue 1 n°22).
+  const prodPart = () => (C.partenaires || []).filter((p) => D.mode === 'demo' || !p.exemple);
   V.produits = () => `
     <div style="background:var(--vert);padding-bottom:2px">${entete('Boutique Odyssée', 'accueil')}
       <nav class="onglets" aria-label="Rayons"><a class="onglet" href="#boutique">Tenue et goodies</a><a class="onglet" href="#produits" aria-current="page">Produits partenaires</a></nav></div>
-    <h2 class="titre">Les produits de la course</h2>
-    <p class="sous">Proposés par nos partenaires, au village de la course et aux ravitaillements.</p>
-    <div class="pile" style="padding:0 16px">${C.partenaires.map((p) => `
+    <h2 class="titre">Produits partenaires du ${esc(C.evenement.nom)}</h2>
+    ${prodPart().length ? '<p class="sous">Proposés par nos partenaires, au village de la course et aux ravitaillements.</p>' : `<div class="pad"><div class="info">${I.info}<span>Les partenaires du ${esc(C.evenement.nom)} seront annoncés ici dès la signature des accords.</span></div></div>`}
+    <div class="pile" style="padding:0 16px">${prodPart().map((p) => `
       <div class="carte article">
         <span class="vignette" style="background:${p.icone === 'eau' ? '#e3f0fb' : p.icone === 'gel' ? 'var(--vert-c)' : 'var(--jaune-c)'};color:${p.icone === 'eau' ? '#1d5f99' : p.icone === 'gel' ? 'var(--vert)' : '#7a5b00'}">${I[p.icone] || I.sac}</span>
         <div style="flex:1;display:flex;flex-direction:column;gap:4px">
@@ -872,7 +874,7 @@
         </div>
       </div>`).join('')}</div>
     <div class="pad pile">
-      <div class="info">${I.lieu}<span>Retrouvez ces produits au village de la course, sur les ravitaillements et dans le sac du coureur.</span></div>
+      ${prodPart().length ? `<div class="info">${I.lieu}<span>Retrouvez ces produits au village de la course, sur les ravitaillements et dans le sac du coureur.</span></div>` : ''}
       <a class="btn contour" href="${esc(C.siteUrl)}#partenaires" rel="noopener">Devenir partenaire de la course</a>
     </div>`;
 
@@ -1336,7 +1338,12 @@
     clearTimeout(S.cadreT); S.cadre.blob = null;
     S.cadreT = setTimeout(() => cv.toBlob((b) => { if (S.cadre) S.cadre.blob = b; }, 'image/jpeg', 0.9), 120);
   }
-  const lienPublicEv = (e) => location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug);
+  // Sur l'hôte public, le lien court /e/<slug> donne l'aperçu de l'événement (titre, date, affiche)
+  // dans WhatsApp et les réseaux, puis ouvre la page de l'événement (partage.php, revue 1 n°100).
+  // Lien court /e/<slug> (partage.php) seulement quand config.js l'active (partageCourt: true), après
+  // vérification que l'hébergement exécute bien la page PHP ; sinon le lien classique #event/<slug>.
+  const lienPublicEv = (e) => (C.partageCourt === true && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
+    ? location.origin + '/e/' + e.slug : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
   function texteInvitation(e) {
     const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
     return `${e.titre}\n${quand(e)}${lieu ? '\n' + lieu : ''}\n${e.inscription === 'participation' ? 'Inscription gratuite et pass QR' : 'Toutes les infos'} sur Odyssée Event-Connect : ${lienPublicEv(e)}`;
@@ -1436,7 +1443,9 @@
   }
   V.evenements = () => `${entete('Événements', 'accueil')}
     <div class="pad pile">
-      <a class="btn" href="#explorer">${I.loupe || ''} Rechercher parmi tous les événements</a>
+      <form class="recherche-ev" role="search" data-pc-cherche><label class="sr" for="rech-ev">Rechercher un événement</label>
+        <span class="recherche-ev-ico" aria-hidden="true">${I.loupe || ''}</span><input id="rech-ev" type="search" name="q" maxlength="80" placeholder="Rechercher un événement, une ville…" enterkeyhint="search">
+        <button class="btn petit" type="submit">Rechercher</button></form>
       <h2 class="titre-centre" style="margin:2px 0 6px">Choisissez un type d'événement</h2>
       ${typeCarte('course', 'Courses et marches vertes', 'Sport, santé et environnement', I.coureur)}
       ${typeCarte('hackathon', 'Hackathons', 'Innovation et solutions durables', I.ampoule)}
@@ -3639,7 +3648,7 @@
     }
     else if (a === 'partager-ev') {
       const ev = S.evContext; if (!ev || !ev.slug) return;
-      const url = location.origin + location.pathname + '#event/' + encodeURIComponent(ev.slug);
+      const url = lienPublicEv(ev);
       if (navigator.share) { try { await navigator.share({ title: ev.titre, text: ev.titre + ' sur Odyssée Event-Connect', url }); } catch (e) { /* partage annulé */ } return; }
       try { await navigator.clipboard.writeText(url); toast('Lien copié : collez-le dans WhatsApp ou Facebook.'); } catch (e) { toast(url); }
     }

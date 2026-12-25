@@ -1,5 +1,5 @@
 /* Odyssée Event-Connect · fonctionnement hors connexion (coquille de l'appli) */
-const CACHE = 'odc-v93';
+const CACHE = 'odc-v96';
 const FICHIERS = ['./', './index.html', './css/app.css', './css/polices.css', './css/polices/inter-latin.woff2',
   './js/config.js', './js/demarrage.js', './js/data.js', './js/parcours.js', './js/espaces.js', './js/organisateur.js', './js/motdepasse.js', './js/creation.js', './js/rejoindre.js', './js/cadre.js', './js/app.js', './js/vendor/qrcode.min.js',
   './parcours/parcours-3km.gpx', './parcours/parcours-5km.gpx', './parcours/parcours-10km.gpx',
@@ -18,6 +18,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // la base de données passe toujours par le réseau
+  if (url.pathname.startsWith('/e/')) return; // aperçu de partage (partage.php) : toujours le serveur, jamais mis en cache
   e.respondWith(
     fetch(e.request).then((r) => {
       // Une réponse d'erreur (403 d'un filtre réseau, 404, 5xx) n'est jamais mise en cache :
