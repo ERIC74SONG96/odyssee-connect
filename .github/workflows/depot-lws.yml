@@ -29,7 +29,7 @@ jobs:
       - name: Préparer les fichiers publics
         run: |
           mkdir -p site
-          cp -r index.html manifest.webmanifest sw.js robots.txt sitemap.xml css js images icons fonts site/
+          cp -r index.html partage.php manifest.webmanifest sw.js robots.txt sitemap.xml css js images icons fonts site/
           [ -d parcours ] && cp -r parcours site/ || true
           mkdir -p site/outils && cp outils/*.html site/outils/
           cp deploiement/lws.htaccess site/.htaccess
