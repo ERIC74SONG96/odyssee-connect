@@ -507,7 +507,7 @@
         <label class="champ">Mot de passe <small>8 caractères au moins</small><input name="mdp" required type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
         <label class="champ">Téléphone <small>avec l'indicatif du pays</small><input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …" value="${esc(P.telephone || '')}"></label>
         <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…" value="${esc(P.ville || '')}"></label>
-        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org). <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
+        <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte qu'Odyssée Event-Connect garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org). <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
         <p class="erreur" role="alert"></p>
         <button class="btn" type="submit">Créer mon compte</button>
         <a class="btn contour" href="#connexion">J'ai déjà un compte : me connecter</a>
@@ -1338,11 +1338,10 @@
     clearTimeout(S.cadreT); S.cadre.blob = null;
     S.cadreT = setTimeout(() => cv.toBlob((b) => { if (S.cadre) S.cadre.blob = b; }, 'image/jpeg', 0.9), 120);
   }
-  // Sur l'hôte public, le lien court /e/<slug> donne l'aperçu de l'événement (titre, date, affiche)
-  // dans WhatsApp et les réseaux, puis ouvre la page de l'événement (partage.php, revue 1 n°100).
-  // Lien court /e/<slug> (partage.php) seulement quand config.js l'active (partageCourt: true), après
-  // vérification que l'hébergement exécute bien la page PHP ; sinon le lien classique #event/<slug>.
-  const lienPublicEv = (e) => (C.partageCourt === true && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
+  // Lien court /e/<slug> sur l'hôte public : page d'aperçu générée au dépôt (deploiement/generer_apercus.py)
+  // avec le titre, la date et l'affiche de l'événement pour WhatsApp et les réseaux (revue 1 n°100) ;
+  // sans page (événement tout récent), le serveur renvoie vers #event/<slug>. partageCourt: false le coupe.
+  const lienPublicEv = (e) => (C.partageCourt !== false && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
     ? location.origin + '/e/' + e.slug : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
   function texteInvitation(e) {
     const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
@@ -2164,7 +2163,7 @@
           <div class="bandes"><i style="background:var(--vert)"></i><i style="background:var(--rouge)"></i><i style="background:var(--jaune)"></i></div>
           <div class="pile" style="align-items:center;text-align:center;gap:6px;padding:18px">${I.logo}<span class="note" style="text-transform:uppercase;letter-spacing:.06em;font-weight:800;color:var(--vert)">Attestation de réussite</span>
           <b style="font-size:22px" data-nom-attestation>${esc(S.nomAttestation || prenomActuel() || 'Votre nom')}</b><span>a réussi le quiz</span><b>${esc(c.titre)}</b><span class="note">Score ${Q.score}/${total} · ${dateFr(new Date())}</span>
-          <span class="note">L'Odyssée de l'environnement au Cameroun</span></div></div>` : ''}
+          <span class="note">L'Odyssée de l'environnement</span></div></div>` : ''}
         ${reussi ? `<label class="champ">Nom à inscrire sur l'attestation<input name="nom_attestation" maxlength="80" value="${esc(S.nomAttestation || prenomActuel() || '')}"></label>
         <p class="note" style="margin:0">Faites une capture d'écran pour garder votre attestation.</p>` : ''}
         <button class="btn" data-action="quiz-recommencer">Recommencer</button><a class="btn contour" href="#formations">Autres formations</a></div>`;
@@ -3306,28 +3305,28 @@
 
   // ---------- Pages d'information (revue 1 n°39 et 90 ; revue 2 n°76 à 78) ----------
   const ASSO = { nom: "L'Odyssée de l'environnement ASBL", bce: '1040.785.551', siege: 'boulevard de la Cambre 32 boîte 48, 1000 Bruxelles (Belgique)' };
-  const mailContact = () => (C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">${esc(C.contact.email)}</a>` : "l'association");
+  const mailContact = () => (C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">${esc(C.contact.email)}</a>` : "l'éditeur de l'application");
   const piedInfo = () => `<nav class="pied-info" aria-label="Informations"><span>Odyssée Event-Connect © ${new Date().getFullYear()}</span><a href="#apropos">Mentions légales</a><a href="#confidentialite">Politique de confidentialité</a><a href="#conditions">Conditions d'utilisation</a>${C.contact && C.contact.email ? `<a href="mailto:${esc(C.contact.email)}">Contactez-nous</a>` : ''}</nav>`;
   V.apropos = () => `${entete('À propos', 'accueil')}
     <div class="pad pile texte-info">
-      <p><b>Odyssée Event-Connect</b> est l'application d'événements de <b>${esc(ASSO.nom)}</b> : inscriptions, billets QR, programme et accueil des invités, pour les événements de l'association et ceux des organisations qui l'utilisent (Belgique, Cameroun et ailleurs).</p>
-      <div class="carte pile" style="gap:4px"><b>Éditeur</b><span>${esc(ASSO.nom)}</span><span class="note">Numéro d'entreprise (BCE) : ${esc(ASSO.bce)}</span><span class="note">Siège : ${esc(ASSO.siege)}</span>
+      <p><b>Odyssée Event-Connect</b> est une application d'événements ouverte à toutes les organisations — associations, écoles, entreprises, clubs — partout dans le monde : inscriptions, billets QR, programme et accueil des invités.</p>
+      <div class="carte pile" style="gap:4px"><b>Éditeur de l'application</b> <span class="note">(mention légale)</span><span>${esc(ASSO.nom)}</span><span class="note">Numéro d'entreprise (BCE) : ${esc(ASSO.bce)}</span><span class="note">Siège : ${esc(ASSO.siege)}</span>
         ${mailContact()}${C.contact && C.contact.telephone ? `<a href="tel:${esc(C.contact.telephone.replace(/\s/g, ''))}">${esc(C.contact.telephone)}</a>` : ''}</div>
       <p class="note">Chaque événement indique son organisateur (« Organisé par »). L'organisateur est responsable du contenu et du déroulement de son événement.</p>
       ${piedInfo()}
     </div>`;
   V.confidentialite = () => `${entete('Confidentialité', 'accueil')}
     <div class="pad pile texte-info">
-      <p>Cette page explique quelles données l'application utilise et pourquoi. Responsable du traitement : <b>${esc(ASSO.nom)}</b> (BCE ${esc(ASSO.bce)}), ${esc(ASSO.siege)}. Pour un événement organisé par une autre organisation (indiquée par « Organisé par »), cette organisation est responsable des données de ses inscrits ; L'Odyssée de l'environnement les héberge pour son compte dans l'application.</p>
+      <p>Cette page explique quelles données l'application utilise et pourquoi. Responsable du traitement : <b>${esc(ASSO.nom)}</b> (BCE ${esc(ASSO.bce)}), ${esc(ASSO.siege)}. Pour un événement organisé par une autre organisation (indiquée par « Organisé par »), cette organisation est responsable des données de ses inscrits ; l'éditeur de l'application les héberge pour son compte.</p>
       <h2 class="titre">Données utilisées</h2>
       <ul><li><b>Inscription à un événement</b> : prénom, nom, téléphone, e-mail, nombre de personnes, et les informations demandées par l'événement (par exemple une taille de t-shirt). Elles servent à vous inscrire, à vous envoyer votre billet et à vous accueillir.</li>
-        <li><b>Compte</b> (facultatif) : adresse e-mail, mot de passe (jamais lisible par l'association), prénom, nom, téléphone, ville. Il sert à retrouver vos billets sur tous vos appareils.</li>
+        <li><b>Compte</b> (facultatif) : adresse e-mail, mot de passe (jamais lisible par personne, même pas par l'éditeur), prénom, nom, téléphone, ville. Il sert à retrouver vos billets sur tous vos appareils.</li>
         <li><b>Entrée à l'événement</b> : l'heure de votre arrivée et le membre de l'équipe d'accueil qui a scanné le billet.</li>
         <li><b>Sur votre téléphone</b> : vos billets, votre profil et vos réglages sont gardés dans l'application ; « Paramètres → Effacer mes données de ce téléphone » les supprime.</li></ul>
       <h2 class="titre">Pourquoi (base légale)</h2>
       <p>Les données nécessaires à votre inscription (nom, prénom, téléphone, e-mail, nombre de personnes) sont traitées pour exécuter ce que vous demandez : vous inscrire, vous envoyer votre billet et vous accueillir. Les informations facultatives (par exemple la ville ou une photo) ne sont utilisées qu'avec votre accord, que vous pouvez retirer à tout moment sans conséquence sur votre inscription.</p>
       <h2 class="titre">Qui y a accès</h2>
-      <p>L'organisateur de l'événement et son équipe voient la liste de leurs inscrits. L'équipe d'accueil ne voit ni votre téléphone ni votre e-mail. L'équipe de L'Odyssée de l'environnement y a accès pour gérer la plateforme. Les données ne sont ni vendues ni utilisées pour de la publicité.</p>
+      <p>L'organisateur de l'événement et son équipe voient la liste de leurs inscrits. L'équipe d'accueil ne voit ni votre téléphone ni votre e-mail. L'équipe d'Odyssée Event-Connect y a accès pour gérer la plateforme. Les données ne sont ni vendues ni utilisées pour de la publicité.</p>
       <h2 class="titre">Prestataires</h2>
       <p>Base de données et comptes : Supabase. Envoi des e-mails de billet : Resend. Hébergement du site : LWS. Fonds de carte : OpenStreetMap. Certains de ces prestataires peuvent traiter des données en dehors de l'Union européenne.</p>
       <h2 class="titre">Durée de conservation</h2>
