@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odyssée Event-Connect · Événements, inscriptions et billets</title>
+<meta name="description" content="Trouvez un événement et inscrivez-vous en quelques secondes : billet QR par e-mail, programme et accueil. Soirées, conférences, hackathons, courses, ateliers et webinaires, partout dans le monde.">
+<link rel="canonical" href="https://inscription.odyssee-env.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Odyssée Event-Connect">
+<meta property="og:locale" content="fr_BE">
+<meta property="og:title" content="Odyssée Event-Connect · Événements, inscriptions et billets">
+<meta property="og:description" content="Trouvez un événement et inscrivez-vous en quelques secondes : billet QR par e-mail, programme et accueil.">
+<meta property="og:url" content="https://inscription.odyssee-env.com/">
+<meta property="og:image" content="https://inscription.odyssee-env.com/images/partage-monde.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Odyssée Event-Connect : événements, inscriptions et billets QR">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Odyssée Event-Connect","url":"https://inscription.odyssee-env.com/","applicationCategory":"LifestyleApplication","operatingSystem":"Web, Android","inLanguage":"fr","image":"https://inscription.odyssee-env.com/icons/icon-512.png"}]}</script>
+<meta name="theme-color" content="#0b4d2c">
+<meta name="color-scheme" content="only light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="icons/icon-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="preload" href="css/polices/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/polices.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app">
+  <div id="bandeau-demo" class="demo" hidden></div>
+  <!-- Barre de navigation de la version ordinateur (affichée seulement sur grand écran, voir app.css) -->
+  <header class="pc-barre">
+    <a class="pc-marque" href="#accueil"><img src="icons/icon-192.png" alt="" width="34" height="34"><span>Odyssée <b>Event-Connect</b></span></a>
+    <form class="pc-cherche" data-pc-cherche role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" name="q" placeholder="Rechercher un événement, une ville, une organisation" aria-label="Rechercher un événement" maxlength="80"></form>
+    <nav class="pc-liens" aria-label="Accès rapides">
+      <a href="#explorer">Trouver un événement</a>
+      <a href="#creer">Créer un événement</a>
+      <a class="pc-compte" href="#profil">Mon compte</a>
+    </nav>
+  </header>
+  <div id="ecran-indisponible" hidden style="padding:28px 20px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0b2e1c;max-width:34rem;margin:0 auto;line-height:1.55">
+    <h1 style="font-size:1.35rem;margin:0 0 .6rem">Connexion au serveur impossible</h1>
+    <p style="margin:0 0 .9rem">L'application n'a pas pu charger ses r&eacute;glages. Vos inscriptions et vos paiements ne seraient pas enregistr&eacute;s&nbsp;: nous pr&eacute;f&eacute;rons donc ne rien afficher plut&ocirc;t que de vous laisser croire le contraire.</p>
+    <p style="margin:0 0 .9rem">Cela arrive quand un r&eacute;seau filtre le site&nbsp;: Wi-Fi d'&eacute;cole, d'entreprise ou d'h&ocirc;tel. Essayez en donn&eacute;es mobiles, ou depuis un autre r&eacute;seau.</p>
+    <p style="margin:0 0 1.2rem"><button type="button" id="bouton-reessayer" style="font:inherit;padding:.6rem 1.1rem;border:0;border-radius:.5rem;background:#0b4d2c;color:#fff;cursor:pointer">R&eacute;essayer</button></p>
+    <p style="margin:0;font-size:.92rem;color:#4a5b52">Besoin d'aide&nbsp;? <a href="mailto:contact@odyssee-env.org" style="color:#0b4d2c">contact@odyssee-env.org</a></p>
+  </div>
+  <main id="vue" tabindex="-1" aria-live="polite"></main>
+  <nav class="tabs" aria-label="Navigation principale">
+    <a href="#accueil" data-tab="accueil"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>Accueil</a>
+    <a href="#evenements" data-tab="evenements"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>Événements</a>
+    <a href="#actions" data-tab="actions"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/></svg></span>Actions</a>
+    <a href="#communaute" data-tab="communaute"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 21a6 6 0 0 1 12 0M14 21a4 4 0 0 1 7 0"/></svg></span>Communauté</a>
+    <a href="#profil" data-tab="profil"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>Profil</a>
+  </nav>
+</div>
+<noscript><div style="padding:24px;font-family:system-ui,sans-serif;max-width:40rem;margin:0 auto;line-height:1.5">
+  <h1>Odyssée Event-Connect</h1>
+  <p>L'application d'événements ouverte à toutes les organisations : trouver un événement, s'inscrire, recevoir son billet QR par e-mail et le présenter à l'entrée. Soirées, conférences, hackathons, courses, ateliers et webinaires, partout dans le monde.</p>
+  <p>Activez JavaScript pour utiliser l'application. Contact : <a href="mailto:contact@odyssee-env.org">contact@odyssee-env.org</a></p>
+</div></noscript>
+<script src="js/config.js" defer></script>
+<script src="js/demarrage.js" defer></script>
+</body>
+</html>
