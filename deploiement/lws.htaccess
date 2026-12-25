@@ -4,10 +4,12 @@ RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 Options -Indexes
 
-# Aperçu de partage d'un événement (revue 1, n°100) : /e/<slug> → partage.php
+# Aperçu de partage d'un événement (revue 1, n°100) : /e/<slug>
 # Pages générées au dépôt (deploiement/generer_apercus.py) : /e/<slug> → e/<slug>.html.
 # Événement sans page (créé depuis le dernier dépôt) : renvoi direct vers l'événement.
-RewriteCond %{DOCUMENT_ROOT}/e/$1.html -f
+# (chemin du fichier demandé, sans barre finale, + .html : indépendant de DOCUMENT_ROOT sur un mutualisé)
+RewriteCond %{REQUEST_FILENAME} ^(.+?)/?$
+RewriteCond %1.html -f
 RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ e/$1.html [L]
 RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ /#event/$1 [R=302,NE,L]
 
