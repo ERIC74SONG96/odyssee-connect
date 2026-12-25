@@ -5,9 +5,10 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 Options -Indexes
 
 # Aperçu de partage d'un événement (revue 1, n°100) : /e/<slug> → partage.php
-# Tant que PHP n'est pas actif sur ce sous-domaine, un ancien lien /e/<slug> renvoie vers l'événement.
-RewriteCond %{DOCUMENT_ROOT}/partage-actif -f
-RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ partage.php?s=$1 [L,QSA]
+# Pages générées au dépôt (deploiement/generer_apercus.py) : /e/<slug> → e/<slug>.html.
+# Événement sans page (créé depuis le dernier dépôt) : renvoi direct vers l'événement.
+RewriteCond %{DOCUMENT_ROOT}/e/$1.html -f
+RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ e/$1.html [L]
 RewriteRule ^e/([a-z0-9][a-z0-9-]{0,79})/?$ /#event/$1 [R=302,NE,L]
 
 # Types

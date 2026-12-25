@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Aperçu de partage par événement, sans PHP (25/12, odc-v97)
+- L'hébergement n'exécute pas PHP : `partage.php` est retiré. Le dépôt génère à la place une page `e/<slug>.html` par événement (`deploiement/generer_apercus.py`, titre, date, lieu, affiche), régénérée toutes les heures. Les boutons de partage et le QR de l'événement utilisent de nouveau `/e/<slug>` ; un événement sans page renvoie vers `#event/<slug>`.
+
 ### Image de partage (25/12, odc-v96)
 - Image d'aperçu de l'application sans la mention « L'Odyssée de l'environnement » (risque de confusion signalé par Gédéon) ; nouveau nom de fichier `images/partage-app.jpg` pour que WhatsApp recharge l'aperçu.
 

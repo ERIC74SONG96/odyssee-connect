@@ -1338,11 +1338,10 @@
     clearTimeout(S.cadreT); S.cadre.blob = null;
     S.cadreT = setTimeout(() => cv.toBlob((b) => { if (S.cadre) S.cadre.blob = b; }, 'image/jpeg', 0.9), 120);
   }
-  // Sur l'hôte public, le lien court /e/<slug> donne l'aperçu de l'événement (titre, date, affiche)
-  // dans WhatsApp et les réseaux, puis ouvre la page de l'événement (partage.php, revue 1 n°100).
-  // Lien court /e/<slug> (partage.php) seulement quand config.js l'active (partageCourt: true), après
-  // vérification que l'hébergement exécute bien la page PHP ; sinon le lien classique #event/<slug>.
-  const lienPublicEv = (e) => (C.partageCourt === true && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
+  // Lien court /e/<slug> sur l'hôte public : page d'aperçu générée au dépôt (deploiement/generer_apercus.py)
+  // avec le titre, la date et l'affiche de l'événement pour WhatsApp et les réseaux (revue 1 n°100) ;
+  // sans page (événement tout récent), le serveur renvoie vers #event/<slug>. partageCourt: false le coupe.
+  const lienPublicEv = (e) => (C.partageCourt !== false && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
     ? location.origin + '/e/' + e.slug : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
   function texteInvitation(e) {
     const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
