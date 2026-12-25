@@ -906,3 +906,15 @@ button.org-invit:hover,button.org-invit.ouvert{background:var(--vert-c)}
 .recherche-ev input{flex:1;min-width:0;border:0;background:transparent;font:inherit;min-height:40px;outline:none}
 .recherche-ev:focus-within{border-color:var(--vert);box-shadow:0 0 0 3px rgba(11,77,44,.15)}
 .recherche-ev .btn{flex:0 0 auto;width:auto}
+/* Lot 13 (25/12) */
+/* Revue 2 n°62 : l'icône du profil sans photo restait invisible (svg sans taille) */
+.avatar2>span:first-child svg{width:44px;height:44px}
+/* Revue 1 n°35, revue 2 n°64 : carte et liste côte à côte sur ordinateur, la carte reste visible */
+@media (min-width:1024px){
+  .carte-mise{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:24px;align-items:start}
+  .carte-mise .carte-boite{position:sticky;top:150px;margin:8px 0 0}
+  .carte-mise .carte-zone{height:calc(100vh - 190px);min-height:420px;max-height:760px}
+  .carte-mise .carte-liste{padding-top:8px;max-width:none}
+}
+/* Revue 2 n°66 : focus clavier visible partout (liens, boutons, résumés, repères de la carte) */
+a:focus-visible,button:focus-visible,summary:focus-visible,[role=button]:focus-visible,[tabindex]:focus-visible,.leaflet-marker-icon:focus-visible{outline:3px solid var(--jaune);outline-offset:2px;border-radius:6px}
