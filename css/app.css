@@ -899,3 +899,10 @@ button.org-invit:hover,button.org-invit.ouvert{background:var(--vert-c)}
 .btn.wa-contour svg,.ev2-actions .btn svg{width:18px;height:18px}
 .ev2-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .ev2 .pied-info{margin-top:18px}
+/* Événements : vraie zone de recherche (revue 1 n°61) */
+.recherche-ev{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--bord,#d9e2da);border-radius:14px;padding:6px 6px 6px 12px}
+.recherche-ev-ico{display:grid;place-items:center;color:var(--doux)}
+.recherche-ev-ico svg{width:18px;height:18px}
+.recherche-ev input{flex:1;min-width:0;border:0;background:transparent;font:inherit;min-height:40px;outline:none}
+.recherche-ev:focus-within{border-color:var(--vert);box-shadow:0 0 0 3px rgba(11,77,44,.15)}
+.recherche-ev .btn{flex:0 0 auto;width:auto}
