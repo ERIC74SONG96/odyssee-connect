@@ -1893,7 +1893,7 @@
             ${e.resume ? `<p class="ev2-resume">${esc(e.resume)}</p>` : ''}
             <div class="ev2-grille">
               <div class="ev2-gauche">
-                ${affiche ? `<figure class="ev2-affiche"><img class="affiche-ev" src="${esc(affiche)}" alt="Affiche : ${esc(e.titre)}" width="1086" height="1448"><figcaption>Affiche officielle</figcaption></figure>`
+                ${affiche ? `<figure class="ev2-affiche"><img class="affiche-ev" src="${esc(affiche)}" alt="${esc('Affiche : ' + [e.titre, quand(e), [e.lieu, e.ville].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}" width="1086" height="1448"><figcaption>Affiche officielle</figcaption></figure>`
                   : e.inscription === 'course20km' ? `<img class="hero-course" src="images/hero-accueil.webp" alt="" width="1200" height="500">` : ''}
                 ${partage}
               </div>
@@ -2347,7 +2347,9 @@
     kinshasa: [-4.3217, 15.3125], lubumbashi: [-11.6609, 27.4794], brazzaville: [-4.2634, 15.2429], libreville: [0.4162, 9.4673], dakar: [14.7167, -17.4677], abidjan: [5.3600, -4.0083],
     lome: [6.1319, 1.2228], cotonou: [6.3703, 2.3912], paris: [48.8566, 2.3522], lille: [50.6292, 3.0573], lyon: [45.7640, 4.8357], luxembourg: [49.6116, 6.1319] };
   function positionEv(e) {
-    if (e.lat != null && e.lng != null) return { lat: Number(e.lat), lng: Number(e.lng), approx: false };
+    // Coordonnées vérifiées avant affichage (revue 1 n°76) : nombres finis, dans les bornes, pas 0,0.
+    const la = Number(e.lat), lo = Number(e.lng);
+    if (e.lat != null && e.lng != null && Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0)) return { lat: la, lng: lo, approx: false };
     const v = normaliser(e.ville).trim().replace(/\s+/g, '-');
     const c = VILLES[v] || VILLES[v.split(/[-,(]/)[0]];
     return c ? { lat: c[0], lng: c[1], approx: true } : null;
@@ -2379,9 +2381,9 @@
     const enLigne = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && estEnLigne(e)).length;
     return `${entete('Carte des événements', 'accueil', demo ? 'Plan de démonstration' : 'OpenStreetMap')}
       ${boutonsCouches(COUCHES)}
-      <div class="carte-boite"><div id="carte" class="carte-zone" role="application" aria-label="Carte des événements"></div>
+      <div class="carte-mise"><div class="carte-boite"><div id="carte" class="carte-zone" role="application" aria-label="Carte des événements"></div>
         ${demo ? '<span class="badge-simu">Simulation</span>' : ''}</div>
-      <div class="pad pile">
+      <div class="pad pile carte-liste">
         <button class="btn ${S.maPos ? 'contour' : 'vert-fonce'}" type="button" data-action="carte-pres">${I.lieu} ${S.maPos ? 'Actualiser ma position' : 'Autour de moi'}</button>
         ${S.maPos ? '<span class="note" style="margin:0">Classés du plus proche au plus éloigné. Votre position reste sur cet appareil : elle n’est ni envoyée ni enregistrée.</span>' : ''}
         <h2 class="titre" style="margin:6px 0 0">${S.maPos ? 'Les plus proches' : 'Sur la carte'}</h2>
@@ -2389,7 +2391,7 @@
         ${elements.some((e) => e.approx) ? '<p class="note" style="margin:0">Certains événements sont placés au centre de leur ville : l’adresse exacte est sur leur page.</p>' : ''}
         ${enLigne ? `<a class="carte lien-carte" href="#explorer"><b>${enLigne} événement${enLigne > 1 ? 's' : ''} en ligne</b><span>Voir</span></a>` : ''}
         ${demo ? '<div class="info j">' + I.info + '<span>Démonstration : le fond de plan est simulé. Sur le site, la vraie carte OpenStreetMap s’affiche avec les événements, les actions et les points de collecte.</span></div>' : ''}
-      </div>`;
+      </div></div>`;
   };
 
   // Carte du 10 KM : tracé, ravitaillements, suivi des coureurs en direct
@@ -2415,9 +2417,9 @@
       if (passe(e) || estEnLigne(e)) continue;
       const k = e.rubrique === 'action' ? 'actions' : 'evenements'; if (!S.couches[k]) continue;
       const p = positionEv(e); if (!p) continue;
-      l.push({ id: e.id, action: 'ouvrir-ev', titre: e.titre, sous: `${(TYPES[e.type] || TYPES.autre)[0]} · ${quand(e)}${e.ville ? ' · ' + e.ville : ''}`, lat: p.lat, lng: p.lng, approx: p.approx, couleur: k === 'actions' ? '#2f7a46' : '#0b4d2c', ico: e.type === 'course' ? I.coureur : (TYPES[e.type] || TYPES.autre)[1] });
+      l.push({ id: e.id, lien: e.slug ? '#event/' + encodeURIComponent(e.slug) : '', action: 'ouvrir-ev', titre: e.titre, sous: `${(TYPES[e.type] || TYPES.autre)[0]} · ${quand(e)}${e.ville ? ' · ' + e.ville : ''}`, lat: p.lat, lng: p.lng, approx: p.approx, couleur: k === 'actions' ? '#2f7a46' : '#0b4d2c', ico: e.type === 'course' ? I.coureur : (TYPES[e.type] || TYPES.autre)[1] });
     }
-    if (S.couches.points && S.points) for (const p of S.points) l.push({ id: p.id, action: 'voir-point', titre: p.nom, sous: [TYPES_POINT[p.type], p.horaires].filter(Boolean).join(' · '), lat: p.lat, lng: p.lng, couleur: '#c9a400', ico: I.recycle });
+    if (S.couches.points && S.points) for (const p of S.points) if (Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180) l.push({ id: p.id, action: 'voir-point', titre: p.nom, sous: [TYPES_POINT[p.type], p.horaires].filter(Boolean).join(' · '), lat: p.lat, lng: p.lng, couleur: '#c9a400', ico: I.recycle });
     if (S.maPos) { for (const e of l) e.dist = distanceKm(S.maPos, e); l.sort((a, b) => a.dist - b.dist); }
     return l;
   }
@@ -2468,8 +2470,10 @@
       if (!course) {
         const els = elementsCarte();
         for (const e of els) {
-          L.marker([e.lat, e.lng], { icon: icone(e.couleur, e.ico), title: e.titre }).addTo(carteEtat.calques)
-            .bindPopup(`<b>${esc(e.titre)}</b><br>${esc(e.sous)}${e.approx ? '<br><i>Position approximative (centre de la ville)</i>' : ''}`);
+          // Repères utilisables au clavier (Tab puis Entrée) et nommés pour les lecteurs d'écran (revue 1 n°67).
+          const mk = L.marker([e.lat, e.lng], { icon: icone(e.couleur, e.ico), title: e.titre, alt: e.titre, keyboard: true }).addTo(carteEtat.calques)
+            .bindPopup(`<b>${esc(e.titre)}</b><br>${esc(e.sous)}${e.approx ? '<br><i>Position approximative (centre de la ville)</i>' : ''}${e.lien ? `<br><a href="${esc(e.lien)}">Voir l'événement</a>` : ''}`);
+          mk.on('add', () => { const el = mk.getElement(); if (el) { el.setAttribute('role', 'button'); el.setAttribute('aria-label', e.titre + (e.sous ? ', ' + e.sous : '')); } });
         }
         if (S.maPos) {
           L.circleMarker([S.maPos.lat, S.maPos.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#1d5f99', fillOpacity: 1 }).bindTooltip('Vous êtes ici').addTo(carteEtat.calques);
@@ -4153,6 +4157,8 @@
         const n = Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
         S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '', compte: !!S.cpt }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
         S.partFaite = S.evSel; chargerEtat();
+        // Petit retour au toucher sur téléphone quand l'inscription réussit (revue 2 n°60), si l'appareil le permet.
+        try { if (navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate(60); } catch (x) { /* sans vibration */ }
         // Billet aussi envoyé par e-mail si une adresse a été donnée (sans bloquer l'inscription).
         if (jeton && v.email && D.envoyerBillet) {
           Promise.resolve(D.envoyerBillet(ref, jeton)).then((r) => { if (r && r.ok) toast('Billet envoyé aussi à ' + String(v.email).trim()); }).catch(() => {});

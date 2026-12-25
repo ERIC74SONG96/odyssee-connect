@@ -8,6 +8,15 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 13 (25/12, odc-v99)
+- Carte des événements sur ordinateur : la carte reste visible à gauche, la liste défile à droite (revue 1 n°35, revue 2 n°64).
+- Repères de la carte utilisables au clavier et nommés pour les lecteurs d'écran, avec un lien « Voir l'événement » dans la bulle (revue 1 n°67) ; focus clavier visible partout (revue 2 n°66).
+- Coordonnées vérifiées avant d'afficher un repère (revue 1 n°76).
+- Texte alternatif de l'affiche : titre, date et lieu (revue 1 n°70).
+- Petite vibration à la réussite d'une inscription, si le téléphone le permet (revue 2 n°60).
+- Profil sans photo : l'icône s'affiche de nouveau dans le rond jaune.
+- Dépôt : la version du cache reçoit automatiquement l'empreinte du commit (revue 1 n°93).
+
 ### Application neutre, ouverte à tous (25/12, odc-v97)
 - Décision de Gédéon : l'application ne se présente plus comme celle de L'Odyssée de l'environnement ; L'Odyssée y apparaît comme un organisateur parmi d'autres, et l'application vaut pour le monde entier. Description, données structurées, manifeste, page « À propos », consentement du compte, textes de l'espace organisateur et image de partage (« Partout dans le monde », nouveau fichier `images/partage-monde.jpg`) revus. L'éditeur reste nommé dans la mention légale (« À propos ») et dans la politique de confidentialité, comme la loi l'exige.
 
