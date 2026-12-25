@@ -98,6 +98,15 @@ def page(ev, base):
 """
 
 
+def signaler_ok():
+    """Indique au workflow que la liste a bien été lue (sinon le dépôt planifié n'est pas envoyé)."""
+    import os
+    sortie = os.environ.get("GITHUB_OUTPUT")
+    if sortie:
+        with open(sortie, "a", encoding="utf-8") as f:
+            f.write("apercus=ok\n")
+
+
 def main():
     racine = Path(__file__).resolve().parent.parent
     sortie = Path(sys.argv[1]) if len(sys.argv) > 1 else racine / "site"
@@ -112,12 +121,14 @@ def main():
             liste = json.loads(r.read().decode("utf-8"))
         if not isinstance(liste, list):
             print("aperçus : réponse inattendue"); return
+        # Tout le lot est préparé en mémoire, puis écrit d'un coup dans site/e/ (le dépôt FTP ne part qu'après).
+        pages = {ev["slug"]: page(ev, base) for ev in liste
+                 if isinstance(ev, dict) and RX_SLUG.match(str(ev.get("slug") or ""))}
         dossier = sortie / "e"; dossier.mkdir(parents=True, exist_ok=True)
-        n = 0
-        for ev in liste:
-            if isinstance(ev, dict) and RX_SLUG.match(str(ev.get("slug") or "")):
-                (dossier / f"{ev['slug']}.html").write_text(page(ev, base), encoding="utf-8"); n += 1
-        print(f"aperçus : {n} page(s) écrite(s)")
+        for slug, contenu in pages.items():
+            (dossier / f"{slug}.html").write_text(contenu, encoding="utf-8")
+        print(f"aperçus : {len(pages)} page(s) écrite(s)")
+        signaler_ok()
     except Exception as x:  # le dépôt continue sans aperçus
         print(f"aperçus : ignorés ({type(x).__name__}: {x})")
 

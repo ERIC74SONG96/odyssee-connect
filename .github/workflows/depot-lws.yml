@@ -38,10 +38,17 @@ jobs:
           mkdir -p site/outils && cp outils/*.html site/outils/
           cp deploiement/lws.htaccess site/.htaccess
           mkdir -p site/.well-known && cp .well-known/assetlinks.json .well-known/security.txt site/.well-known/   # lien site ↔ appli Android (Play) ; contact sécurité
-          python3 deploiement/generer_apercus.py site   # aperçus de partage par événement (jamais bloquant)
           find site -type f | sort
 
+      # Aperçus de partage par événement (site/e/<slug>.html). Jamais bloquant pour un dépôt normal ;
+      # pour le dépôt planifié, rien n'est envoyé si la liste n'a pas pu être lue (sinon le FTP, qui
+      # synchronise aussi les suppressions, effacerait les aperçus en ligne).
+      - name: Aperçus de partage
+        id: apercus
+        run: python3 deploiement/generer_apercus.py site
+
       - name: Envoyer sur LWS (FTP)
+        if: github.event_name != 'schedule' || steps.apercus.outputs.apercus == 'ok'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: 193.203.239.78
