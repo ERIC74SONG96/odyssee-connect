@@ -2458,7 +2458,7 @@
       const fc = C.carte || {};
       L.tileLayer(fc.tuiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: fc.zoomMax || 19, attribution: fc.attribution || '© contributeurs OpenStreetMap' }).addTo(m);
       // Taille recalculée quand la zone change (disposition ordinateur, rotation du téléphone).
-      try { if (window.ResizeObserver) new ResizeObserver(() => m.invalidateSize()).observe(zone); else setTimeout(() => m.invalidateSize(), 300); } catch (x) { /* sans recalcul */ }
+      try { if (carteEtat.ro) carteEtat.ro.disconnect(); if (window.ResizeObserver) { carteEtat.ro = new ResizeObserver(() => { if (carteEtat.leaflet === m) m.invalidateSize(); }); carteEtat.ro.observe(zone); } else setTimeout(() => m.invalidateSize(), 300); } catch (x) { /* sans recalcul */ }
       carteEtat.leaflet = m; carteEtat.calques = L.layerGroup().addTo(m); const coureurs = L.layerGroup().addTo(m);
       const tr = course ? (window.ODC_TRACES || {})['10'] : null;
       if (tr) {
