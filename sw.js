@@ -18,6 +18,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // la base de données passe toujours par le réseau
+  if (url.pathname.startsWith('/e/')) return; // aperçu de partage (partage.php) : toujours le serveur, jamais mis en cache
   e.respondWith(
     fetch(e.request).then((r) => {
       // Une réponse d'erreur (403 d'un filtre réseau, 404, 5xx) n'est jamais mise en cache :
