@@ -37,6 +37,10 @@ jobs:
           [ -d parcours ] && cp -r parcours site/ || true
           mkdir -p site/outils && cp outils/*.html site/outils/
           cp deploiement/lws.htaccess site/.htaccess
+          # Revue 1 n°93 : la version du cache porte aussi l'empreinte du commit déposé. Un oubli de
+          # changement de numéro ne laisse donc jamais d'anciens fichiers en cache chez les utilisateurs.
+          sed -i -E "s/^const CACHE = 'odc-v([0-9]+)';/const CACHE = 'odc-v\1-${GITHUB_SHA::7}';/" site/sw.js
+          grep -q "^const CACHE = 'odc-v[0-9]*-${GITHUB_SHA::7}';" site/sw.js   # contrôle : empreinte exacte du commit
           mkdir -p site/.well-known && cp .well-known/assetlinks.json .well-known/security.txt site/.well-known/   # lien site ↔ appli Android (Play) ; contact sécurité
           find site -type f | sort
 
