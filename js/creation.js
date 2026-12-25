@@ -94,7 +94,7 @@ window.ODC_CREATION = function (x) {
           <button class="btn" type="submit">Se connecter</button>
         </form>
         ${D.mode !== 'demo' ? '<a class="lien-equipe" href="#motdepasse-oubli">Mot de passe oublié ?</a>' : ''}
-        <span class="note">Pas encore de compte pour votre organisation ? <a href="#partenariat">Demandez-le à L'Odyssée</a>.</span>
+        <span class="note">Pas encore de compte pour votre organisation ? <a href="#partenariat">Demandez-le à l'équipe d'Odyssée Event-Connect</a>.</span>
       </div>`;
   }
 
@@ -172,7 +172,7 @@ window.ODC_CREATION = function (x) {
     const intro = `<div class="carte pile" style="gap:6px"><b>Publiez votre événement sur Odyssée Event-Connect</b>
         <span class="note">Webinaire, conférence, atelier, forum, soirée… La page de l'événement est publiée tout de suite, avec les inscriptions, les billets QR et le pointage à l'entrée.</span></div>`;
     const demande = `<div class="carte pile" style="gap:6px"><b>Votre organisation n'a pas encore d'espace ?</b>
-        <span class="note">Association, école, entreprise, club : L'Odyssée ouvre l'espace de votre organisation et vous remet un accès de responsable.</span>
+        <span class="note">Association, école, entreprise, club : l'équipe d'Odyssée Event-Connect ouvre l'espace de votre organisation et vous remet un accès de responsable.</span>
         <a class="btn contour" href="#partenariat">Demander l'espace de mon organisation</a></div>`;
     if (!c.compte) {
       return `${tete}<div class="pad pile">${intro}
