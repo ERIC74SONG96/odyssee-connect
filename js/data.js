@@ -994,6 +994,7 @@
         const n = Math.max(1, Math.min(parseInt(f.personnes, 10) || 1, 20));
         const actifs = d.participations.filter((p) => p.evenement_id === ev.id && p.statut !== 'annule');
         if (actifs.some((p) => chiffres(p.telephone) === chiffres(f.telephone) && p.prenom.toLowerCase() === String(f.prenom || '').trim().toLowerCase())) throw erreur('Vous êtes déjà inscrit à cet événement');
+        if (actifs.filter((p) => String(p.email || '').trim().toLowerCase() === String(f.email || '').trim().toLowerCase()).length >= 5) throw erreur('Cette adresse e-mail a déjà 5 billets pour cet événement. Pour inscrire plusieurs personnes, indiquez leur nombre dans un seul billet (jusqu’à 20).');   // même règle que la base (053)
         if (ev.places && actifs.reduce((a, p) => a + p.personnes, 0) + n > ev.places) throw erreur('Il ne reste plus assez de places');
         const p = { id: uid(), reference: reference('PAR', d.participations), created_at: new Date().toISOString(), evenement_id: ev.id,
           nom: texte(f, 'nom', 80, true), prenom: texte(f, 'prenom', 80, true), telephone: texte(f, 'telephone', 20, true), email: texte(f, 'email', 120, false),

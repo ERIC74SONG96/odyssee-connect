@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 14 (25/12, odc-v100, migration 053)
+- Journal Odyris : création et suppression des comptes publics notées (identifiant seulement, jamais l'adresse) (revue 2 n°83).
+- Au plus 5 billets actifs par adresse e-mail et par événement ; un groupe s'inscrit avec un seul billet (jusqu'à 20 personnes) (revue 2 n°86).
+
 ### Lot 13 (25/12, odc-v99)
 - Carte des événements sur ordinateur : la carte reste visible à gauche, la liste défile à droite (revue 1 n°35, revue 2 n°64).
 - Repères de la carte utilisables au clavier et nommés pour les lecteurs d'écran, avec un lien « Voir l'événement » dans la bulle (revue 1 n°67) ; focus clavier visible partout (revue 2 n°66).
