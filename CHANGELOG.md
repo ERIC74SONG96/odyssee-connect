@@ -8,6 +8,13 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 15 (25/12, odc-v101)
+- Barre de recherche de l'ordinateur : suggestions (événements à venir, villes, organisations) (revue 1 n°40).
+- Carrousel « À la une » : points de position (revue 1 n°47).
+- Un seul nom pour l'espace personnel, « Mon profil » (revue 1 n°31 et n°56).
+- Bénévolat : choix « Tous les événements » qui n'est plus coupé (revue 2 n°53).
+- Carte : nom des repères pour les lecteurs d'écran posé correctement.
+
 ### Lot 14 (25/12, odc-v100, migration 053)
 - Journal Odyris : création et suppression des comptes publics notées (identifiant seulement, jamais l'adresse) (revue 2 n°83).
 - Au plus 5 billets actifs par adresse e-mail et par événement ; un groupe s'inscrit avec un seul billet (jusqu'à 20 personnes) (revue 2 n°86).
