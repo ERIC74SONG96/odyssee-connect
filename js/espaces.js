@@ -131,7 +131,7 @@ window.ODC_ESPACES = function (x) {
     }
     return `${entete(esp.titre, 'accueil', org.nom)}
       <section class="esp-hero">
-        ${esp.logo_url || org.logo_url ? `<img class="esp-logo" src="${esc(esp.logo_url || org.logo_url)}" alt="">` : ''}
+        ${(window.ODC_IMG_SURE || ((x) => x))(esp.logo_url || org.logo_url) ? `<img class="esp-logo" src="${esc((window.ODC_IMG_SURE || ((x) => x))(esp.logo_url || org.logo_url))}" alt="">` : ''}
         <span class="esp-org">${esc(org.nom)}</span>
         <h2>${esc(esp.titre)}</h2>
         ${esp.resume ? `<p>${esc(esp.resume)}</p>` : ''}

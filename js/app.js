@@ -12,6 +12,16 @@
   // Outils
   // ---------------------------------------------------------------
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Audit S13 : images d'événement ou d'organisation acceptées seulement depuis l'application ou le
+  // stockage de la base (pas d'image d'un autre site qui verrait l'adresse IP des visiteurs).
+  const imgSure = (u) => {
+    const v = String(u || '').trim(); if (!v) return '';
+    if (/^images\/[A-Za-z0-9/_.%-]+$/.test(v) && v.indexOf('..') < 0) return v;
+    const base = ((window.ODC_CONFIG || {}).supabaseUrl || '').replace(/\/$/, '');
+    const ok = [location.origin + '/', 'https://inscription.odyssee-env.com/', base ? base + '/storage/v1/object/public/' : null].filter(Boolean);
+    return /^https:\/\/[^\s"'<>]+$/.test(v) && ok.some((o) => v.startsWith(o)) ? v : '';
+  };
+  window.ODC_IMG_SURE = imgSure;
   // Lien venu des données (organisateur, base) : seule une adresse https:// bien formée est acceptée.
   // esc() empêche l'injection HTML mais pas un « javascript: » ; on remplace tout autre protocole par « # ».
   const lienSur = (u) => {
@@ -396,7 +406,7 @@
     const dixKm = `<a class="une-carte" href="#course"><img src="images/coureurs.webp" alt="" loading="lazy"><span class="une-voile"></span>
         <span class="une-txt"><b>10 KM de Yaoundé 2027</b><span>${esc(C.evenement.dateTexte)} · Yaoundé</span><em>L'Odyssée de l'environnement</em></span></a>`;
     return dixKm + evs.map((e) => {
-      const img = e.image || HEROS[e.slug] || null;
+      const img = imgSure(e.image) || HEROS[e.slug] || null;
       return `<a class="une-carte" ${lienEv(e)}>${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="une-fond" style="background:${esc(e.couleur || 'var(--vert)')}"></span>`}<span class="une-voile"></span>
         <span class="une-txt"><b>${esc(e.titre)}</b><span>${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span><em>${esc(orgEv(e))}</em></span></a>`;
     }).join('');
@@ -1395,7 +1405,7 @@
   const BANNIERES = { course: ['#0b4d2c', '#f7c51e'], hackathon: ['#1d4f80', '#f7c51e'], forum: ['#5b3f99', '#f7c51e'], atelier: ['#0b4d2c', '#fdf1c4'],
     collecte: ['#0b4d2c', '#f7c51e'], reboisement: ['#2f7a46', '#e7f3dc'], recyclage: ['#1f6b5a', '#dcf0ec'], sensibilisation: ['#7a5b00', '#fdf1c4'], autre: ['#0b4d2c', '#e3f1e6'] };
   function visuelEv(e, cls) {
-    if (e.image) return `<img class="${cls}" src="${esc(e.image)}" alt="" loading="lazy">`;
+    if (imgSure(e.image)) return `<img class="${cls}" src="${esc(imgSure(e.image))}" alt="" loading="lazy">`;
     if (e.slug && HEROS[e.slug]) return `<img class="${cls}" src="${esc(HEROS[e.slug])}" alt="" loading="lazy">`;
     if (e.type === 'course') return `<img class="${cls}" src="images/hero-accueil.webp" alt="" loading="lazy">`;
     const [fond, clair] = BANNIERES[e.type] || BANNIERES.autre;
@@ -1863,7 +1873,7 @@
         accueil: () => {
           // Page d'un événement (maquette 24/12) : fil d'Ariane, titre, affiche + partage à gauche,
           // informations à droite, barre d'inscription en bas. Uniquement des données réelles.
-          const affiche = e.image || HEROS[e.slug];
+          const affiche = imgSure(e.image) || HEROS[e.slug];
           // Heure : celle du texte de date (« … · 20h00 ») si elle y est, sinon heure_debut ; jamais inventée.
           const [jour, heureTexte] = String(quand(e)).split(' · ');
           const hd = /^(\d{2}):(\d{2})/.exec(e.heure_debut || '');
@@ -1902,7 +1912,7 @@
                 ${partage}
               </div>
               <div class="ev2-droite">
-                <span class="ev2-org">${e.logo_url && /^(https:\/\/|images\/)/.test(e.logo_url) ? `<img class="ev2-avatar" src="${esc(e.logo_url)}" alt="" width="28" height="28">` : `<span class="ev2-avatar ev2-initiale" aria-hidden="true">${esc(org.replace(/^L'/, '').charAt(0).toUpperCase())}</span>`}Organisé par <b>${esc(org)}</b></span>
+                <span class="ev2-org">${imgSure(e.logo_url) ? `<img class="ev2-avatar" src="${esc(imgSure(e.logo_url))}" alt="" width="28" height="28">` : `<span class="ev2-avatar ev2-initiale" aria-hidden="true">${esc(org.replace(/^L'/, '').charAt(0).toUpperCase())}</span>`}Organisé par <b>${esc(org)}</b></span>
                 <div class="ev2-infos">
                   <div class="carte ev2-info"><span class="ico">${I.cal}</span><span><b>${esc(jour || quand(e))}</b>${heure ? `<small>${/^(à partir|dès|de )/i.test(heure) ? esc(heure.charAt(0).toUpperCase() + heure.slice(1)) : 'Dès ' + esc(heure)}</small>` : ''}</span></div>
                   ${e.lieu || e.ville ? `<div class="carte ev2-info"><span class="ico">${I.lieu}</span><span><b>${esc(lieuComplet(e))}</b>${lienCarte ? `<a href="${esc(lienCarte)}" target="_blank" rel="noopener">Voir sur la carte</a>` : ''}</span></div>` : ''}

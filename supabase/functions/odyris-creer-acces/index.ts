@@ -12,10 +12,12 @@
 // L'inscription publique reste désactivée : seul cet appel (admin + MFA) crée
 // des comptes. Le compte est créé déjà confirmé. Action journalisée.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 
 const CORS = {
-  'Access-Control-Allow-Origin': '*',
+  // Audit S9 : seul le site qui appelle cette fonction est autorisé (plus « * »).
+  'Access-Control-Allow-Origin': Deno.env.get('ORIGINE_AUTORISEE') || 'https://odyris.odyssee-env.com',
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };

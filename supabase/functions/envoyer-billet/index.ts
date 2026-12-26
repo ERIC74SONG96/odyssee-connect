@@ -11,11 +11,13 @@
 //  - envoi par l'API Resend (secret RESEND_API_KEY), expéditeur fixé ici (secret BILLET_FROM possible) ;
 //  - le jeton n'est ni journalisé ni renvoyé ; seul le lien envoyé à la personne le contient.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import QRCode from 'npm:qrcode@1.5.4';
 
 const CORS = {
-  'Access-Control-Allow-Origin': '*',
+  // Audit S9 : seul le site qui appelle cette fonction est autorisé (plus « * »).
+  'Access-Control-Allow-Origin': Deno.env.get('ORIGINE_AUTORISEE') || 'https://inscription.odyssee-env.com',
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
