@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
   // 3) Organisation de l'événement
   const { data: ev, error: evErr } = await admin.from('evenements').select('id, titre, organisation_id').eq('id', evenementId).maybeSingle();
   if (evErr || !ev) return json({ ok: false, error: 'Événement introuvable' });
-  if (!ev.organisation_id) return json({ ok: false, error: "Cet événement appartient à L'Odyssée : son équipe se gère dans Odyris." });
+  if (!ev.organisation_id) return json({ ok: false, error: "Cet événement n'est rattaché à aucune organisation : son équipe se gère dans Odyris." });
   const { data: org } = await admin.from('organisations').select('id, nom, statut').eq('id', ev.organisation_id).maybeSingle();
   if (!org || org.statut !== 'active') return json({ ok: false, error: 'Organisation introuvable ou suspendue' });
 
