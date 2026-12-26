@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
   // 4) Réservation atomique d'une place (3 au plus par invitation), puis création NON confirmée
   const { data: place, error: pErr } = await admin.rpc('_reserver_creation_compte', { p_jeton: jeton, p_email: email });
   if (pErr) { console.error('invitation-creer-compte: réservation', pErr.message); return json({ ok: false, error: 'Vérification impossible : réessayez' }); }
-  if (!place) return json({ ok: false, error: "Trop de comptes créés avec ce lien (ou lien plus valable) : demandez un nouveau lien à L'Odyssée." });
+  if (!place) return json({ ok: false, error: "Trop de comptes créés avec ce lien (ou lien plus valable) : demandez un nouveau lien à la personne qui vous a invité." });
   const { data: c, error: cErr } = await admin.auth.admin.createUser({ email, password, email_confirm: false });
   if (cErr || !c?.user?.id) {
     console.error('invitation-creer-compte: createUser', cErr?.message);
