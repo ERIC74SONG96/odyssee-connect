@@ -1352,8 +1352,9 @@
   // Lien court /e/<slug> sur l'hôte public : page d'aperçu générée au dépôt (deploiement/generer_apercus.py)
   // avec le titre, la date et l'affiche de l'événement pour WhatsApp et les réseaux (revue 1 n°100) ;
   // sans page (événement tout récent), le serveur renvoie vers #event/<slug>. partageCourt: false le coupe.
+  // Lien court choisi par l'organisateur (migration 056), sinon le nom de l'événement.
   const lienPublicEv = (e) => (C.partageCourt !== false && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
-    ? location.origin + '/e/' + e.slug : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
+    ? location.origin + '/e/' + (/^[a-z0-9]{3,20}$/.test(e.raccourci || '') ? e.raccourci : e.slug) : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
   function texteInvitation(e) {
     const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
     return `${e.titre}\n${quand(e)}${lieu ? '\n' + lieu : ''}\n${e.inscription === 'participation' ? 'Inscription gratuite et pass QR' : 'Toutes les infos'} sur Odyssée Event-Connect : ${lienPublicEv(e)}`;
@@ -3398,6 +3399,11 @@
       const morceaux = h.slice(6).split('/');
       let slug = morceaux[0] || ''; try { slug = decodeURIComponent(slug); } catch (e) { /* lien abîmé */ }
       S.evOnglet = EV_ONGLETS.includes(morceaux[1]) ? morceaux[1] : 'accueil';
+      const evRaccourci = (S.evs || []).find((e) => e.raccourci && e.raccourci === slug && !(S.evs || []).some((x) => x.slug === slug));
+      if (evRaccourci) {   // lien court (056) arrivé avant que sa page d'aperçu existe : on remet le nom de l'événement
+        history.replaceState(null, '', location.pathname + '#event/' + encodeURIComponent(evRaccourci.slug) + (morceaux[1] ? '/' + morceaux[1] : ''));
+        slug = evRaccourci.slug;
+      }
       const ev = (S.evs || []).find((e) => e.slug === slug);
       if (ev && ev.mini_app && ESP) {                  // espace multi-activités : couleurs de l'espace ou de son organisation
         const esp = S.espace && S.espace.slug === ev.slug ? S.espace : null;
