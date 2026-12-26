@@ -8,6 +8,15 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Lot 17 (26/12, odc-v106, migrations 057 et 058)
+- Brussels Green Hackathon : vraie photo du Cinquantenaire (François Genon / Unsplash, celle de l'affiche) en fond de la page et sur les cartes, sous un voile vert, avec le crédit photo.
+- Quiz : la liste publique ne contient plus les bonnes réponses ; chaque réponse est corrigée par le serveur après le choix (revue 1 n°79).
+- Boutique : les articles d'une précommande sont reconstruits côté serveur (identifiant, quantité, taille), rien d'autre n'est gardé (revue 1 n°78).
+- Erreurs de l'application relevées sans donnée personnelle et visibles par les administrateurs dans Odyris, page Journal (revue 1 n°96).
+- Contraste : la couleur principale d'une organisation est assombrie si le texte blanc devient peu lisible ; les chiffres du compte à rebours utilisent une version lisible de la couleur d'accent (revue 1 n°69).
+- Page d'un événement : un seul bouton « Mon visuel » (il apparaissait deux fois).
+- Test de la suppression d'un événement (billets, liens aux comptes, pointages ; revue 2 n°90).
+
 ### Liens courts (26/12, odc-v105, migration 056)
 - L'organisateur choisit un lien court pour son événement (Espace organisateur → Espace → « Lien court à partager ») : `inscription.odyssee-env.com/e/cmci27`. 3 à 20 lettres minuscules ou chiffres, unique, mots réservés refusés ; l'ancien lien reste valable.
 - Le bouton Partager utilise le lien court quand il existe ; la page d'aperçu (WhatsApp, Facebook) est générée sous ce lien au passage horaire suivant ; avant cela, le lien ouvre quand même l'événement.

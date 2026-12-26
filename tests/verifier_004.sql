@@ -218,7 +218,7 @@ begin
        'consulter_inscription','contenus_publics','creer_benevole','creer_candidature','creer_commande','creer_don',
        'creer_billet','creer_inscription','creer_participation','creer_participation_activite','declarer_don','declarer_paiement','est_staff','est_admin','lien_visio_participant','apercu_invitation_equipe','billet_public',
        'espace_public','est_membre_org','etat_public','evenements_publics','fil_public','groupes_publics','impact_public','partager_position',
-       'points_publics','positions_publiques','resultats_publics','signaler','suivi_etat');
+       'points_publics','positions_publiques','resultats_publics','signaler','suivi_etat','verifier_reponse_quiz','signaler_erreur');
   if f is not null then raise exception 'ÉCHEC : fonctions exécutables par anon hors liste blanche : %', f; end if;
 end $t$;
 
