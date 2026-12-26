@@ -40,7 +40,7 @@ returns void language plpgsql volatile security definer set search_path = public
 declare v_msg text := public._masquer_erreur(p ->> 'message', 300);
         v_src text := public._masquer_erreur(regexp_replace(coalesce(p ->> 'source', ''), '[?#].*$', ''), 200);
         v_page text := public._masquer_erreur(regexp_replace(coalesce(p ->> 'page', ''), '[?=&].*$', ''), 80);
-        v_ver text := public._masquer_erreur(p ->> 'version', 40);
+        v_ver text := nullif(left(regexp_replace(coalesce(p ->> 'version', ''), '[^a-z0-9.-]', '', 'g'), 40), '');   -- ex. odc-v106-4176230
         v_nav text := public._masquer_erreur(p ->> 'navigateur', 120);
 begin
   if v_msg is null then return; end if;

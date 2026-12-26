@@ -8,8 +8,8 @@ update public.staff set role = 'agent' where user_id = '00000000-0000-0000-0000-
 delete from public.erreurs_application;
 set local role anon;
 do $t$ begin
-  perform public.signaler_erreur('{"message":"TypeError: x de jean@exemple.be au +32 470 12 34 56","source":"https://inscription.odyssee-env.com/js/app.js?v=1:12:5","page":"event/soiree?jeton=abc","version":"odc-v106"}');
-  perform public.signaler_erreur('{"message":"TypeError: x de jean@exemple.be au +32 470 12 34 56","source":"https://inscription.odyssee-env.com/js/app.js?v=1:12:5","page":"event/soiree","version":"odc-v106"}');
+  perform public.signaler_erreur('{"message":"TypeError: x de jean@exemple.be au +32 470 12 34 56","source":"https://inscription.odyssee-env.com/js/app.js?v=1:12:5","page":"event/soiree?jeton=abc","version":"odc-v106-4176230"}');
+  perform public.signaler_erreur('{"message":"TypeError: x de jean@exemple.be au +32 470 12 34 56","source":"https://inscription.odyssee-env.com/js/app.js?v=1:12:5","page":"event/soiree","version":"odc-v106-4176230"}');
   perform public.signaler_erreur('{"message":"   "}');
   begin perform count(*) from public.erreurs_application; raise exception 'ÉCHEC : table lisible par anon';
   exception when others then if sqlerrm like 'ÉCHEC%' then raise; end if; end;
@@ -22,6 +22,7 @@ do $t$ declare r record; begin
   select * into r from public.erreurs_application;
   if r.nombre <> 2 then raise exception 'ÉCHEC : compteur (%)', r.nombre; end if;
   if r.message like '%jean@%' or r.message like '%470%' then raise exception 'ÉCHEC : données personnelles gardées (%)', r.message; end if;
+  if r.version <> 'odc-v106-4176230' then raise exception 'ÉCHEC : version abîmée (%)', r.version; end if;
   if r.source like '%?%' or r.page like '%jeton%' then raise exception 'ÉCHEC : paramètres gardés (% / %)', r.source, r.page; end if;
 end $t$;
 set local role authenticated;
