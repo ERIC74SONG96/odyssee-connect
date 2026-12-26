@@ -27,7 +27,7 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (épinglé, audit S5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 (épinglé, audit S5)
       - name: Garder seulement les fichiers de l'appli
         run: mkdir _site && cp -r index.html manifest.webmanifest sw.js css js images icons fonts parcours outils _site/
       - uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4 (épinglé, audit S5)
@@ -41,7 +41,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (épinglé, audit S5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 (épinglé, audit S5)
       - name: Garder seulement les fichiers de l'appli
         if: github.event.action != 'closed'
         run: mkdir _site && cp -r index.html manifest.webmanifest sw.js css js images icons fonts parcours outils _site/
