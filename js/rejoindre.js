@@ -87,7 +87,7 @@ window.ODC_REJOINDRE = function (x) {
         <form data-form="${creer ? 'rej-creer' : 'rej-connexion'}" class="carte" novalidate>
           <b>${creer ? 'Créer mon compte' : 'Me connecter'}</b>
           <label class="champ">E-mail<input name="email" type="email" required autocomplete="username" maxlength="254"></label>
-          <label class="champ">Mot de passe${creer ? ' <small>8 caractères minimum</small>' : ''}<input name="mdp" type="password" required minlength="${creer ? 8 : 1}" maxlength="72" autocomplete="${creer ? 'new-password' : 'current-password'}"></label>
+          <label class="champ">Mot de passe${creer ? ' <small>12 caractères, avec lettres et chiffres</small>' : ''}<input name="mdp" type="password" required minlength="${creer ? 8 : 1}" maxlength="72" autocomplete="${creer ? 'new-password' : 'current-password'}"></label>
           ${creer ? '<label class="champ">Confirmer le mot de passe<input name="mdp2" type="password" required maxlength="72" autocomplete="new-password"></label>' : ''}
           <p class="erreur" role="alert">${r.erreur ? esc(r.erreur) : ''}</p>
           <button class="btn j" type="submit">${creer ? 'Créer mon compte' : 'Se connecter et rejoindre'}</button>
@@ -109,7 +109,7 @@ window.ODC_REJOINDRE = function (x) {
     const email = String(v.email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return echec("L'adresse e-mail n'est pas valide."), true;
     if (type === 'rej-creer') {
-      if (String(v.mdp).length < 8) return echec('Mot de passe : 8 caractères minimum.'), true;
+      if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(String(v.mdp))) return echec('Mot de passe : 12 caractères minimum, avec lettres et chiffres.'), true;
       if (v.mdp !== v.mdp2) return echec('Les deux mots de passe sont différents.'), true;
       let res;
       try { res = await D.creerCompteInvite(email, v.mdp, r.jeton); }

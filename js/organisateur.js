@@ -531,7 +531,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     else if (!t) contenu = '<p class="vide">Chargement…</p>';
     else contenu = { tableau: () => (enLigne(t) ? carteVisio(o) : '') + tableau(e, t), inscrits: () => inscrits(o), programme: () => programme(e, t, o), espace: () => espace(t), equipe: () => equipe(o) }[S.orgOnglet]();
     return `${entete('Espace organisateur', retourEv(e), e.titre)}
-      <div class="pad pile">
+      <div class="pad pile org-espace">
         <span class="note">Connecté comme ${esc({ owner: 'responsable', admin: 'administrateur', lecteur: 'lecteur', staff: "équipe Odyssée Event-Connect" }[o.role] || o.role)}</span>
         ${segments('orgOnglet', onglets)}
         ${contenu}

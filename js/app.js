@@ -12,6 +12,16 @@
   // Outils
   // ---------------------------------------------------------------
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Audit S13 : images d'événement ou d'organisation acceptées seulement depuis l'application ou le
+  // stockage de la base (pas d'image d'un autre site qui verrait l'adresse IP des visiteurs).
+  const imgSure = (u) => {
+    const v = String(u || '').trim(); if (!v) return '';
+    if (/^images\/[A-Za-z0-9/_.%-]+$/.test(v) && v.indexOf('..') < 0) return v;
+    const base = ((window.ODC_CONFIG || {}).supabaseUrl || '').replace(/\/$/, '');
+    const ok = [location.origin + '/', 'https://inscription.odyssee-env.com/', base ? base + '/storage/v1/object/public/' : null].filter(Boolean);
+    return /^https:\/\/[^\s"'<>]+$/.test(v) && ok.some((o) => v.startsWith(o)) ? v : '';
+  };
+  window.ODC_IMG_SURE = imgSure;
   // Lien venu des données (organisateur, base) : seule une adresse https:// bien formée est acceptée.
   // esc() empêche l'injection HTML mais pas un « javascript: » ; on remplace tout autre protocole par « # ».
   const lienSur = (u) => {
@@ -396,7 +406,7 @@
     const dixKm = `<a class="une-carte" href="#course"><img src="images/coureurs.webp" alt="" loading="lazy"><span class="une-voile"></span>
         <span class="une-txt"><b>10 KM de Yaoundé 2027</b><span>${esc(C.evenement.dateTexte)} · Yaoundé</span><em>L'Odyssée de l'environnement</em></span></a>`;
     return dixKm + evs.map((e) => {
-      const img = e.image || HEROS[e.slug] || null;
+      const img = imgSure(e.image) || HEROS[e.slug] || null;
       return `<a class="une-carte" ${lienEv(e)}>${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="une-fond" style="background:${esc(e.couleur || 'var(--vert)')}"></span>`}<span class="une-voile"></span>
         <span class="une-txt"><b>${esc(e.titre)}</b><span>${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span><em>${esc(orgEv(e))}</em></span></a>`;
     }).join('');
@@ -471,9 +481,9 @@
     <section class="ouverture">
       <div class="ouv-haut">
         <svg class="ouv-logo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="none" stroke="#f7c51e" stroke-width="4"/><circle cx="60" cy="60" r="48" fill="#f7c51e"/><path d="M36 84c0-30 21-46 49-49-3 30-21 49-49 49z" fill="#0b4d2c"/><path d="M42 78l34-34" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
-        <h1><span>L'ODYSSÉE</span><small>DE L'ENVIRONNEMENT</small></h1>
+        <h1><span>ODYSSÉE</span><small>EVENT-CONNECT</small></h1>
         <svg class="ouv-trait" viewBox="0 0 220 24" aria-hidden="true"><path d="M6 18 C70 2 150 0 214 8" fill="none" stroke="#f7c51e" stroke-width="5" stroke-linecap="round"/></svg>
-        <p class="ouv-slogan">Ensemble, agissons<br>pour un avenir durable.</p>
+        <p class="ouv-slogan">Vos événements, inscriptions<br>et billets QR, partout dans le monde.</p>
       </div>
       <svg class="ouv-paysage" viewBox="0 0 390 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <g fill="#2f7a46" opacity=".55"><rect x="196" y="58" width="18" height="70"/><rect x="218" y="38" width="22" height="90"/><rect x="244" y="66" width="16" height="62"/><rect x="264" y="48" width="20" height="80"/><rect x="288" y="72" width="14" height="56"/><rect x="306" y="56" width="18" height="72"/></g>
@@ -505,7 +515,7 @@
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name" value="${esc(P.prenom || '')}"></label>
         <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc(P.nom || '')}"></label></div>
         <label class="champ">E-mail<input name="email" required type="email" maxlength="120" autocomplete="email"></label>
-        <label class="champ">Mot de passe <small>8 caractères au moins</small><input name="mdp" required type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
+        <label class="champ">Mot de passe <small>12 caractères, avec lettres et chiffres</small><input name="mdp" required type="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
         <label class="champ">Téléphone <small>avec l'indicatif du pays</small><input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …" value="${esc(P.telephone || '')}"></label>
         <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…" value="${esc(P.ville || '')}"></label>
         <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte qu'Odyssée Event-Connect garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org). <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
@@ -1395,7 +1405,7 @@
   const BANNIERES = { course: ['#0b4d2c', '#f7c51e'], hackathon: ['#1d4f80', '#f7c51e'], forum: ['#5b3f99', '#f7c51e'], atelier: ['#0b4d2c', '#fdf1c4'],
     collecte: ['#0b4d2c', '#f7c51e'], reboisement: ['#2f7a46', '#e7f3dc'], recyclage: ['#1f6b5a', '#dcf0ec'], sensibilisation: ['#7a5b00', '#fdf1c4'], autre: ['#0b4d2c', '#e3f1e6'] };
   function visuelEv(e, cls) {
-    if (e.image) return `<img class="${cls}" src="${esc(e.image)}" alt="" loading="lazy">`;
+    if (imgSure(e.image)) return `<img class="${cls}" src="${esc(imgSure(e.image))}" alt="" loading="lazy">`;
     if (e.slug && HEROS[e.slug]) return `<img class="${cls}" src="${esc(HEROS[e.slug])}" alt="" loading="lazy">`;
     if (e.type === 'course') return `<img class="${cls}" src="images/hero-accueil.webp" alt="" loading="lazy">`;
     const [fond, clair] = BANNIERES[e.type] || BANNIERES.autre;
@@ -1502,7 +1512,10 @@
   function exResultats() {
     if (!S.evs) return '<p class="vide">Chargement…</p>';
     const l = exFiltrer();
-    return `<p class="ex-compte">${l.length} événement${l.length > 1 ? 's' : ''}</p>${l.length ? `<div class="ex-grille">${l.map(exCarte).join('')}</div>`
+    // 24 cartes à la fois, puis « Voir plus » (revue 2 n°63) : la page reste légère avec des centaines d'événements.
+    const n = Math.max(24, S.exNb || 24), vus = l.slice(0, n);
+    return `<p class="ex-compte">${l.length} événement${l.length > 1 ? 's' : ''}</p>${l.length ? `<div class="ex-grille">${vus.map(exCarte).join('')}</div>
+      ${l.length > n ? `<button class="btn contour ex-plus" type="button" data-action="ex-plus">Voir plus d'événements (${l.length - n} autres)</button>` : ''}`
       : '<p class="vide">Aucun événement ne correspond. Essayez une autre ville ou une autre période.</p>'}`;
   }
   V.explorer = () => {
@@ -1860,7 +1873,7 @@
         accueil: () => {
           // Page d'un événement (maquette 24/12) : fil d'Ariane, titre, affiche + partage à gauche,
           // informations à droite, barre d'inscription en bas. Uniquement des données réelles.
-          const affiche = e.image || HEROS[e.slug];
+          const affiche = imgSure(e.image) || HEROS[e.slug];
           // Heure : celle du texte de date (« … · 20h00 ») si elle y est, sinon heure_debut ; jamais inventée.
           const [jour, heureTexte] = String(quand(e)).split(' · ');
           const hd = /^(\d{2}):(\d{2})/.exec(e.heure_debut || '');
@@ -1899,7 +1912,7 @@
                 ${partage}
               </div>
               <div class="ev2-droite">
-                <span class="ev2-org">${e.logo_url && /^(https:\/\/|images\/)/.test(e.logo_url) ? `<img class="ev2-avatar" src="${esc(e.logo_url)}" alt="" width="28" height="28">` : `<span class="ev2-avatar ev2-initiale" aria-hidden="true">${esc(org.replace(/^L'/, '').charAt(0).toUpperCase())}</span>`}Organisé par <b>${esc(org)}</b></span>
+                <span class="ev2-org">${imgSure(e.logo_url) ? `<img class="ev2-avatar" src="${esc(imgSure(e.logo_url))}" alt="" width="28" height="28">` : `<span class="ev2-avatar ev2-initiale" aria-hidden="true">${esc(org.replace(/^L'/, '').charAt(0).toUpperCase())}</span>`}Organisé par <b>${esc(org)}</b></span>
                 <div class="ev2-infos">
                   <div class="carte ev2-info"><span class="ico">${I.cal}</span><span><b>${esc(jour || quand(e))}</b>${heure ? `<small>${/^(à partir|dès|de )/i.test(heure) ? esc(heure.charAt(0).toUpperCase() + heure.slice(1)) : 'Dès ' + esc(heure)}</small>` : ''}</span></div>
                   ${e.lieu || e.ville ? `<div class="carte ev2-info"><span class="ico">${I.lieu}</span><span><b>${esc(lieuComplet(e))}</b>${lienCarte ? `<a href="${esc(lienCarte)}" target="_blank" rel="noopener">Voir sur la carte</a>` : ''}</span></div>` : ''}
@@ -2285,8 +2298,8 @@
       ${D.changerMotDePasse ? `<details class="carte"><summary><b>Changer mon mot de passe</b></summary>
         <form data-form="mon-mdp" class="pile" style="gap:8px;margin-top:8px" novalidate>
           <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
-          <label class="champ">Nouveau mot de passe <small>8 caractères au moins</small><input name="mdp" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
-          <label class="champ">Encore une fois<input name="mdp2" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Nouveau mot de passe <small>12 caractères, avec lettres et chiffres</small><input name="mdp" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Encore une fois<input name="mdp2" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label>
           <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer le mot de passe</button></form></details>` : ''}
       ${D.changerEmail ? `<details class="carte"><summary><b>Changer mon adresse e-mail</b></summary>
         <form data-form="mon-email" class="pile" style="gap:8px;margin-top:8px" novalidate>
@@ -2705,7 +2718,7 @@
         ${liste}
         <form data-form="adm-equipe" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
           <label class="champ">Adresse e-mail<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
-          <label class="champ">Mot de passe <small>8 caractères minimum · facultatif si la personne a déjà un compte</small><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Mot de passe <small>12 caractères, avec lettres et chiffres · facultatif si la personne a déjà un compte</small><input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
           <label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
           <p class="erreur" role="alert"></p>
           <button class="btn petit" type="submit">Ajouter à l'équipe</button>
@@ -3803,6 +3816,7 @@
     else if (a === 'imprimer-billet') { const p = b.closest('.pass-ev'); if (p) { document.querySelectorAll('.pass-a-imprimer').forEach((x) => x.classList.remove('pass-a-imprimer')); p.classList.add('pass-a-imprimer'); window.addEventListener('afterprint', () => p.classList.remove('pass-a-imprimer'), { once: true }); window.print(); } }
     else if (a === 'ajouter-agenda') { const e = S.evContext || (S.evs || []).find((x) => x.id === S.evSel); if (e) telechargerIcs(e); }
     else if (a === 'pt-file-vu') { S.ptFileRefus = []; const z = document.getElementById('pt-file'); if (z) z.innerHTML = htmlFile(); }
+    else if (a === 'ex-plus') { const avant = Math.max(24, S.exNb || 24); S.exNb = avant + 24; const r = document.getElementById('ex-res'); if (r) { r.innerHTML = exResultats(); const c = r.querySelectorAll('.ex-grille > *')[avant]; const f = c && (c.matches('a,button') ? c : c.querySelector('a,button')); if (f) f.focus(); } }
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
@@ -3864,6 +3878,7 @@
     const t = ev.target;
     if (t.dataset.cadre === 'zoom' && S.cadre) { S.cadre.zoom = parseFloat(t.value) || 1; dessinerCadre(); return; }
     if (t.dataset.cadre === 'prenom' && S.cadre) { S.cadre.prenom = t.value.slice(0, 40); dessinerCadre(); return; }
+    if (t.dataset.ex) S.exNb = 24;
     if (t.dataset.ex === 'exQ') { S.exQ = t.value.slice(0, 80); const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
     if (t.dataset.hub === 'q') {
       S.hubQ = t.value.slice(0, 80); S.hubTout = false;
@@ -3956,7 +3971,7 @@
 
   document.addEventListener('change', async (ev) => {
     const t = ev.target;
-    if (t.dataset && ['exVille', 'exType', 'exQuand'].includes(t.dataset.ex)) { S[t.dataset.ex] = t.value; const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
+    if (t.dataset && ['exVille', 'exType', 'exQuand'].includes(t.dataset.ex)) { S[t.dataset.ex] = t.value; S.exNb = 24; const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
     if (t.matches && t.matches('input[data-cadre-photo]') && t.files && t.files[0] && S.cadre) {
       // Lecture locale uniquement : l'image n'est envoyée nulle part.
       // Les photos de téléphone (12 Mpx et plus) sont réduites à 1 600 px : le visuel reste net et la mémoire tient sur les petits téléphones.
@@ -4046,7 +4061,7 @@
         await chargerEquipe(f.dataset.id); return;
       } else if (type === 'adm-equipe') {
         const mdp = String(v.password || '');
-        if (mdp && (mdp.length < 8 || mdp.length > 72)) return echec('Mot de passe : 8 à 72 caractères.');
+        if (mdp && !/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(mdp)) return echec('Mot de passe : 12 à 72 caractères, avec lettres et chiffres.');
         const r = await avecMfa(() => D.creerAccesEquipe({ evenement_id: f.dataset.id, email: String(v.email).trim(), role: v.role, password: mdp || null }));
         toast(r.cree ? 'Compte créé et ajouté à l\'équipe' : 'Compte existant ajouté à l\'équipe (mot de passe inchangé)');
         await chargerEquipe(f.dataset.id); return;
@@ -4128,7 +4143,7 @@
         if (rejets.length) { const e2 = document.querySelector('form[data-form="import-resultats"] .erreur'); if (e2) e2.textContent = 'Lignes ignorées : ' + rejets.slice(0, 8).join(' | '); }
       } else if (type === 'compte-creer') {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");
-        if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
+        if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(String(v.mdp || ''))) return echec('Mot de passe : au moins 12 caractères, avec lettres et chiffres.');
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le (avec l’indicatif du pays).');
         if (!v.consentement) return echec('Cochez la case d’accord pour créer le compte.');
         S.profil = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: (v.telephone || '').trim(), ville: (v.ville || '').trim() };
@@ -4151,7 +4166,7 @@
         await D.enregistrerMonProfil(p); S.profil = Object.assign({}, S.profil || {}, p); stockage.ecrire('odc_profil', S.profil);
         await lireCompte(); toast('Informations enregistrées'); rendre(false);
       } else if (type === 'mon-mdp') {
-        if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
+        if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(String(v.mdp || ''))) return echec('Mot de passe : au moins 12 caractères, avec lettres et chiffres.');
         if (v.mdp !== v.mdp2) return echec('Les deux mots de passe ne sont pas identiques.');
         await D.changerMotDePasse(v.mdp, v.ancien); toast('Mot de passe changé'); f.reset(); f.closest('details').open = false;
       } else if (type === 'mon-email') {
