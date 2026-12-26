@@ -12,7 +12,7 @@ Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull R
 - Odyris : script sorti de la page, politique de contenu sans 'unsafe-inline' pour les scripts (S7).
 - Fonctions serveur : seul le site qui les appelle est autorisé (fin du « * »), bibliothèque épinglée (supabase-js 2.119.2) au lieu d'un CDN en version flottante (S9). À déployer dans Supabase.
 - Actions GitHub épinglées par empreinte de commit, Dependabot pour les mises à jour (S5).
-- Consultation d'une inscription : 10 essais infructueux par numéro et par heure (S12).
+- Consultation d'une inscription : 10 essais infructueux par numéro et par heure, sans plafond global qui bloquerait tout le monde (S12).
 - Images d'événement et d'organisation : seulement depuis l'application ou le stockage de la base (S13).
 
 ### Sécurité, phase 1 (26/12, odc-v103, migration 054) — audit « Audit_securite_plateforme_2026-12 »

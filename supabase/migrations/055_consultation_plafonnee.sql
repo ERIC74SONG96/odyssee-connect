@@ -4,9 +4,9 @@
 -- consulter_inscription(référence, téléphone) n'avait aucune limite d'essais : une personne
 -- qui connaît un numéro pouvait tenter des références à volonté. Désormais :
 --   - au plus 10 essais infructueux par numéro et par heure ;
---   - au plus 2 000 essais infructueux par heure au total ;
 --   - seuls les essais infructueux sont notés (empreinte du numéro, jamais le numéro lui-même),
---     et effacés après 24 h.
+--     et effacés après 24 h (table lisible par personne, pas même l'équipe).
+--   Pas de plafond global : il permettrait à un tiers de bloquer la consultation pour tout le monde.
 -- Même signature et même résultat qu'en 005. Non destructif, relançable.
 -- =====================================================================
 
@@ -28,8 +28,9 @@ language plpgsql volatile security definer set search_path = public, pg_temp as 
 declare v_h text := md5('odc-consultation|' || coalesce(public._chiffres(p_telephone), ''));
         v_n integer;
 begin
-  if (select count(*) from public.tentatives_consultation t where t.tel_hash = v_h and t.le > now() - interval '1 hour') >= 10
-     or (select count(*) from public.tentatives_consultation t where t.le > now() - interval '1 hour') >= 2000 then
+  -- un seul essai à la fois par numéro : des envois simultanés ne dépassent pas le plafond
+  perform pg_advisory_xact_lock(hashtext('consultation-' || v_h));
+  if (select count(*) from public.tentatives_consultation t where t.tel_hash = v_h and t.le > now() - interval '1 hour') >= 10 then
     raise exception 'Trop d''essais : réessayez dans une heure ou contactez l''organisation.';
   end if;
   return query
