@@ -124,6 +124,12 @@ def main():
         # Tout le lot est préparé en mémoire, puis écrit d'un coup dans site/e/ (le dépôt FTP ne part qu'après).
         pages = {ev["slug"]: page(ev, base) for ev in liste
                  if isinstance(ev, dict) and RX_SLUG.match(str(ev.get("slug") or ""))}
+        # Liens courts (migration 056) : même page sous /e/<raccourci> ; un nom d'événement
+        # (slug) garde toujours la priorité en cas d'égalité.
+        for ev in liste:
+            r = str((ev or {}).get("raccourci") or "") if isinstance(ev, dict) else ""
+            if re.match(r"^[a-z0-9]{3,20}$", r) and r not in pages and RX_SLUG.match(str(ev.get("slug") or "")):
+                pages[r] = page(ev, base)
         dossier = sortie / "e"; dossier.mkdir(parents=True, exist_ok=True)
         for slug, contenu in pages.items():
             (dossier / f"{slug}.html").write_text(contenu, encoding="utf-8")

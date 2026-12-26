@@ -8,6 +8,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Liens courts (26/12, odc-v105, migration 056)
+- L'organisateur choisit un lien court pour son événement (Espace organisateur → Espace → « Lien court à partager ») : `inscription.odyssee-env.com/e/cmci27`. 3 à 20 lettres minuscules ou chiffres, unique, mots réservés refusés ; l'ancien lien reste valable.
+- Le bouton Partager utilise le lien court quand il existe ; la page d'aperçu (WhatsApp, Facebook) est générée sous ce lien au passage horaire suivant ; avant cela, le lien ouvre quand même l'événement.
+
 ### Sécurité, phase 2 (26/12, odc-v104, migration 055)
 - Odyris : script sorti de la page, politique de contenu sans 'unsafe-inline' pour les scripts (S7).
 - Fonctions serveur : seul le site qui les appelle est autorisé (fin du « * »), bibliothèque épinglée (supabase-js 2.119.2) au lieu d'un CDN en version flottante (S9). À déployer dans Supabase.
