@@ -321,6 +321,7 @@
       orgModifierEspace: (evenement, p) => rpc('org_modifier_espace', { p_evenement: evenement, p }),
       orgModifierEvenement: (evenement, p) => rpc('org_modifier_evenement', { p_evenement: evenement, p }),
       orgModifierLienWhatsapp: (evenement, lien) => rpc('org_modifier_lien_whatsapp', { p_evenement: evenement, p_lien: lien || null }),
+      orgModifierRaccourci: (evenement, r) => rpc('org_modifier_raccourci', { p_evenement: evenement, p_raccourci: r || null }),
       orgDupliquerEvenement: (evenement, p) => rpc('org_dupliquer_evenement', { p_evenement: evenement, p }),
       enregistrerActivite: (p) => rpc('enregistrer_activite', { p }),
       supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
@@ -937,7 +938,7 @@
           couleur: e.couleur || (org(e) && org(e).couleur) || null, couleur_accent: e.couleur_accent || (org(e) && org(e).couleur_accent) || null,
           logo_url: e.logo_url || (org(e) && org(e).logo_url) || null, cadre_phrase: e.cadre_phrase || null, cadre_contact: e.cadre_contact || null,
           organisation_slug: org(e) ? org(e).slug : null, organisation_nom: org(e) ? org(e).nom : null, mini_app: !!(e.modules && e.modules.mini_app),
-          lien_whatsapp: e.modules && RX_WA.test(e.modules.lien_whatsapp || '') ? e.modules.lien_whatsapp : null, inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
+          lien_whatsapp: e.modules && RX_WA.test(e.modules.lien_whatsapp || '') ? e.modules.lien_whatsapp : null, raccourci: e.raccourci || null, inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
           .sort((a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999')));
       },
       groupes: async () => attendre(lire().groupes.filter((g) => g.publie)),
@@ -1150,6 +1151,15 @@
         Object.assign(e, { titre: texte(p, 'titre', 140, true), date_debut: p.date_debut, heure_debut: p.heure_debut || null, lieu: texte(p, 'lieu', 140, false) || e.lieu,
           ville: texte(p, 'ville', 80, false), places, inscriptions_fin: p.inscriptions_fin || null });
         ecrire(); return attendre(null);
+      },
+      orgModifierRaccourci: async (evenement, r) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = (d.evenements || []).find((x) => x.id === evenement);
+        if (!e) throw erreur('Événement introuvable');
+        const v = String(r || '').trim().toLowerCase() || null;
+        if (v && !/^[a-z0-9]{3,20}$/.test(v)) throw erreur('Lien court : 3 à 20 caractères, lettres minuscules et chiffres seulement (sans espace ni accent).');
+        if (v && (d.evenements || []).some((x) => x.id !== evenement && (x.raccourci === v || x.slug === v))) throw erreur('Ce lien court est déjà pris : choisissez-en un autre.');
+        e.raccourci = v; ecrire(); return attendre(v);
       },
       orgModifierLienWhatsapp: async (evenement, lien) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
