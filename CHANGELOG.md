@@ -8,6 +8,14 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Sécurité, phase 1 (26/12, odc-v103, migration 054) — audit « Audit_securite_plateforme_2026-12 »
+- Signalements du fil : plus de masquage automatique par 3 signalements anonymes ; l'équipe décide (S2). Plafonds de signalements et de « j'aime » (S6).
+- Fonctions des dons fermées au public (Fonds retiré) ; commandes plafonnées (S6).
+- Au plus 500 nouveaux billets par événement et par heure (S3).
+- Fichiers commençant par un point refusés sur les deux sites (état du dépôt FTP), outil de mesure retiré du site public (S8).
+- Odyris : apostrophe échappée, supabase-js mis à jour (2.119.2) (S7).
+- Mots de passe : 12 caractères au moins, avec lettres et chiffres, partout (application, Odyris, fonctions serveur) ; même règle dans Supabase (S1).
+
 ### Lot 16 (25/12, odc-v102)
 - Écran d'ouverture neutre : « Odyssée Event-Connect — vos événements, inscriptions et billets QR, partout dans le monde » (au lieu du nom et du slogan de l'association), et mis en page pour l'ordinateur (revue 1 n°33).
 - Trouver un événement : 24 cartes à la fois puis « Voir plus » (revue 2 n°63).

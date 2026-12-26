@@ -106,11 +106,11 @@ def main():
         ok(titre(pg) == "Bienvenue dans l'équipe", "invitation : écran « Bienvenue dans l'équipe » malgré l'adresse effacée")
         ok("orga@exemple.org" in pg.inner_text("body"), "invitation : le compte connecté est affiché")
         f = "form[data-form=mdp-definir]"
-        pg.fill(f + " [name=mdp]", "secret123"); pg.fill(f + " [name=mdp2]", "secret124"); pg.click(f + " button"); pg.wait_for_timeout(300)
+        pg.fill(f + " [name=mdp]", "secret123456"); pg.fill(f + " [name=mdp2]", "secret124567"); pg.click(f + " button"); pg.wait_for_timeout(300)
         ok("identiques" in pg.inner_text(f + " .erreur"), "mots de passe différents refusés")
-        pg.fill(f + " [name=mdp]", "secret123"); pg.fill(f + " [name=mdp2]", "secret123"); pg.click(f + " button")
+        pg.fill(f + " [name=mdp]", "secret123456"); pg.fill(f + " [name=mdp2]", "secret123456"); pg.click(f + " button")
         pg.wait_for_function("document.querySelector('header h1') && document.querySelector('header h1').textContent.includes('enregistré')", timeout=5000)
-        ok("updateUser:secret123" in pg.evaluate("window.__journal"), "updateUser reçoit le mot de passe AVEC une session")
+        ok("updateUser:secret123456" in pg.evaluate("window.__journal"), "updateUser reçoit le mot de passe AVEC une session")
         ok(pg.locator("a[href='#event/soiree-test/organisateur']").count() == 1, "l'événement géré est proposé")
         ok("access_token" not in pg.evaluate("location.href"), "plus aucun jeton dans l'adresse")
         ok(not err, "aucune erreur JS (invitation) " + str(err)); c.close()
@@ -120,7 +120,7 @@ def main():
         pg.wait_for_selector("form[data-form=mdp-definir]", timeout=8000)
         ok("tard@exemple.org" in pg.inner_text("body"), "session tardive : l'écran attend l'événement SIGNED_IN")
         f = "form[data-form=mdp-definir]"
-        pg.fill(f + " [name=mdp]", "nouveau123"); pg.fill(f + " [name=mdp2]", "nouveau123"); pg.click(f + " button")
+        pg.fill(f + " [name=mdp]", "nouveau123456"); pg.fill(f + " [name=mdp2]", "nouveau123456"); pg.click(f + " button")
         pg.wait_for_function("document.querySelector('header h1') && document.querySelector('header h1').textContent.includes('enregistré')", timeout=5000)
         ok("Vos inscriptions et vos billets" in pg.inner_text("body") and pg.locator("main a[href='#profil']").count() >= 1, "compte sans événement (compte personnel, 045) : renvoi vers le profil")
         # compte sans rôle : pas d'accès à l'espace organisateur

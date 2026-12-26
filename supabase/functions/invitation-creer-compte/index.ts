@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   const password = typeof body?.password === 'string' ? body.password : '';
   if (!/^[0-9a-f]{64}$/.test(jeton)) return json({ ok: false, error: "Lien d'invitation invalide" });
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return json({ ok: false, error: 'Adresse e-mail invalide' });
-  if (password.length < 8 || password.length > 72) return json({ ok: false, error: 'Mot de passe : 8 à 72 caractères' });
+  if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(password)) return json({ ok: false, error: 'Mot de passe : 12 à 72 caractères, avec lettres et chiffres' });
 
   const url = Deno.env.get('SUPABASE_URL')!;
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });

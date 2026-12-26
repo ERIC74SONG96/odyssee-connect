@@ -1063,7 +1063,7 @@ def main():
         # Compte personnel : création, inscription à un événement, déconnexion, reconnexion → billet et QR retrouvés
         p14.goto(f"{URL}#compte"); p14.wait_for_timeout(700)
         p14.fill("form[data-form=compte-creer] input[name=prenom]", "Awa"); p14.fill("form[data-form=compte-creer] input[name=nom]", "Compte")
-        p14.fill("form[data-form=compte-creer] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-creer] input[name=mdp]", "motdepasse45")
+        p14.fill("form[data-form=compte-creer] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-creer] input[name=mdp]", "motdepasse4567")
         p14.fill("form[data-form=compte-creer] input[name=telephone]", "+32470555123")
         p14.check("form[data-form=compte-creer] input[name=consentement]"); p14.click("form[data-form=compte-creer] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
         cpt_cree = "awa@exemple.be" in p14.inner_text("main")
@@ -1076,7 +1076,7 @@ def main():
         p14.goto(f"{URL}#profil"); p14.wait_for_timeout(800); p14.click("button[data-action=compte-sortir]"); p14.wait_for_timeout(900)
         vide_apres = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').filter(p=>p.reference==='%s').length" % ref_avant) == 0
         p14.goto(f"{URL}#connexion"); p14.wait_for_timeout(700)
-        p14.fill("form[data-form=compte-connexion] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-connexion] input[name=mdp]", "motdepasse45")
+        p14.fill("form[data-form=compte-connexion] input[name=email]", "awa@exemple.be"); p14.fill("form[data-form=compte-connexion] input[name=mdp]", "motdepasse4567")
         p14.click("form[data-form=compte-connexion] button[type=submit]"); p14.wait_for_url("**#profil", timeout=8000); p14.wait_for_timeout(500)
         retrouve = p14.evaluate("JSON.parse(localStorage.getItem('odc_parts')||'[]').some(p=>p.reference==='%s' && p.jeton && p.jeton.length===64)" % ref_avant)
         # Paramètres du compte : modifier ses informations et son mot de passe
@@ -1084,9 +1084,9 @@ def main():
         p14.fill("form[data-form=mon-profil] input[name=ville]", "Liège"); p14.click("form[data-form=mon-profil] button[type=submit]"); p14.wait_for_timeout(900)
         ville_ok = p14.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); return ((d.comptes || {})['awa@exemple.be'] || {}).profil?.ville; })()") == "Liège"
         p14.evaluate("document.querySelector('form[data-form=mon-mdp]').closest('details').open = true")
-        p14.fill("form[data-form=mon-mdp] input[name=ancien]", "motdepasse45"); p14.fill("form[data-form=mon-mdp] input[name=mdp]", "nouveau4567"); p14.fill("form[data-form=mon-mdp] input[name=mdp2]", "nouveau4567")
+        p14.fill("form[data-form=mon-mdp] input[name=ancien]", "motdepasse4567"); p14.fill("form[data-form=mon-mdp] input[name=mdp]", "nouveau45678989"); p14.fill("form[data-form=mon-mdp] input[name=mdp2]", "nouveau45678989")
         p14.evaluate("document.querySelector('form[data-form=mon-mdp]').requestSubmit()"); p14.wait_for_timeout(900)
-        mdp_ok = p14.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); return ((d.comptes || {})['awa@exemple.be'] || {}).mdp; })()") == "nouveau4567"
+        mdp_ok = p14.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); return ((d.comptes || {})['awa@exemple.be'] || {}).mdp; })()") == "nouveau45678989"
         if not (ville_ok and mdp_ok):
             echecs.append(f"compte : modification des informations ({ville_ok}) ou du mot de passe ({mdp_ok}) sans effet")
         else:

@@ -15,7 +15,7 @@
 //  - au plus 30 comptes créés par heure et par administrateur ;
 //  - les droits portent sur l'ORGANISATION de l'événement (membres_organisation) ;
 //    un événement de L'Odyssée sans organisation est refusé (équipe gérée dans Odyris) ;
-//  - compte inexistant : créé déjà confirmé avec le mot de passe saisi (8 caractères min.) ;
+//  - compte inexistant : créé déjà confirmé avec le mot de passe saisi (12 caractères min.) ;
 //  - compte existant : on ajoute seulement le rôle ; son mot de passe n'est JAMAIS modifié
 //    ici (sinon un admin pourrait prendre la main sur n'importe quel compte) ;
 //  - le mot de passe n'est ni journalisé, ni renvoyé ; l'action est journalisée.
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   if (!UUID.test(evenementId)) return json({ ok: false, error: 'Événement invalide' });
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return json({ ok: false, error: 'Adresse e-mail invalide' });
   if (!ROLES.includes(role)) return json({ ok: false, error: 'Rôle invalide' });
-  if (password && (password.length < 8 || password.length > 72)) return json({ ok: false, error: 'Mot de passe : 8 à 72 caractères' });
+  if (password && (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(password))) return json({ ok: false, error: 'Mot de passe : 12 à 72 caractères, avec lettres et chiffres' });
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
   let userId: string | null = existant ?? null;
   let cree = false;
   if (!userId) {
-    if (!password) return json({ ok: false, error: 'Nouveau compte : choisissez un mot de passe (8 caractères minimum)' });
+    if (!password) return json({ ok: false, error: 'Nouveau compte : choisissez un mot de passe (12 caractères minimum)' });
     const { data: c, error: cErr } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
     if (cErr || !c?.user?.id) { console.error('organisation-creer-acces: createUser', cErr?.message); return json({ ok: false, error: 'Création du compte impossible' }); }
     userId = c.user.id; cree = true;

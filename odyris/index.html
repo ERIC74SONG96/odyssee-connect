@@ -854,7 +854,7 @@ async function chargerJournal(){
   </tbody></table>`;
 }
 
-function echap(s){ return (s==null?'':''+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function echap(s){ return (s==null?'':''+s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 /* ------------------- TABLEAU DE BORD ------------------- */
 function rafraichirBadge(n){ if(n===undefined) return; const b=el('badge-avalider'); if(n>0){ b.textContent=n; b.classList.remove('cache'); } else b.classList.add('cache'); }
@@ -928,7 +928,7 @@ el('btn-pers-ajouter').onclick = ()=>{
   if(!email){ toast('E-mail requis', true); return; }
   const vider=()=>{ el('pers-mail').value=''; el('pers-nom').value=''; el('pers-pass').value=''; };
   if(pass){
-    if(pass.length<8){ toast('Mot de passe : 8 caractères minimum.', true); return; }
+    if(!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(pass)){ toast('Mot de passe : 12 caractères minimum, avec lettres et chiffres.', true); return; }
     creerAcces(email, nom, role, pass, vider);
   } else {
     actionAdmin(()=> appelPersonnelAjouter(email, nom, role), async ()=>{

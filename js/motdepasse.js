@@ -64,10 +64,10 @@ window.ODC_MOTDEPASSE = function (x) {
     }
     return `${entete(titre(), 'accueil')}
       <div class="pad pile">
-        <p class="note" style="margin:0">Compte : <b>${esc(S.mdpCompte.email)}</b>. Choisissez le mot de passe que vous utiliserez pour vous connecter (au moins 8 caractères).</p>
+        <p class="note" style="margin:0">Compte : <b>${esc(S.mdpCompte.email)}</b>. Choisissez le mot de passe que vous utiliserez pour vous connecter (au moins 12 caractères, avec lettres et chiffres).</p>
         <form data-form="mdp-definir" class="carte" novalidate>
-          <label class="champ">Nouveau mot de passe<input name="mdp" type="password" required minlength="8" autocomplete="new-password"></label>
-          <label class="champ">Confirmer le mot de passe<input name="mdp2" type="password" required minlength="8" autocomplete="new-password"></label>
+          <label class="champ">Nouveau mot de passe<input name="mdp" type="password" required minlength="12" autocomplete="new-password"></label>
+          <label class="champ">Confirmer le mot de passe<input name="mdp2" type="password" required minlength="12" autocomplete="new-password"></label>
           <p class="erreur" role="alert"></p>
           <button class="btn" type="submit">Enregistrer mon mot de passe</button>
         </form>
@@ -98,7 +98,7 @@ window.ODC_MOTDEPASSE = function (x) {
       await D.envoyerLienMotDePasse(email); S.mdpLienEnvoye = email; rendre(false); return;
     }
     if (type === 'mdp-definir') {
-      if (String(v.mdp).length < 8) { echec('Au moins 8 caractères.'); return; }
+      if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(String(v.mdp))) { echec('Au moins 12 caractères, avec lettres et chiffres.'); return; }
       if (v.mdp !== v.mdp2) { echec('Les deux mots de passe ne sont pas identiques.'); return; }
       await D.definirMotDePasse(v.mdp);
       S.mdpFait = true;
