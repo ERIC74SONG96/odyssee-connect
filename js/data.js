@@ -279,6 +279,8 @@
       creerParticipationActivite: (f) => rpc('creer_participation_activite', { p: f }),
       groupes: async () => (await rpc('groupes_publics')) || [],
       contenus: async () => (await rpc('contenus_publics')) || [],
+      verifierReponseQuiz: (contenu, question, reponse) => rpc('verifier_reponse_quiz', { p_contenu: contenu, p_question: question, p_reponse: reponse }),
+      signalerErreur: (p) => rpc('signaler_erreur', { p }),
       impact: () => rpc('impact_public'),
       creerParticipation: (f) => rpc('creer_participation', { p: f }),
       creerBillet: (f) => rpc('creer_billet', { p: f }),
@@ -942,7 +944,15 @@
           .sort((a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999')));
       },
       groupes: async () => attendre(lire().groupes.filter((g) => g.publie)),
-      contenus: async () => attendre(lire().contenus.filter((c) => c.publie)),
+      // Comme la base (057) : la liste publique ne contient ni la bonne réponse ni l'explication.
+      contenus: async () => attendre(lire().contenus.filter((c) => c.publie).map((c) => (Array.isArray(c.quiz)
+        ? Object.assign({}, c, { quiz: c.quiz.map((q) => ({ q: q.q, choix: q.choix })) }) : c))),
+      verifierReponseQuiz: async (contenu, question, reponse) => {
+        const c = lire().contenus.find((x) => x.id === contenu && x.publie && Array.isArray(x.quiz));
+        const q = c && c.quiz[question];
+        if (!q || !(reponse >= 0 && reponse < q.choix.length)) throw erreur('Question introuvable');
+        return attendre({ bonne: q.bonne, juste: q.bonne === reponse, explication: q.explication || '' });
+      },
       impact: async () => {
         const d = lire(); const pub = d.evenements.filter((e) => e.publie);
         const avecBilan = pub.filter((e) => e.bilan || e.dechets_kg > 0 || e.recycles_kg > 0 || e.arbres > 0 || e.sensibilises > 0);

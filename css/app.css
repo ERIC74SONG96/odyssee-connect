@@ -61,7 +61,7 @@ main{flex:1;padding-bottom:96px}
 .compte{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 6px}
 .compte div{background:rgba(255,255,255,.1);border-radius:12px;padding:8px 0;text-align:center}
 .compte b{display:block;font-size:26px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
-.compte b.j{color:var(--jaune)}
+.compte b.j{color:var(--jaune-texte,#7d5f00)}
 .compte span{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--pale)}
 .raccourcis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:16px 16px 0}
 .raccourcis a{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--encre);font-size:12px;font-weight:600;text-align:center}
@@ -291,6 +291,8 @@ body.plein-ecran main{padding-bottom:0}
 .hack-datelieu.clair svg{color:var(--jaune)}
 .hack-pill{display:inline-block;background:var(--jaune);color:#1a1a1a;font-weight:800;font-style:italic;font-size:14px;padding:6px 16px;border-radius:999px}
 .hero-hack-grad{color:#fff;padding:20px 18px 22px;text-align:center}
+.hero-hack-grad.avec-photo{position:relative;padding-top:34px;padding-bottom:30px;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.credit-photo{position:absolute;right:10px;bottom:6px;font-size:10px;color:rgba(255,255,255,.75)}
 .hero-hack-grad h2{margin:10px 0 10px;font-size:26px;line-height:1.1}
 
 .tuiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:16px 16px 0}

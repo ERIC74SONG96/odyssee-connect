@@ -1040,6 +1040,20 @@ def main():
             echecs.append(f"Profil : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  profil général (pas de dossard / 10 KM) ; « Mes inscriptions » liste course et billets, chaque ligne ouvre le pass dans son événement ; billet annulé signalé sans ouvrir l'événement")
+        # Quiz (revue 1 n°79, migration 057) : la page ne contient plus les bonnes réponses ; correction après le choix
+        erreurs = []
+        pq = page.context.new_page(); pq.on("pageerror", lambda e: erreurs.append(str(e))); pq.route("**/js/config.js*", config_demo)
+        pq.goto(f"{URL}#formations"); pq.reload(); pq.wait_for_timeout(1500)
+        pq.click('[data-action=ouvrir-contenu][data-id=exc-2]'); pq.wait_for_timeout(1000)
+        pq.click('[data-action=quiz-rep][data-k="0"]'); pq.wait_for_timeout(1200)
+        bilan_q = pq.evaluate("({ info: !!document.querySelector('main .info[role=status]'), bonne: document.querySelectorAll('main .reponse.bonne').length, bloques: document.querySelectorAll('main .reponse[disabled]').length })")
+        pq.close()
+        if not bilan_q["info"] or bilan_q["bonne"] != 1 or bilan_q["bloques"] < 2:
+            echecs.append(f"Quiz : correction après la réponse absente ({bilan_q})")
+        elif erreurs:
+            echecs.append(f"Quiz : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  quiz corrigé après le choix (bonne réponse absente de la liste publique)")
         # Trouver un événement : recherche, filtres, ouverture d'un événement ; version ordinateur
         erreurs = []
         p14 = nav.new_page(viewport={"width": 1366, "height": 860}); p14.on("pageerror", lambda e: erreurs.append(str(e))); p14.route("**/js/config.js*", config_demo)
