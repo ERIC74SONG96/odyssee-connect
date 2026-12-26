@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
   const password = String(body?.password ?? '');
   if (role !== 'agent' && role !== 'admin') return json({ ok: false, error: 'Rôle invalide' });
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: 'E-mail invalide' });
-  if (password.length < 8) return json({ ok: false, error: 'Mot de passe trop court (8 caractères minimum)' });
+  if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(password)) return json({ ok: false, error: 'Mot de passe trop faible (12 caractères minimum, avec lettres et chiffres)' });
 
   // 3) Créer le compte (clé de service), déjà confirmé.
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });

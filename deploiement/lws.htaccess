@@ -4,6 +4,10 @@ RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 Options -Indexes
 
+# Audit de sécurité S8 : fichiers commençant par un point jamais servis (état du dépôt FTP, .htaccess…),
+# sauf .well-known (lien Android, security.txt).
+RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+
 # Aperçu de partage d'un événement (revue 1, n°100) : /e/<slug>
 # Pages générées au dépôt (deploiement/generer_apercus.py) : /e/<slug> → e/<slug>.html.
 # Événement sans page (créé depuis le dernier dépôt) : renvoi direct vers l'événement.
@@ -48,8 +52,4 @@ AddType application/gpx+xml .gpx
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=()"
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://nuqmvkutljogqjuhtqrj.supabase.co wss://nuqmvkutljogqjuhtqrj.supabase.co; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
-  # Outil interne de mesure (outils/latence.html) : son script est écrit dans la page.
-  <FilesMatch "^latence\.html$">
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
-  </FilesMatch>
 </IfModule>

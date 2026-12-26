@@ -505,7 +505,7 @@
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" autocomplete="given-name" value="${esc(P.prenom || '')}"></label>
         <label class="champ">Nom<input name="nom" required maxlength="80" autocomplete="family-name" value="${esc(P.nom || '')}"></label></div>
         <label class="champ">E-mail<input name="email" required type="email" maxlength="120" autocomplete="email"></label>
-        <label class="champ">Mot de passe <small>8 caractères au moins</small><input name="mdp" required type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
+        <label class="champ">Mot de passe <small>12 caractères, avec lettres et chiffres</small><input name="mdp" required type="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
         <label class="champ">Téléphone <small>avec l'indicatif du pays</small><input name="telephone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+32 … ou +237 …" value="${esc(P.telephone || '')}"></label>
         <label class="champ">Ville <small>facultatif</small><input name="ville" maxlength="80" autocomplete="address-level2" placeholder="Bruxelles, Yaoundé…" value="${esc(P.ville || '')}"></label>
         <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte qu'Odyssée Event-Connect garde ces informations pour gérer mon compte et mes inscriptions, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux les consulter, les corriger ou supprimer mon compte à tout moment (Paramètres, ou contact@odyssee-env.org). <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
@@ -2288,8 +2288,8 @@
       ${D.changerMotDePasse ? `<details class="carte"><summary><b>Changer mon mot de passe</b></summary>
         <form data-form="mon-mdp" class="pile" style="gap:8px;margin-top:8px" novalidate>
           <label class="champ">Mot de passe actuel<input name="ancien" type="password" required maxlength="72" autocomplete="current-password"></label>
-          <label class="champ">Nouveau mot de passe <small>8 caractères au moins</small><input name="mdp" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
-          <label class="champ">Encore une fois<input name="mdp2" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Nouveau mot de passe <small>12 caractères, avec lettres et chiffres</small><input name="mdp" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Encore une fois<input name="mdp2" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label>
           <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Changer le mot de passe</button></form></details>` : ''}
       ${D.changerEmail ? `<details class="carte"><summary><b>Changer mon adresse e-mail</b></summary>
         <form data-form="mon-email" class="pile" style="gap:8px;margin-top:8px" novalidate>
@@ -2708,7 +2708,7 @@
         ${liste}
         <form data-form="adm-equipe" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
           <label class="champ">Adresse e-mail<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
-          <label class="champ">Mot de passe <small>8 caractères minimum · facultatif si la personne a déjà un compte</small><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="champ">Mot de passe <small>12 caractères, avec lettres et chiffres · facultatif si la personne a déjà un compte</small><input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
           <label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
           <p class="erreur" role="alert"></p>
           <button class="btn petit" type="submit">Ajouter à l'équipe</button>
@@ -4051,7 +4051,7 @@
         await chargerEquipe(f.dataset.id); return;
       } else if (type === 'adm-equipe') {
         const mdp = String(v.password || '');
-        if (mdp && (mdp.length < 8 || mdp.length > 72)) return echec('Mot de passe : 8 à 72 caractères.');
+        if (mdp && !/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(mdp)) return echec('Mot de passe : 12 à 72 caractères, avec lettres et chiffres.');
         const r = await avecMfa(() => D.creerAccesEquipe({ evenement_id: f.dataset.id, email: String(v.email).trim(), role: v.role, password: mdp || null }));
         toast(r.cree ? 'Compte créé et ajouté à l\'équipe' : 'Compte existant ajouté à l\'équipe (mot de passe inchangé)');
         await chargerEquipe(f.dataset.id); return;
@@ -4133,7 +4133,7 @@
         if (rejets.length) { const e2 = document.querySelector('form[data-form="import-resultats"] .erreur'); if (e2) e2.textContent = 'Lignes ignorées : ' + rejets.slice(0, 8).join(' | '); }
       } else if (type === 'compte-creer') {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email || '')) return echec("L'adresse e-mail n'est pas valide.");
-        if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
+        if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(String(v.mdp || ''))) return echec('Mot de passe : au moins 12 caractères, avec lettres et chiffres.');
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le (avec l’indicatif du pays).');
         if (!v.consentement) return echec('Cochez la case d’accord pour créer le compte.');
         S.profil = { prenom: v.prenom.trim(), nom: v.nom.trim(), telephone: (v.telephone || '').trim(), ville: (v.ville || '').trim() };
@@ -4156,7 +4156,7 @@
         await D.enregistrerMonProfil(p); S.profil = Object.assign({}, S.profil || {}, p); stockage.ecrire('odc_profil', S.profil);
         await lireCompte(); toast('Informations enregistrées'); rendre(false);
       } else if (type === 'mon-mdp') {
-        if (String(v.mdp || '').length < 8) return echec('Mot de passe : au moins 8 caractères.');
+        if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(String(v.mdp || ''))) return echec('Mot de passe : au moins 12 caractères, avec lettres et chiffres.');
         if (v.mdp !== v.mdp2) return echec('Les deux mots de passe ne sont pas identiques.');
         await D.changerMotDePasse(v.mdp, v.ancien); toast('Mot de passe changé'); f.reset(); f.closest('details').open = false;
       } else if (type === 'mon-email') {
