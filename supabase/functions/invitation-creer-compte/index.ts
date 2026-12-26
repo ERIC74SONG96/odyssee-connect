@@ -19,10 +19,12 @@
 //    un UPDATE conditionnel réserve une place ; la place est rendue si la création échoue) ;
 //  - le mot de passe n'est ni journalisé ni renvoyé ; l'action est journalisée.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 
 const CORS = {
-  'Access-Control-Allow-Origin': '*',
+  // Audit S9 : seul le site qui appelle cette fonction est autorisé (plus « * »).
+  'Access-Control-Allow-Origin': Deno.env.get('ORIGINE_AUTORISEE') || 'https://inscription.odyssee-env.com',
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
