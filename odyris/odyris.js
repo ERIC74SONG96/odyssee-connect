@@ -359,6 +359,24 @@ async function chargerJournal(){
       <td>${l.aal==='aal2'?'🔒':'—'}</td>
       <td class="ref">${l.details?echap(JSON.stringify(l.details)):''}</td></tr>`).join('')}
   </tbody></table>`;
+  chargerErreurs();
+}
+
+/* Erreurs remontées par l'application publique (migration 058) */
+async function chargerErreurs(){
+  el('erreurs-contenu').innerHTML='<div class="chargement"><div class="spin"></div>Chargement…</div>';
+  let lignes;
+  try{ lignes = await appelErreurs(); }
+  catch(e){ el('erreurs-contenu').innerHTML='<div class="vide">Erreur : '+echap(e.message)+'</div>'; return; }
+  el('compte-erreurs').textContent = lignes.length+' erreur'+(lignes.length>1?'s':'');
+  if(!lignes.length){ el('erreurs-contenu').innerHTML='<div class="vide">Aucune erreur remontée.</div>'; return; }
+  el('erreurs-contenu').innerHTML = `<table class="journal"><thead><tr>
+    <th>Dernière fois</th><th>Fois</th><th>Version</th><th>Page</th><th>Message</th><th>Endroit</th></tr></thead><tbody>
+    ${lignes.map(l=>`<tr>
+      <td>${dateHeure(l.derniere)}</td><td>${echap(l.nombre)}</td><td class="ref">${echap(l.version||'—')}</td>
+      <td class="ref">${echap(l.page||'—')}</td><td>${echap(l.message)}</td>
+      <td class="ref" title="${echap(l.navigateur||'')}">${echap(l.source||'')}</td></tr>`).join('')}
+  </tbody></table>`;
 }
 
 function echap(s){ return (s==null?'':''+s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -802,6 +820,10 @@ async function appelValider(type, ref){
 async function appelJournal(){
   if(MODE==='demo') return DEMO.journal;
   const {data,error}=await sb.rpc('odyris_journal_lire',{p_limit:100}); if(error) throw error; return data||[];
+}
+async function appelErreurs(){
+  if(MODE==='demo') return [];
+  const {data,error}=await sb.rpc('odyris_erreurs_lire',{p_limit:100}); if(error) throw error; return data||[];
 }
 async function appelBord(){
   if(MODE==='demo') return DEMO.bord();

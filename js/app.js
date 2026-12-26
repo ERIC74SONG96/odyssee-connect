@@ -8,6 +8,32 @@
   const D = window.ODC_DATA.creer();
   const vue = document.getElementById('vue');
 
+  // Relevé des erreurs (revue 1 n°96, migration 058) : en production seulement, au plus 5 par
+  // ouverture de page, uniquement pour les scripts de l'application ; pas de donnée personnelle
+  // (le serveur masque aussi e-mails et numéros). Lecture par les administrateurs dans Odyris.
+  if (D.mode === 'production' && D.signalerErreur) {
+    let nbErreurs = 0;
+    const versionApp = () => (window.caches && caches.keys ? caches.keys().then((k) => k.find((x) => /^odc-v/.test(x)) || '').catch(() => '') : Promise.resolve(''));
+    const signaler = (message, source) => {
+      message = String(message || '').trim();
+      if (!message || nbErreurs >= 5 || /Failed to fetch|NetworkError|Load failed|réseau|AbortError/i.test(message)) return;
+      nbErreurs += 1;
+      versionApp().then((version) => D.signalerErreur({
+        message: message.slice(0, 300), source: String(source || '').slice(0, 200), version,
+        page: (location.hash.slice(1).split(/[?&=]/)[0] || 'accueil').slice(0, 80), navigateur: navigator.userAgent.slice(0, 120)
+      })).catch(() => { /* le relevé ne doit jamais gêner l'application */ });
+    };
+    window.addEventListener('error', (e) => {
+      if (!e || !e.filename || e.filename.indexOf(location.origin + '/') !== 0) return;   // extensions, scripts tiers
+      signaler(e.message, e.filename.replace(location.origin, '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0));
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const r = e && e.reason; const pile = r && r.stack ? String(r.stack).split('\n').find((l) => l.indexOf(location.origin + '/') >= 0) || '' : '';
+      if (!pile) return;   // promesse rejetée hors du code de l'application
+      signaler('Promesse rejetée : ' + ((r && r.message) || String(r)), pile.trim().replace(location.origin, ''));
+    });
+  }
+
   // ---------------------------------------------------------------
   // Outils
   // ---------------------------------------------------------------
@@ -406,7 +432,7 @@
     const dixKm = `<a class="une-carte" href="#course"><img src="images/coureurs.webp" alt="" loading="lazy"><span class="une-voile"></span>
         <span class="une-txt"><b>10 KM de Yaoundé 2027</b><span>${esc(C.evenement.dateTexte)} · Yaoundé</span><em>L'Odyssée de l'environnement</em></span></a>`;
     return dixKm + evs.map((e) => {
-      const img = imgSure(e.image) || HEROS[e.slug] || null;
+      const img = imageCarteEv(e);
       return `<a class="une-carte" ${lienEv(e)}>${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="une-fond" style="background:${esc(e.couleur || 'var(--vert)')}"></span>`}<span class="une-voile"></span>
         <span class="une-txt"><b>${esc(e.titre)}</b><span>${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span><em>${esc(orgEv(e))}</em></span></a>`;
     }).join('');
@@ -1407,7 +1433,7 @@
     collecte: ['#0b4d2c', '#f7c51e'], reboisement: ['#2f7a46', '#e7f3dc'], recyclage: ['#1f6b5a', '#dcf0ec'], sensibilisation: ['#7a5b00', '#fdf1c4'], autre: ['#0b4d2c', '#e3f1e6'] };
   function visuelEv(e, cls) {
     if (imgSure(e.image)) return `<img class="${cls}" src="${esc(imgSure(e.image))}" alt="" loading="lazy">`;
-    if (e.slug && HEROS[e.slug]) return `<img class="${cls}" src="${esc(HEROS[e.slug])}" alt="" loading="lazy">`;
+    if (imageCarteEv(e)) return `<img class="${cls}" src="${esc(imageCarteEv(e))}" alt="" loading="lazy">`;
     if (e.type === 'course') return `<img class="${cls}" src="images/hero-accueil.webp" alt="" loading="lazy">`;
     const [fond, clair] = BANNIERES[e.type] || BANNIERES.autre;
     return `<span class="${cls} ev-motif" style="background:${fond};color:${clair}">${(TYPES[e.type] || TYPES.autre)[1]}</span>`;
@@ -1683,6 +1709,12 @@
   const HEROS = {
     'yaounde-green-hackathon-2027': 'images/hero-hackathon-yaounde.webp'
   };
+  // Photos réelles en arrière-plan (sous un voile aux couleurs de l'événement), choix de Gédéon le 26/12 :
+  // moins d'images générées. Servent aussi de visuel aux cartes de l'événement.
+  const FONDS = {
+    'brussels-hackathon-2027': { src: 'images/fond-brussels-hackathon.jpg', credit: 'Photo : François Genon / Unsplash' }
+  };
+  const imageCarteEv = (e) => imgSure(e.image) || (e.slug && (HEROS[e.slug] || (FONDS[e.slug] && FONDS[e.slug].src))) || null;
   // Informations des pages officielles odyssee-env.org, par slug (Bruxelles : page mise à jour le 23/12/2026).
   const OFFICIELS = {
     'brussels-hackathon-2027': {
@@ -1732,7 +1764,9 @@
     const off = e.slug ? OFFICIELS[e.slug] : null;
     const onglet = S.ongletHack || 'presentation';
     const c = e.couleur || '#0b4d2c';
+    const fondH = imgSure(e.image) || e.hero || !e.slug ? null : FONDS[e.slug] || null;
     const hero = e.hero || (e.slug && HEROS[e.slug]) || null;
+    const rvb = rgbHex(c) || [11, 77, 44];
     const lieu = lieuComplet(e);
     const form = `<form data-form="participation" class="carte" novalidate>
         <b>${off ? 'Pré-inscription : rester informé (ne remplace pas la candidature officielle)' : 'Candidater au hackathon'}</b>
@@ -1765,10 +1799,13 @@
     const heroBloc = hero
       ? `<img class="hero-hack-img" src="${esc(hero)}" alt="${esc(e.titre)}">
       <div class="hack-meta"><div class="hack-datelieu">${metaDL}</div><span class="hack-pill">Le défi de l'innovation verte</span></div>`
-      : `<div class="hero-hack-grad" style="background:linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%)">
+      : `<div class="hero-hack-grad${fondH ? ' avec-photo' : ''}" style="background:${fondH
+          ? `linear-gradient(135deg, rgba(${rvb.join(',')},.66) 0%, rgba(10,44,34,.8) 100%), url('${esc(fondH.src)}') 50% 35%/cover no-repeat`
+          : `linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%)`}">
         <span class="hack-pill">Le défi de l'innovation verte</span>
         <h2>${esc(e.titre)}</h2>
         <div class="hack-datelieu clair">${metaDL}</div>
+        ${fondH ? `<span class="credit-photo">${esc(fondH.credit)}</span>` : ''}
       </div>`;
     const mode = ongletEv();
     if (mode !== 'tout') {
@@ -1898,7 +1935,6 @@
                 <a href="https://twitter.com/intent/tweet?url=${encodeURIComponent(urlEv)}&text=${encodeURIComponent(e.titre)}" target="_blank" rel="noopener" aria-label="Partager sur X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg></a>
                 <a href="mailto:?subject=${encodeURIComponent(e.titre)}&body=${encodeURIComponent(e.titre + ' : ' + urlEv)}" aria-label="Partager par e-mail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
               </span>
-              ${peutVisuel(e) ? `<a class="btn contour petit" href="${lienOnglet(e, 'cadre')}">Mon visuel</a>` : ''}
             </div>` : '';
           return `${entete(e.titre, 'accueil', lib)}
           <div class="pad ev2">
@@ -2190,10 +2226,10 @@
         <span class="note">Question ${Q.i + 1} sur ${total}</span>
         <h2 style="margin:0;font-size:20px;line-height:1.3">${esc(q.q)}</h2>
         <div class="pile">${q.choix.map((t, k) => {
-          const etat = Q.rep == null ? '' : k === q.bonne ? 'bonne' : k === Q.rep ? 'fausse' : '';
-          return `<button type="button" class="choix reponse ${etat}" data-action="quiz-rep" data-k="${k}" ${Q.rep != null ? 'disabled' : ''}><span class="txt"><b>${esc(t)}</b></span></button>`;
+          const etat = Q.rep == null || !Q.corr ? '' : k === Q.corr.bonne ? 'bonne' : k === Q.rep ? 'fausse' : '';
+          return `<button type="button" class="choix reponse ${etat}" data-action="quiz-rep" data-k="${k}" ${Q.rep != null || Q.attente ? 'disabled' : ''}><span class="txt"><b>${esc(t)}</b></span></button>`;
         }).join('')}</div>
-        ${Q.rep != null ? `<div class="info ${Q.rep === q.bonne ? '' : 'r'}">${Q.rep === q.bonne ? I.ok : I.info}<span><b>${Q.rep === q.bonne ? 'Bonne réponse.' : 'Pas tout à fait.'}</b> ${esc(q.explication || '')}</span></div>
+        ${Q.rep != null && Q.corr ? `<div class="info ${Q.corr.juste ? '' : 'r'}" role="status">${Q.corr.juste ? I.ok : I.info}<span><b>${Q.corr.juste ? 'Bonne réponse.' : 'Pas tout à fait.'}</b> ${esc(Q.corr.explication || '')}</span></div>
           <button class="btn" data-action="quiz-suivant">${Q.i + 1 < total ? 'Question suivante' : 'Voir mon résultat'}</button>` : ''}
       </div>`;
   };
@@ -3438,14 +3474,30 @@
 
   // Theming dynamique : surcharge les variables CSS déjà utilisées partout dans l'app.
   const THEME_DEFAUT = { '--vert': '#0b4d2c', '--vert-f': '#083b22', '--jaune': '#f7c51e' };
+  // Revue 1 n°69 : contrastes lisibles quelles que soient les couleurs de l'organisation.
+  // La couleur principale porte du texte blanc (≥ 4,5:1) ; l'accent écrit sur fond clair
+  // (compte à rebours…) passe par --jaune-texte, assombri jusqu'à 4,5:1 sur blanc.
+  const rgbHex = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const luminance = (c) => { const l = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const contrasteBlanc = (c) => 1.05 / (luminance(c) + 0.05);
+  const hexRgb = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  function assombrirPourBlanc(h, cible) {
+    let c = rgbHex(h); if (!c) return h;
+    for (let i = 0; i < 40 && contrasteBlanc(c) < cible; i++) c = c.map((v) => v * 0.94);
+    return hexRgb(c);
+  }
   function appliquerTheme(ev) {
     const r = document.documentElement.style;
-    if (ev && ev.couleur) {
-      r.setProperty('--vert', ev.couleur);
-      r.setProperty('--vert-f', ev.couleur);
-      r.setProperty('--jaune', ev.couleur_accent || THEME_DEFAUT['--jaune']);
+    if (ev && ev.couleur && rgbHex(ev.couleur)) {
+      const vert = assombrirPourBlanc(ev.couleur, 4.5);
+      r.setProperty('--vert', vert);
+      r.setProperty('--vert-f', vert);
+      const acc = rgbHex(ev.couleur_accent) ? ev.couleur_accent : THEME_DEFAUT['--jaune'];
+      r.setProperty('--jaune', acc);
+      r.setProperty('--jaune-texte', assombrirPourBlanc(acc, 4.5));
     } else {
       for (const k in THEME_DEFAUT) r.setProperty(k, THEME_DEFAUT[k]);
+      r.setProperty('--jaune-texte', assombrirPourBlanc(THEME_DEFAUT['--jaune'], 4.5));
     }
   }
 
@@ -3716,12 +3768,20 @@
     else if (a === 'ouvrir-ev') { S.evSel = b.dataset.id; location.hash = 'evenement'; }
     else if (a === 'ouvrir-contenu') { S.contSel = b.dataset.id; S.quiz = null; location.hash = 'contenu'; }
     else if (a === 'quiz-rep') {
-      const c = S.contenus.find((x) => x.id === S.contSel); const k = Number(b.dataset.k);
-      S.quiz.rep = k; if (k === c.quiz[S.quiz.i].bonne) S.quiz.score += 1; rendre(false);
+      // Revue 1 n°79 : la bonne réponse n'est plus dans la page ; le serveur corrige question par question.
+      const c = S.contenus.find((x) => x.id === S.contSel); const k = Number(b.dataset.k); const Q = S.quiz;
+      if (!c || !Q || Q.rep != null || Q.attente) return;
+      Q.attente = true; rendre(false);
+      D.verifierReponseQuiz(c.id, Q.i, k).then((r) => {
+        if (S.quiz !== Q) return;
+        Q.rep = k; Q.corr = { bonne: Number(r && r.bonne), juste: !!(r && r.juste), explication: (r && r.explication) || '' };
+        if (Q.corr.juste) Q.score += 1;
+      }).catch(() => { toast('Connexion impossible. Vérifiez votre réseau, puis choisissez à nouveau.'); })
+        .finally(() => { Q.attente = false; if (S.quiz === Q) rendre(false); });
     }
     else if (a === 'quiz-suivant') {
       const c = S.contenus.find((x) => x.id === S.contSel);
-      if (S.quiz.i + 1 < c.quiz.length) { S.quiz.i += 1; S.quiz.rep = null; }
+      if (S.quiz.i + 1 < c.quiz.length) { S.quiz.i += 1; S.quiz.rep = null; S.quiz.corr = null; }
       else {
         S.quiz.fini = true;
         const avant = S.quizFaits[c.id];
