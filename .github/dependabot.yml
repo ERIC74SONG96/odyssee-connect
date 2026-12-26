@@ -1,0 +1,10 @@
+# Audit S5 : les actions GitHub sont épinglées par empreinte ; Dependabot propose chaque mois
+# une Pull Request quand une nouvelle version sort (relue et testée comme les autres).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    target-branch: develop

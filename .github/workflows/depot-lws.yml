@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (épinglé, audit S5)
 
       - name: Préparer les fichiers publics
         run: |
@@ -55,7 +55,7 @@ jobs:
 
       - name: Envoyer sur LWS (FTP)
         if: github.event_name != 'schedule' || steps.apercus.outputs.apercus == 'ok'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        uses: SamKirkland/FTP-Deploy-Action@8e83cea8672e3fbcbb9fdafff34debf6ae4c5f65 # v4.3.5 (épinglé, audit S5)
         with:
           server: 193.203.239.78
           username: odyss2839870

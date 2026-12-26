@@ -27,10 +27,10 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (épinglé, audit S5)
       - name: Garder seulement les fichiers de l'appli
         run: mkdir _site && cp -r index.html manifest.webmanifest sw.js css js images icons fonts parcours outils _site/
-      - uses: JamesIves/github-pages-deploy-action@v4
+      - uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4 (épinglé, audit S5)
         with:
           branch: gh-pages
           folder: _site
@@ -41,11 +41,11 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (épinglé, audit S5)
       - name: Garder seulement les fichiers de l'appli
         if: github.event.action != 'closed'
         run: mkdir _site && cp -r index.html manifest.webmanifest sw.js css js images icons fonts parcours outils _site/
-      - uses: rossjrw/pr-preview-action@v1
+      - uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1 (épinglé, audit S5)
         with:
           source-dir: _site
           preview-branch: gh-pages

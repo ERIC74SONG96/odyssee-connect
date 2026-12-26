@@ -26,7 +26,7 @@ RewriteRule (^|/)\. - [F,L]
   # que la console peut contacter (la base Supabase). Scripts et styles servis par Odyris uniquement.
   Header always set Strict-Transport-Security "max-age=31536000"
   Header always set Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=()"
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://nuqmvkutljogqjuhtqrj.supabase.co wss://nuqmvkutljogqjuhtqrj.supabase.co; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://nuqmvkutljogqjuhtqrj.supabase.co wss://nuqmvkutljogqjuhtqrj.supabase.co; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 </IfModule>
 
 # (Optionnel) Liste blanche d'adresses IP — décommenter et ajuster pour
