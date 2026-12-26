@@ -35,7 +35,7 @@ jobs:
           mkdir -p site
           cp -r index.html manifest.webmanifest sw.js robots.txt sitemap.xml css js images icons fonts site/
           [ -d parcours ] && cp -r parcours site/ || true
-          mkdir -p site/outils && cp outils/*.html site/outils/
+          # outils/latence.html n'est plus publié (audit S8) : outil interne, à ouvrir en local.
           cp deploiement/lws.htaccess site/.htaccess
           # Revue 1 n°93 : la version du cache porte aussi l'empreinte du commit déposé. Un oubli de
           # changement de numéro ne laisse donc jamais d'anciens fichiers en cache chez les utilisateurs.

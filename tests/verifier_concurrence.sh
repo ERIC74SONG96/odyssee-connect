@@ -69,10 +69,10 @@ echo "ok  20 envois simultanés pour 5 places : 5 acceptés, 15 refusés « Comp
 # 2. Même identifiant de transaction, inscription contre don
 ref_i=$(q -c "select reference from public.inscriptions where nom = 'Concurrence' order by created_at limit 1")
 tel_i=$(q -c "select telephone from public.inscriptions where reference = '$ref_i'")
-ref_d=$(q -c "set role anon; select reference from public.creer_don('{\"montant\":1000,\"nom\":\"Concurrence\",\"telephone\":\"+237699300000\"}'::jsonb)" | tail -1)
+ref_d=$(q -c "select reference from public.creer_don('{\"montant\":1000,\"nom\":\"Concurrence\",\"telephone\":\"+237699300000\"}'::jsonb)" | tail -1)
 for k in 1 2 3 4 5; do
   lancer "pi$k" "set role anon; select public.declarer_paiement('$ref_i', '$tel_i', 'mtn', 'CONC-TX-1')"
-  lancer "pd$k" "set role anon; select public.declarer_don('$ref_d', '+237699300000', 'mtn', 'CONC-TX-1')"
+  lancer "pd$k" "select public.declarer_don('$ref_d', '+237699300000', 'mtn', 'CONC-TX-1')"
 done
 wait
 oi=$(reussis pi); od=$(reussis pd)

@@ -106,7 +106,7 @@
       compteCreer: async (email, mdp) => {
         const { data, error } = await sb.auth.signUp({ email: String(email || '').trim(), password: mdp, options: { emailRedirectTo: location.origin + location.pathname } });
         if (error) throw erreur(/registered|exists/i.test(error.message) ? 'Un compte existe déjà avec cette adresse : connectez-vous.'
-          : /weak|short|least|password/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.'
+          : /weak|short|least|password/i.test(error.message) ? 'Mot de passe trop faible : au moins 12 caractères, avec lettres et chiffres.'
           : /disabled|not allowed/i.test(error.message) ? 'La création de comptes n’est pas encore ouverte. Réessayez bientôt.'
           : /rate|seconds/i.test(error.message) ? 'Trop de tentatives : réessayez dans quelques minutes.' : 'Création du compte impossible. Réessayez.');
         return { session: !!(data && data.session) };
@@ -126,7 +126,7 @@
         const { error } = await sb.auth.updateUser({ password: mdp });
         if (error) throw erreur(/different|same/i.test(error.message) ? 'Choisissez un mot de passe différent de l’actuel.'
           : /reauth|recent/i.test(error.message) ? 'Pour votre sécurité, déconnectez-vous puis reconnectez-vous avant de changer le mot de passe.'
-          : /weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : 'Changement impossible pour le moment. Réessayez.');
+          : /weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 12 caractères, avec lettres et chiffres.' : 'Changement impossible pour le moment. Réessayez.');
       },
       changerEmail: async (email, ancien) => {
         await D_verifier(ancien);
@@ -240,7 +240,7 @@
       },
       definirMotDePasse: async (mdp) => {
         const { error } = await sb.auth.updateUser({ password: mdp });
-        if (error) throw erreur(/weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 8 caractères.' : /same/i.test(error.message) ? 'Choisissez un mot de passe différent de l\'ancien.' : 'Le lien a expiré. Demandez un nouveau lien.');
+        if (error) throw erreur(/weak|short|least/i.test(error.message) ? 'Mot de passe trop faible : au moins 12 caractères, avec lettres et chiffres.' : /same/i.test(error.message) ? 'Choisissez un mot de passe différent de l\'ancien.' : 'Le lien a expiré. Demandez un nouveau lien.');
       },
       envoyerLienMotDePasse: async (email) => {
         const { error } = await sb.auth.resetPasswordForEmail(String(email || '').trim(), { redirectTo: location.origin + location.pathname });
@@ -644,7 +644,7 @@
       compteCreer: async (email, mdp) => {
         const d = lire(); d.comptes = d.comptes || {}; const k = String(email || '').trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(k)) throw erreur('Adresse e-mail invalide.');
-        if (String(mdp || '').length < 8) throw erreur('Mot de passe trop faible : au moins 8 caractères.');
+        if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(String(mdp || ''))) throw erreur('Mot de passe trop faible : au moins 12 caractères, avec lettres et chiffres.');
         if (d.comptes[k]) throw erreur('Un compte existe déjà avec cette adresse : connectez-vous.');
         d.comptes[k] = { mdp, profil: null, billets: [], courses: [] }; d.compteActif = k; ecrire(); return attendre({ session: true });
       },
@@ -759,7 +759,7 @@
         const email = String(p.email || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw erreur('Adresse e-mail invalide');
         d.equipe = d.equipe || {}; const l = d.equipe[e.organisation_id] = d.equipe[e.organisation_id] || [];
         d.comptes = d.comptes || []; let cree = false;
-        if (!d.comptes.includes(email)) { if (!p.password) throw erreur('Nouveau compte : choisissez un mot de passe (8 caractères minimum)'); d.comptes.push(email); cree = true; }
+        if (!d.comptes.includes(email)) { if (!p.password) throw erreur('Nouveau compte : choisissez un mot de passe (12 caractères minimum, avec lettres et chiffres)'); d.comptes.push(email); cree = true; }
         const m = l.find((x) => x.email === email); if (m) m.role = p.role; else l.push({ user_id: uid(), email, role: p.role });
         ecrire(); return attendre({ ok: true, cree, compte_existant: !cree, role: p.role });
       },
@@ -795,7 +795,7 @@
         return attendre({ lien: e.lien_visio, raison: null });
       },
       sessionCompte: async () => attendre(lire().staff ? { email: 'demo@odyssee-env.org' } : null),
-      definirMotDePasse: async (mdp) => { if (String(mdp).length < 8) throw erreur('Mot de passe trop faible : au moins 8 caractères.'); lire().staff = true; ecrire(); return attendre(null); },
+      definirMotDePasse: async (mdp) => { if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{12,72}$/.test(String(mdp))) throw erreur('Mot de passe trop faible : au moins 12 caractères, avec lettres et chiffres.'); lire().staff = true; ecrire(); return attendre(null); },
       envoyerLienMotDePasse: async () => attendre(null),
       session: async () => attendre(!!lire().staff),
       inscriptions: async () => { exigerStaff(); return attendre(lire().inscriptions.slice().reverse()); },
@@ -1293,7 +1293,7 @@
       },
       signaler: async (id, app) => {
         const d = lire(); if (!d.signalements.some((s2) => s2.pub === id && s2.app === app)) d.signalements.push({ pub: id, app });
-        if (d.signalements.filter((s2) => s2.pub === id).length >= 3) { const x = d.publications.find((p) => p.id === id); if (x && x.statut === 'publie') x.statut = 'masque'; }
+        // Plus de masquage automatique (054) : l'équipe décide dans l'espace organisateurs.
         ecrire(); return attendre();
       },
       publicationsAdmin: async () => {

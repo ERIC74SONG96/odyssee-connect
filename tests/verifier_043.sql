@@ -10,6 +10,10 @@ do $t$ begin
   perform public.declarer_paiement('ODY-43A001', '+237690043001', 'mtn', 'MTN-43-0001');
   perform public.declarer_paiement('ODY-43A001', '+237690043001', 'mtn', 'MTN-43-0001');   -- même transaction : sans trace
   perform public.declarer_paiement('ODY-43A001', '+237690043001', 'orange', 'OM-43-0002'); -- correction : l'ancienne est gardée
+end $t$;
+reset role;
+-- Dons : fonction fermée au public depuis 054 (Fonds retiré) ; le cœur reste testé avec le rôle propriétaire.
+do $t$ begin
   perform public.declarer_don('DON-43A001', '+237690043002', 'mtn', 'MTN-43-D001');
   perform public.declarer_don('DON-43A001', '+237690043002', 'mtn', 'MTN-43-D002');
   -- Autre téléphone : refusé par le cœur, et rien n'est écrit dans l'historique
