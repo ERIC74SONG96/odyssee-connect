@@ -115,7 +115,9 @@ grant execute on function public.creer_participation(jsonb) to anon, authenticat
 grant execute on function public.creer_participation_activite(jsonb) to anon, authenticated;
 
 -- ---------- Liste publique (sans les événements privés) et accès par invitation ----------
-create or replace function public._evenements_vue(p_code text)
+-- (drop d'abord : la 061 ajoute une colonne ; la migration reste relançable après elle)
+drop function if exists public._evenements_vue(text);
+create function public._evenements_vue(p_code text)
 returns table (id uuid, rubrique text, type text, titre text, resume text, description text, date_debut date, date_fin date,
                date_texte text, lieu text, ville text, inscription text, lien text, places integer, inscrits integer,
                dechets_kg numeric, arbres integer, sensibilises integer, bilan text, image text, recycles_kg numeric, lat double precision, lng double precision,

@@ -8,6 +8,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Bouton « Payer » pour les dons (27/12, odc-v110, migration 061)
+- L'organisateur indique jusqu'à 4 moyens de paiement : numéro Orange Money ou MTN MoMo, code marchand MTN MoMoPay, lien de paiement (Wave, PayPal, Stripe…), IBAN.
+- L'invité indique son don puis touche « Payer » : ouverture du menu Orange Money (#150#) ou MTN MoMo (*126#) avec numéro et montant affichés et copiables ; MoMoPay avec le montant prérempli (*126*4*code*montant#) ; page de paiement ; ou IBAN et communication à copier. L'argent va directement aux organisateurs.
+- Aucun code de transfert prérempli pour les numéros personnels (menus variables) : l'invité suit le menu et vérifie le nom du bénéficiaire.
+- Durcissements (revue DeepSeek) : événement inexistant refusé dans le contrôle d'accès ; entrées bornées avant traitement (codes d'invitation, noms, textes).
+
 ### Événements privés et dons (27/12, odc-v108, migration 060)
 - L'organisateur rend son événement « Privé, sur invitation » (Espace organisateur → Espace) : il disparaît de l'accueil, de la recherche, de la carte et des aperçus ; il s'ouvre par un lien d'invitation secret (copier, envoyer par WhatsApp, remplacer le lien). Sans le code, la base refuse l'inscription.
 - Dons des invités (événements privés) : l'organisateur indique la devise et comment verser (Mobile Money, IBAN…). L'invité indique son don ; il le verse lui-même. L'organisateur voit la liste, les totaux annoncés et reçus, et coche « Reçu ». L'application ne touche jamais l'argent.
