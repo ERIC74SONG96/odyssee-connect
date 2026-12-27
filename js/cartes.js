@@ -248,5 +248,5 @@ window.ODC_CARTES = function (x) {
     try { await D.arreterPosition(appareil); } catch (e) { /* hors ligne */ }
   }
 
-  return { TYPES_POINT, arreterCarte, arreterPosition, demarrerPosition, initCarte, positionAutour, etatCarte: () => carteEtat };
+  return { TYPES_POINT, appareil, arreterCarte, arreterPosition, demarrerPosition, initCarte, positionAutour, etatCarte: () => carteEtat };
 };
