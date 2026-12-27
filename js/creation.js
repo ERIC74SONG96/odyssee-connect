@@ -33,7 +33,7 @@ window.ODC_CREATION = function (x) {
 
   // Une organisation telle que l'appli la connaît (événements publiés) ; « odyssee » = L'Odyssée elle-même.
   function infosOrg(slug) {
-    const evs = (S.evs || []).filter((e) => e.rubrique !== 'action' && (slug === 'odyssee' ? !e.organisation_slug || e.organisation_slug === 'odyssee' : e.organisation_slug === slug));
+    const evs = (S.evs || []).filter((e) => e.visibilite !== 'prive' && e.rubrique !== 'action' && (slug === 'odyssee' ? !e.organisation_slug || e.organisation_slug === 'odyssee' : e.organisation_slug === slug));
     const nom = slug === 'odyssee' ? "L'Odyssée de l'environnement" : (evs[0] && evs[0].organisation_nom)
       || ((S.cre && S.cre.orgs || []).find((o) => o.slug === slug) || {}).nom || 'Organisation';
     return { slug, nom, evs, connue: slug === 'odyssee' || nom !== 'Organisation' };
