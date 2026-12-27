@@ -1714,23 +1714,67 @@
     return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
   }
   // Dons d'un événement privé (060) : déclarés ici, versés par l'invité lui-même (l'application ne touche pas l'argent).
+  // Moyens de paiement des organisateurs (061). L'argent va directement chez eux ; l'application ouvre
+  // seulement le bon écran avec le montant. Aucun code de TRANSFERT n'est prérempli (les menus Mobile Money
+  // changent) : seul le paiement marchand MoMoPay a un code documenté avec le montant.
+  const NOMS_MOYENS = { orange_money: 'Orange Money', mtn_momo: 'MTN MoMo', mtn_marchand: 'MTN MoMoPay', lien: 'Paiement en ligne', iban: 'Virement bancaire' };
+  const fmtNum = (n) => (n.length === 9 ? n.replace(/^(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5') : n);
+  const copier = (texte, libelle) => `<button class="lien" type="button" data-action="copier-texte" data-texte="${esc(texte)}" data-libelle="${esc(libelle)}">Copier</button>`;
+  function payerAvec(m, montant, devise, nom) {
+    const mt = Math.round(Number(montant) || 0); const titu = m.titulaire ? ` (${esc(m.titulaire)})` : '';
+    if (m.type === 'orange_money' || m.type === 'mtn_momo') {
+      const om = m.type === 'orange_money'; const code = om ? '#150#' : '*126#';
+      return `<div class="carte pile paiement" style="gap:8px"><b>Payer avec ${esc(NOMS_MOYENS[m.type])}</b>
+        <span>Numéro : <b>${esc(fmtNum(m.valeur))}</b>${titu} ${copier(m.valeur, 'Numéro copié')}</span>
+        <span>Montant : <b>${esc(mt.toLocaleString('fr-FR'))} ${esc(devise)}</b> ${copier(String(mt), 'Montant copié')}</span>
+        <a class="btn" href="tel:${encodeURIComponent(code)}">Ouvrir ${esc(NOMS_MOYENS[m.type])} (${code})</a>
+        <span class="note">Dans le menu, choisissez « ${om ? 'Transfert d\'argent' : 'Envoi d\'argent'} », saisissez le numéro et le montant ci-dessus, vérifiez le nom du bénéficiaire puis validez avec votre code secret. Sur iPhone, composez ${code} vous-même.</span></div>`;
+    }
+    if (m.type === 'mtn_marchand') {
+      const code = `*126*4*${m.valeur}*${mt}#`;
+      return `<div class="carte pile paiement" style="gap:8px"><b>Payer avec MTN MoMoPay</b>
+        <a class="btn" href="tel:${encodeURIComponent(code)}">Payer ${esc(mt.toLocaleString('fr-FR'))} ${esc(devise)} avec MoMoPay</a>
+        <span class="note">Le téléphone compose ${esc(code)}${titu} : vérifiez le nom du marchand affiché, puis validez avec votre code secret. Sur iPhone, composez ce code vous-même.</span></div>`;
+    }
+    if (m.type === 'lien') {
+      return `<div class="carte pile paiement" style="gap:8px"><b>Payer en ligne</b>
+        <a class="btn" href="${esc(lienSur(m.valeur))}" target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement${titu}</a>
+        <span class="note">Indiquez ${esc(mt.toLocaleString('fr-FR'))} ${esc(devise)} sur la page de paiement si le montant n'est pas déjà rempli.</span></div>`;
+    }
+    if (m.type === 'iban') {
+      const motif = 'Don ' + String(nom || '').slice(0, 60);
+      return `<div class="carte pile paiement" style="gap:8px"><b>Virement bancaire</b>
+        <span>IBAN : <b>${esc(m.valeur.replace(/(.{4})/g, '$1 ').trim())}</b> ${copier(m.valeur, 'IBAN copié')}</span>
+        ${m.titulaire ? `<span>Bénéficiaire : <b>${esc(m.titulaire)}</b></span>` : ''}
+        <span>Montant : <b>${esc(mt.toLocaleString('fr-FR'))} ${esc(devise)}</b> · Communication : <b>${esc(motif)}</b> ${copier(motif, 'Communication copiée')}</span></div>`;
+    }
+    return '';
+  }
+  // Dons d'un événement privé (060-061) : l'invité indique son don puis paie avec le moyen des organisateurs.
   function blocDons(e, fini) {
     if (!estPrive(e) || !e.dons_actifs || !e.dons_devise || fini) return '';
     S.donsFaits = S.donsFaits || {};
-    if (S.donsFaits[e.id]) return `<div class="carte pile" style="gap:8px"><b>Merci pour votre don</b>
-      <div class="info">${I.ok}<span>Les organisateurs voient votre don (${esc(S.donsFaits[e.id])}). Pensez à le verser avec les informations ci-dessous si ce n'est pas déjà fait.</span></div>
-      <p style="margin:0;white-space:pre-line">${esc(e.dons_instructions || '')}</p>
-      <button class="btn contour petit" type="button" data-action="don-autre">Faire un autre don</button></div>`;
+    const moyens = Array.isArray(e.dons_moyens) ? e.dons_moyens : [];
+    const fait = S.donsFaits[e.id];
+    if (fait) {
+      const m = moyens[fait.i];
+      return `<div class="carte pile" style="gap:8px"><b>Merci ! Il reste à payer</b>
+        <div class="info">${I.ok}<span>Les organisateurs voient votre don de ${esc(Math.round(fait.montant).toLocaleString('fr-FR'))} ${esc(e.dons_devise)}. Payez-le maintenant :</span></div>
+        ${m ? payerAvec(m, fait.montant, e.dons_devise, fait.nom) : ''}
+        ${moyens.length > 1 ? `<details><summary>Payer autrement</summary>${moyens.map((x, k) => (k === fait.i ? '' : payerAvec(x, fait.montant, e.dons_devise, fait.nom))).join('')}</details>` : ''}
+        ${e.dons_instructions ? `<p class="note" style="margin:0;white-space:pre-line">${esc(e.dons_instructions)}</p>` : ''}
+        <button class="btn contour petit" type="button" data-action="don-autre">Faire un autre don</button></div>`;
+    }
     return `<form data-form="contribution" class="carte pile" style="gap:8px" novalidate>
       <b>Faire un don aux organisateurs</b>
-      <span class="note">Comment verser votre don :</span>
-      <p class="don-instructions">${esc(e.dons_instructions || '')}</p>
       <div class="grille2"><label class="champ">Votre nom<input name="nom" required maxlength="80" value="${esc(S.moi ? [S.moi.prenom, S.moi.nom].filter(Boolean).join(' ') : '')}"></label>
         <label class="champ">Montant (${esc(e.dons_devise)})<input name="montant" required type="number" min="1" step="any" inputmode="decimal"></label></div>
       <label class="champ">Un mot pour eux <small>facultatif</small><input name="message" maxlength="300"></label>
-      <p class="note" style="margin:0">L'application ne transmet pas d'argent : vous versez le don vous-même avec les informations ci-dessus. Ce formulaire prévient seulement les organisateurs.</p>
+      ${moyens.length ? `<fieldset class="choix-categories"><legend>Payer avec</legend>${moyens.map((m, k) => `<label class="case categorie"><input type="radio" name="moyen" value="${k}" required${k === 0 ? ' checked' : ''}> <span><b>${esc(NOMS_MOYENS[m.type] || m.type)}</b>${m.titulaire ? `<small>${esc(m.titulaire)}</small>` : ''}</span></label>`).join('')}</fieldset>` : ''}
+      ${e.dons_instructions ? `<p class="don-instructions">${esc(e.dons_instructions)}</p>` : ''}
+      <p class="note" style="margin:0">L'argent va directement aux organisateurs : l'application ne le reçoit pas et ne voit pas vos codes.</p>
       <p class="erreur" role="alert"></p>
-      <button class="btn" type="submit">Indiquer mon don</button></form>`;
+      <button class="btn" type="submit">${moyens.length ? 'Continuer vers le paiement' : 'Indiquer mon don'}</button></form>`;
   }
   // Catégories de billets (migration 059) : choix obligatoire quand l'événement en a.
   function choixCategories(e) {
@@ -3997,6 +4041,10 @@
       catch (err) { toast(err.message); }
       S.adm.equipeConf = null; chargerEquipe(b.dataset.id);
     }
+    else if (a === 'copier-texte') {
+      const t = b.dataset.texte || ''; const l = b.dataset.libelle || 'Copié';
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(l)).catch(() => toast('Copie impossible : ' + t));
+    }
     else if (a === 'copier-lien') {
       const l = b.dataset.lien;
       (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien copié')).catch(() => toast('Copie impossible. Lien : ' + l));
@@ -4362,8 +4410,10 @@
         const m = Number(String(v.montant || '').replace(',', '.'));
         if (!String(v.nom || '').trim()) return echec('Indiquez votre nom.');
         if (!(m > 0)) return echec('Indiquez un montant.');
-        await D.declarerContribution({ evenement_id: e.id, invitation: e.invitation, nom: v.nom, montant: m, message: v.message });
-        S.donsFaits = S.donsFaits || {}; S.donsFaits[e.id] = m.toLocaleString('fr-FR') + ' ' + e.dons_devise;
+        const moyens = Array.isArray(e.dons_moyens) ? e.dons_moyens : [];
+        const k = Math.max(0, Math.min(Number(v.moyen) || 0, moyens.length - 1));
+        await D.declarerContribution({ evenement_id: e.id, invitation: e.invitation, nom: v.nom, montant: m, message: v.message, moyen: moyens[k] ? moyens[k].type : null });
+        S.donsFaits = S.donsFaits || {}; S.donsFaits[e.id] = { montant: m, i: k, nom: String(v.nom || '').trim() };
         toast('Merci ! Les organisateurs sont prévenus de votre don.'); rendre(false);
       } else if (type === 'participation') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
