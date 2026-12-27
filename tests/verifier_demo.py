@@ -1243,7 +1243,10 @@ def main():
             except Exception: pass
             lien16 = p16.input_value(".lien-invitation") if p16.locator(".lien-invitation").count() else ""
             p16.check("form[data-form=org-dons] [name=actifs]"); p16.select_option("form[data-form=org-dons] [name=devise]", "XAF")
-            p16.fill("form[data-form=org-dons] [name=instructions]", "Orange Money 699 00 00 00 au nom de A et B")
+            p16.click("[data-action=org-moy-ajouter]"); p16.wait_for_timeout(400)
+            p16.check("form[data-form=org-dons] [name=actifs]"); p16.select_option("form[data-form=org-dons] [name=devise]", "XAF")
+            p16.select_option("form[data-form=org-dons] [name=mtype_0]", "orange_money"); p16.fill("form[data-form=org-dons] [name=mval_0]", "+237 699 00 00 00")
+            p16.fill("form[data-form=org-dons] [name=mtit_0]", "A et B")
             p16.evaluate("document.querySelector('form[data-form=org-dons]').requestSubmit()"); p16.wait_for_timeout(1200)
             p16.goto(f"{URL}#explorer"); p16.wait_for_timeout(1200)
             visible16 = p16.evaluate("document.querySelector('main') ? /Nouvel An 2027/.test(document.querySelector('main').innerText) : null")
@@ -1259,6 +1262,9 @@ def main():
                 p16.fill("form[data-form=contribution] [name=nom]", "Tonton Paul"); p16.fill("form[data-form=contribution] [name=montant]", "50000")
                 p16.evaluate("document.querySelector('form[data-form=contribution]').requestSubmit()"); p16.wait_for_timeout(1200)
                 form16 = p16.evaluate("(document.querySelector('form[data-form=contribution] .erreur') || {}).innerText || 'envoye'")
+                payer16 = p16.locator('.paiement a[href="tel:%23150%23"]').count()
+                if not payer16: form16 = "bouton Payer absent"
+
                 p16.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p16.wait_for_timeout(1500)
                 p16.click("button[data-cle=orgOnglet][data-v=espace]"); p16.wait_for_timeout(800)
                 don16 = p16.locator(".don-ligne").count()

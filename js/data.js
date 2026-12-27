@@ -280,7 +280,7 @@
       evenementInvitation: async (code) => { const r = await rpc('evenement_invitation', { p_code: code }); return (Array.isArray(r) ? r[0] : r) || null; },
       declarerContribution: (p) => rpc('declarer_contribution', { p }),
       orgModifierVisibilite: (evenement, vis, nouveau) => rpc('org_modifier_visibilite', { p_evenement: evenement, p_visibilite: vis, p_nouveau_code: !!nouveau }),
-      orgModifierDons: (evenement, actifs, devise, instructions) => rpc('org_modifier_dons', { p_evenement: evenement, p_actifs: !!actifs, p_devise: devise || null, p_instructions: instructions || null }),
+      orgModifierDons: (evenement, actifs, devise, instructions, moyens) => rpc('org_modifier_dons', { p_evenement: evenement, p_actifs: !!actifs, p_devise: devise || null, p_instructions: instructions || null, p_moyens: moyens && moyens.length ? moyens : null }),
       orgContributions: (evenement) => rpc('org_contributions', { p_evenement: evenement }),
       orgMarquerContribution: (evenement, id, recue) => rpc('org_marquer_contribution', { p_evenement: evenement, p_id: id, p_recue: !!recue }),
       creerParticipationActivite: (f) => rpc('creer_participation_activite', { p: f }),
@@ -502,9 +502,24 @@
           lien_whatsapp: e.modules && RX_WA.test(e.modules.lien_whatsapp || '') ? e.modules.lien_whatsapp : null, raccourci: e.raccourci || null, categories: categoriesPubliques(d, e), inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) };
       delete f.code_invitation;
       f.visibilite = prive ? 'prive' : 'public';
-      f.dons_actifs = prive && !!e.dons_actifs; f.dons_devise = f.dons_actifs ? e.dons_devise : null; f.dons_instructions = f.dons_actifs ? e.dons_instructions : null;
+      f.dons_actifs = prive && !!e.dons_actifs; f.dons_devise = f.dons_actifs ? e.dons_devise : null; f.dons_instructions = f.dons_actifs ? e.dons_instructions : null; f.dons_moyens = f.dons_actifs ? (e.dons_moyens || []) : null;
       if (prive) f.raccourci = null;
       return f;
+    }
+    // Moyens de paiement des dons (comme _moyens_paiement, 061).
+    function moyensPaiementDemo(l) {
+      if (!l || !l.length) return [];
+      if (l.length > 4) throw erreur('Au plus 4 moyens de paiement.');
+      return l.map((m) => {
+        let v = String(m.valeur || '').trim(); const tit = String(m.titulaire || '').trim() || null;
+        if (tit && tit.length > 80) throw erreur('Nom du titulaire : 80 caractères au plus.');
+        if (m.type === 'orange_money' || m.type === 'mtn_momo') { v = v.replace(/[\s.+-]/g, ''); if (/^237\d{9}$/.test(v)) v = v.slice(3); if (!/^6\d{8}$/.test(v)) throw erreur('Numéro Mobile Money : 9 chiffres commençant par 6 (Cameroun).'); }
+        else if (m.type === 'mtn_marchand') { v = v.replace(/\s/g, ''); if (!/^\d{4,8}$/.test(v)) throw erreur('Code marchand MoMoPay : 4 à 8 chiffres.'); }
+        else if (m.type === 'lien') { if (!/^https:\/\/[^\s/@]+\.[^\s]{2,250}$/.test(v)) throw erreur('Lien de paiement : adresse complète commençant par https://'); }
+        else if (m.type === 'iban') { v = v.replace(/\s/g, '').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(v)) throw erreur('IBAN invalide.'); }
+        else throw erreur('Moyen de paiement inconnu');
+        return { type: m.type, valeur: v, titulaire: tit };
+      });
     }
     // Catégories avec places restantes (comme _categories_publiques, 059).
     function categoriesPubliques(d, e) {
@@ -1061,7 +1076,8 @@
         if (!(m > 0 && m <= 1e8)) throw erreur('Montant invalide.');
         if (nom.length < 1 || nom.length > 80) throw erreur('Indiquez votre nom (80 caractères au plus).');
         if (msg.length > 300) throw erreur('Message : 300 caractères au plus.');
-        d.contributions = (d.contributions || []).concat([{ id: uid(), evenement_id: e.id, created_at: new Date().toISOString(), nom, montant: m, devise: e.dons_devise, message: msg || null, recue: false, recue_le: null }]);
+        const moyen = (e.dons_moyens || []).some((x) => x.type === p.moyen) ? p.moyen : null;
+        d.contributions = (d.contributions || []).concat([{ id: uid(), evenement_id: e.id, created_at: new Date().toISOString(), nom, montant: m, devise: e.dons_devise, message: msg || null, moyen, recue: false, recue_le: null }]);
         ecrire(); return attendre(null);
       },
       envoyerBillet: async (reference, jeton) => {
@@ -1128,7 +1144,7 @@
         return attendre({ role: 'owner',
           evenement: { id: e.id, slug: e.slug, titre: e.titre, type: e.type, publie: e.publie, resume: e.resume, description: e.description, date_texte: e.date_texte,
             lieu: e.lieu, ville: e.ville, date_debut: e.date_debut, places: e.places, couleur: e.couleur, couleur_accent: e.couleur_accent, logo_url: e.logo_url || null, organisation: o ? o.nom : null, categories: categoriesPubliques(d, e) || [],
-            visibilite: e.visibilite || 'public', code_invitation: e.visibilite === 'prive' ? e.code_invitation : null, dons_actifs: !!e.dons_actifs, dons_devise: e.dons_devise || null, dons_instructions: e.dons_instructions || null },
+            visibilite: e.visibilite || 'public', code_invitation: e.visibilite === 'prive' ? e.code_invitation : null, dons_actifs: !!e.dons_actifs, dons_devise: e.dons_devise || null, dons_instructions: e.dons_instructions || null, dons_moyens: e.dons_moyens || [] },
           totaux: { inscriptions: ok.length, personnes: somme(ok), presents: somme(ok.filter((x) => x.arrivee_le)), annulees: ps.length - ok.length,
             dernieres_24h: ok.filter((x) => Date.now() - new Date(x.created_at) < 864e5).length },
           activites: d.activites.filter((a) => a.evenement_id === evenement).sort((x, y) => x.ordre - y.ordre).map((a) => ({ ...a,
@@ -1227,14 +1243,15 @@
         if (vis === 'prive' && (!e.code_invitation || nouveau)) { const b = new Uint8Array(12); crypto.getRandomValues(b); e.code_invitation = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); }
         ecrire(); return attendre({ visibilite: vis, code_invitation: vis === 'prive' ? e.code_invitation : null });
       },
-      orgModifierDons: async (evenement, actifs, devise, instructions) => {
+      orgModifierDons: async (evenement, actifs, devise, instructions, moyens) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
         const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
         const dev = String(devise || '').toUpperCase(); const ins = String(instructions || '').trim();
-        if (actifs && !['XAF', 'XOF', 'EUR', 'USD', 'CDF', 'GBP', 'CHF', 'CAD'].includes(dev)) throw erreur('Choisissez la devise des dons.');
-        if (actifs && ins.length < 5) throw erreur('Indiquez comment verser le don (numéro Mobile Money, IBAN…).');
+        const moy = moyensPaiementDemo(moyens);
         if (ins.length > 500) throw erreur('Instructions : 500 caractères au plus.');
-        e.dons_actifs = !!actifs; e.dons_devise = dev || null; e.dons_instructions = ins || null; ecrire(); return attendre(null);
+        if (actifs && !['XAF', 'XOF', 'EUR', 'USD', 'CDF', 'GBP', 'CHF', 'CAD'].includes(dev)) throw erreur('Choisissez la devise des dons.');
+        if (actifs && !moy.length && ins.length < 5) throw erreur('Ajoutez au moins un moyen de paiement (ou expliquez comment verser le don).');
+        e.dons_actifs = !!actifs; e.dons_devise = dev || null; e.dons_instructions = ins || null; e.dons_moyens = moy.length ? moy : null; ecrire(); return attendre(null);
       },
       orgContributions: async (evenement) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
