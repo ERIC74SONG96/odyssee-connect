@@ -15,7 +15,7 @@
   var HOTES_PUBLICS = ['inscription.odyssee-env.com'];
   var surProd = HOTES_PUBLICS.indexOf(location.hostname) !== -1;
   var demo = !!(c && c.demo === true && !c.supabaseUrl) && !surProd;
-  var FICHIERS = ['js/vendor/qrcode.min.js', 'js/data.js', 'js/parcours.js', 'js/espaces.js', 'js/organisateur.js',
+  var FICHIERS = ['js/vendor/qrcode.min.js', 'js/data.js', 'js/parcours.js', 'js/espaces.js', 'js/organisateur.js', 'js/admin.js', 'js/course.js', 'js/cartes.js',
     'js/motdepasse.js', 'js/creation.js', 'js/rejoindre.js', 'js/cadre.js', 'js/app.js'];
 
   // Le texte de panne n'est écrit dans la page qu'en cas de vraie panne : un robot qui lit la page
