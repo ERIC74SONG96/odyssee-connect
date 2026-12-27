@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Catégories de billets (27/12, odc-v107, migration 059)
+- L'organisateur crée jusqu'à 8 catégories (Espace organisateur → Espace → « Catégories de billets ») : nom, description, places (facultatif) et nombre fixe de personnes pour un pack. Billets gratuits.
+- Le participant choisit sa catégorie à l'inscription ; une catégorie complète est grisée. Le serveur impose la taille du pack et vérifie les places de la catégorie.
+- La catégorie figure sur le pass (« Billet VIP »), dans la liste des inscrits, l'export Excel, la liste d'entrée imprimable et les statistiques (tableau par catégorie). Une catégorie qui a des inscrits ne peut pas être retirée (on peut la renommer).
+
 ### Lot 17 (26/12, odc-v106, migrations 057 et 058)
 - Brussels Green Hackathon : vraie photo du Cinquantenaire (François Genon / Unsplash, celle de l'affiche) en fond de la page et sur les cartes, sous un voile vert, avec le crédit photo.
 - Quiz : la liste publique ne contient plus les bonnes réponses ; chaque réponse est corrigée par le serveur après le choix (revue 1 n°79).

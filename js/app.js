@@ -1665,7 +1665,18 @@
   function passVisio(x, e) {
     return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
   }
-  function passQR(ref, titre, sous, jeton, personnes, expire) {
+  // Catégories de billets (migration 059) : choix obligatoire quand l'événement en a.
+  function choixCategories(e) {
+    const cats = Array.isArray(e.categories) ? e.categories : [];
+    if (!cats.length) return '';
+    const libres = cats.filter((c) => c.restantes == null || c.restantes > 0);
+    return `<fieldset class="choix-categories"><legend>Catégorie de billet</legend>
+      ${cats.map((c) => { const complet = c.restantes != null && c.restantes <= 0;
+        return `<label class="case categorie${complet ? ' complet' : ''}"><input type="radio" name="categorie" value="${esc(c.id)}" required${complet ? ' disabled' : ''}${libres.length === 1 && libres[0] === c ? ' checked' : ''}>
+          <span><b>${esc(c.nom)}</b>${c.personnes ? `<small>Billet pour ${esc(c.personnes)} personne${c.personnes > 1 ? 's' : ''}</small>` : ''}${c.description ? `<small>${esc(c.description)}</small>` : ''}${c.restantes != null ? `<small>${complet ? 'Complet' : esc(c.restantes) + ' place' + (c.restantes > 1 ? 's' : '') + ' restante' + (c.restantes > 1 ? 's' : '')}</small>` : ''}</span></label>`; }).join('')}
+    </fieldset>`;
+  }
+  function passQR(ref, titre, sous, jeton, personnes, expire, categorie) {
     if (jeton && expire) return `<div class="carte pile pass-ev pass-expire">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
         <span class="statut">Billet expiré</span>
@@ -1675,6 +1686,7 @@
     if (jeton && !sous) sous = 'Présentez ce QR code à l\'entrée : l\'équipe d\'accueil le scanne.' + (personnes > 1 ? ` Valable pour ${personnes} personnes.` : '');
     return `<div class="carte pile pass-ev">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
+        ${categorie ? `<span class="pass-categorie">Billet ${esc(categorie)}</span>` : ''}
         ${jeton ? `<div class="qr-pass" data-qr="${esc('ODC|B|' + jeton)}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>` : ''}
         <span class="ref">${esc(ref)}</span>
         <span class="note">${sous || 'Référence de votre inscription, enregistrée sur cet appareil. Gardez-la : l\'équipe peut vous la demander à l\'accueil.'}</span>
@@ -1772,6 +1784,7 @@
         <b>${off ? 'Pré-inscription : rester informé (ne remplace pas la candidature officielle)' : 'Candidater au hackathon'}</b>
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
+        ${choixCategories(e)}
         <div class="grille2"><label class="champ">Taille de l'équipe <small>vous compris</small><input name="personnes" type="number" min="1" max="20" required placeholder="Ex. 4" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
         <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
@@ -1882,7 +1895,8 @@
           <b>Je participe</b>${e.inscriptions_fin ? `<span class="note" style="margin:0">Inscriptions ouvertes jusqu'au ${esc(fmtLimite(e.inscriptions_fin))}.</span>` : ''}
           <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" value="${esc(S.moi && !deja ? S.moi.prenom || '' : '')}"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
           <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
-          <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email" value="${esc((S.cpt && S.cpt.email) || '')}"></label></div>
+          ${choixCategories(e)}
+          <div class="grille2"><label class="champ">Nombre de personnes${(e.categories || []).some((c) => c.personnes) ? ' <small>sauf pack : nombre fixé par le pack</small>' : ''}<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email" value="${esc((S.cpt && S.cpt.email) || '')}"></label></div>
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
             ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.'
@@ -1989,7 +2003,7 @@
                   <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
               : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => !billetValableIci(x) ? billetPlusValable(x)
-                  : (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e))) + (x.jeton && !billetExpire(e) ? garderBillet(x, e) : '')).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
+                  : (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e), x.categorie)) + (x.jeton && !billetExpire(e) ? garderBillet(x, e) : '')).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
                 ${deja && !fini && e.slug ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Partagez l'affiche et votre visuel sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
                   <div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div></div>` : ''}`}
           </div>`
@@ -4263,12 +4277,16 @@
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
         if (!emailValide(v.email)) return echec("L'adresse e-mail est obligatoire : vérifiez-la (votre billet y est envoyé).");
         const e = S.evs.find((x) => x.id === S.evSel);
+        const cats = e && Array.isArray(e.categories) ? e.categories : [];
+        const cat = cats.find((c) => c.id === v.categorie) || null;
+        if (cats.length && !cat) return echec('Choisissez une catégorie de billet.');
         // consentement : la case est obligatoire dans le formulaire ; le serveur en garde la date (033).
-        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message, consentement: !!v.consentement, lier_compte: !!S.cpt };
+        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: cat && cat.personnes ? cat.personnes : v.personnes, message: v.message, consentement: !!v.consentement, lier_compte: !!S.cpt };
+        if (cat) champs.categorie = cat.id;
         let ref, jeton = null;
         if (D.creerBillet) { const b = await D.creerBillet(champs); ref = b.reference; jeton = b.jeton; } else ref = await D.creerParticipation(champs);
-        const n = Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
-        S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '', compte: !!S.cpt }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
+        const n = cat && cat.personnes ? cat.personnes : Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
+        S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '', compte: !!S.cpt, categorie: cat ? cat.nom : null }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
         S.partFaite = S.evSel; chargerEtat();
         // Petit retour au toucher sur téléphone quand l'inscription réussit (revue 2 n°60), si l'appareil le permet.
         try { if (navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate(60); } catch (x) { /* sans vibration */ }
