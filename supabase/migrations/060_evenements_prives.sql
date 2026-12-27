@@ -46,7 +46,8 @@ revoke all on public.contributions from public, anon, authenticated;
 
 create or replace function public._nouveau_code_invitation() returns text
 language sql volatile set search_path = public, pg_temp as $$
-  select substr(encode(gen_random_bytes(18), 'hex'), 1, 24);
+  -- gen_random_uuid() fait partie de PostgreSQL (pgcrypto est dans le schéma « extensions » sur Supabase).
+  select substr(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 1, 24);
 $$;
 revoke all on function public._nouveau_code_invitation() from public, anon, authenticated;
 
