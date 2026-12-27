@@ -2296,7 +2296,7 @@
   // Cartes (#carte, #suivi du 10 KM) : js/cartes.js
   const CARTES = window.ODC_CARTES({ C, D, I, S, TYPES, V, chargerScript, entete, esc, estEnLigne, evsPublics, normaliser, passe, prenomActuel, quand, stockage,
     rendre: (h) => rendre(h), route: () => route(), toast: (m) => toast(m) });
-  const { TYPES_POINT, arreterCarte, arreterPosition, demarrerPosition, initCarte, positionAutour } = CARTES;
+  const { TYPES_POINT, appareil, arreterCarte, arreterPosition, demarrerPosition, initCarte, positionAutour } = CARTES;
   // ---------------------------------------------------------------
   // Fil d'actualité
   // ---------------------------------------------------------------
