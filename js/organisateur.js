@@ -296,6 +296,13 @@ window.ODC_ORGANISATEUR = function (x) {
         <span class="note">${esc(fmtJour(arr.jour, true))} · ${esc(pl(arr.total, 'personne'))} · pic à ${esc(arr.pic.h)} h (${esc(arr.pic.n)})</span>
         ${barres(arr.points, "Personnes arrivées par heure", (p) => p.h + ' h')}</div>`);
     }
+    const parCat = (st.par_categorie || []).filter((c) => c && c.nom);
+    if (parCat.length) {
+      bloc.push(`<div class="carte pile" style="gap:6px"><b>Par catégorie de billet</b>
+        <table class="table-cat"><thead><tr><th scope="col">Catégorie</th><th scope="col">Billets</th><th scope="col">Personnes</th><th scope="col">Présents</th><th scope="col">Places</th></tr></thead><tbody>
+        ${parCat.map((c) => `<tr><th scope="row">${esc(c.nom)}</th><td>${esc(c.inscriptions)}</td><td>${esc(c.personnes)}</td><td>${esc(c.presents)}</td><td>${c.places ? esc(c.places) : '—'}</td></tr>`).join('')}
+        </tbody></table></div>`);
+    }
     const ins = Number(tot.inscriptions) || 0;
     if (ins) bloc.push(`<p class="note">Consentement enregistré pour ${esc(tot.consentements || 0)} inscription${ins > 1 ? 's' : ''} sur ${esc(ins)} (trace tenue depuis le 19 décembre 2026) · ${esc(tot.avec_email || 0)} avec adresse e-mail.</p>`);
     bloc.push('<button class="btn contour" type="button" data-action="org-rapport">Rapport pour les partenaires (PDF)</button>');
@@ -371,7 +378,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
             <span style="display:flex;gap:6px;align-items:baseline">${p.bloque ? '<span class="org-badge annule">Billet bloqué</span>' : ''}<span class="org-badge ${st}">${st === 'present' ? 'Présent ' + esc(heure(p.arrivee_le)) : esc(STATUTS[st])}</span></span>
           </span>
           ${actions}
-          ${p.activite ? `<span class="note">${esc(p.activite)}</span>` : ''}
+          ${p.activite ? `<span class="note">${esc(p.activite)}</span>` : ''}${p.categorie ? `<span class="note">Billet ${esc(p.categorie)}</span>` : ''}
           <span class="note"><a href="tel:${esc(String(p.telephone || '').replace(/\s/g, ''))}">${esc(p.telephone)}</a>${p.email ? ` · <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''}</span>
           <span class="note">${esc(p.reference)} · inscrit le ${esc(fmtDate(p.created_at, true))}</span>
           ${peutEcrire() && p.statut !== 'annule' ? (o.confirme === p.reference
@@ -482,6 +489,37 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
         <button class="btn contour" type="submit">Créer la nouvelle édition</button>
       </form></details>`;
   }
+  // ---------- Catégories de billets (migration 059) ----------
+  // Lignes en cours d'édition gardées dans S.org.catLignes (relues du formulaire avant d'ajouter ou de retirer une ligne).
+  function lignesCategories(ev) {
+    const o = S.org;
+    if (!o.catLignes) o.catLignes = (ev.categories || []).map((c) => ({ id: c.id, nom: c.nom || '', description: c.description || '', places: c.places || '', personnes: c.personnes || '', restantes: c.restantes }));
+    return o.catLignes;
+  }
+  function lireLignesCategories(f) {
+    const o = S.org; if (!f || !o || !o.catLignes) return;
+    o.catLignes = o.catLignes.map((l, i) => ({ ...l,
+      nom: (f.elements['nom_' + i] || {}).value || '', description: (f.elements['desc_' + i] || {}).value || '',
+      places: (f.elements['places_' + i] || {}).value || '', personnes: (f.elements['pers_' + i] || {}).value || '' }));
+  }
+  function formCategories(ev) {
+    const l = lignesCategories(ev);
+    return `<form data-form="org-categories" class="carte pile" style="gap:8px" novalidate>
+      <b>Catégories de billets</b>
+      <span class="note">Facultatif. Exemple : Standard, VIP, Invité, Pack amis (3 personnes). Si vous en créez, chaque participant choisit sa catégorie en s'inscrivant. Laissez « Places » vide pour ne pas limiter ; « Personnes » sert aux packs (nombre fixe de personnes par billet). Billets gratuits.</span>
+      ${l.length ? l.map((c, i) => `<div class="cat-ligne">
+          <div class="grille2"><label class="champ">Nom<input name="nom_${i}" maxlength="40" required value="${esc(c.nom)}" placeholder="Ex. VIP"></label>
+            <label class="champ">Description <small>facultatif</small><input name="desc_${i}" maxlength="120" value="${esc(c.description)}" placeholder="Ex. Accès au salon"></label></div>
+          <div class="grille2"><label class="champ">Places <small>facultatif</small><input name="places_${i}" type="number" min="1" max="100000" inputmode="numeric" value="${esc(c.places)}"></label>
+            <label class="champ">Personnes par billet <small>pack, facultatif</small><input name="pers_${i}" type="number" min="1" max="20" inputmode="numeric" value="${esc(c.personnes)}"></label></div>
+          <span style="display:flex;justify-content:space-between;align-items:center;gap:8px">${c.restantes != null && c.places ? `<small class="note" style="margin:0">${esc(c.restantes)} place(s) restante(s)</small>` : '<span></span>'}
+            <button class="btn contour petit" type="button" data-action="org-cat-retirer" data-i="${i}">Retirer</button></span>
+        </div>`).join('') : '<p class="note" style="margin:0">Aucune catégorie : un seul type de billet.</p>'}
+      <p class="erreur" role="alert"></p>
+      <span style="display:flex;gap:8px;flex-wrap:wrap">${l.length < 8 ? '<button class="btn contour petit" type="button" data-action="org-cat-ajouter">Ajouter une catégorie</button>' : ''}
+        <button class="btn petit" type="submit">Enregistrer les catégories</button></span>
+    </form>`;
+  }
   function espace(t) {
     const ev = t.evenement;
     if (!peutEcrire()) return '<p class="vide">Réservé aux administrateurs de l\'organisation.</p>';
@@ -496,7 +534,8 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
         <span class="note">Exemple : « cmci27 » donne <b>inscription.odyssee-env.com/e/cmci27</b>. 3 à 20 caractères, lettres minuscules et chiffres. L'ancien lien reste valable. L'aperçu WhatsApp (titre, date, affiche) apparaît sous ce lien au plus tard une heure après l'enregistrement.</span>
         <label class="champ">Lien court<input name="raccourci" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" pattern="[a-z0-9]{3,20}" placeholder="ex. cmci27" value="${esc(pub.raccourci || '')}"></label>
         <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Enregistrer le lien court</button></form>` : '';
-    return `${infosEvenement(ev)}${court}${wa}<form data-form="org-espace" class="carte pile" style="gap:10px" novalidate>
+    const cats = D.orgModifierCategories ? formCategories(ev) : '';
+    return `${infosEvenement(ev)}${cats}${court}${wa}<form data-form="org-espace" class="carte pile" style="gap:10px" novalidate>
       <b>Présentation et couleurs</b>
       <label class="champ">Accroche<input name="resume" maxlength="300" value="${esc(ev.resume || '')}"></label>
       <label class="champ">Présentation<textarea name="description" rows="5" maxlength="5000">${esc(ev.description || '')}</textarea></label>
@@ -570,8 +609,8 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     if (imprimer) { imprimerListe(l); rendre(false); return; }
     // Protection contre l'injection de formules dans Excel : préfixer = + - @
     const cel = (v) => { let s = v == null ? '' : String(v); if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    const entetes = ['Référence', 'Inscrit le', 'Prénom', 'Nom', 'Téléphone', 'E-mail', 'Personnes', 'Activité', 'Statut', 'Arrivée'];
-    const lignes = l.map((p) => [p.reference, fmtDate(p.created_at, true), p.prenom, p.nom, p.telephone, p.email || '', p.personnes, p.activite || '',
+    const entetes = ['Référence', 'Inscrit le', 'Prénom', 'Nom', 'Téléphone', 'E-mail', 'Personnes', 'Catégorie', 'Activité', 'Statut', 'Arrivée'];
+    const lignes = l.map((p) => [p.reference, fmtDate(p.created_at, true), p.prenom, p.nom, p.telephone, p.email || '', p.personnes, p.categorie || '', p.activite || '',
       STATUTS[p.statut === 'annule' ? 'annule' : p.arrivee_le ? 'present' : 'inscrit'], p.arrivee_le ? fmtDate(p.arrivee_le, true) : ''].map(cel).join(';'));
     const csv = '\ufeff' + [entetes.map(cel).join(';')].concat(lignes).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -587,14 +626,15 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     const ev = S.evContext || {};
     const lignes = l.filter((p) => p.statut !== 'annule').slice().sort((a, b) => (String(a.nom || '') + ' ' + String(a.prenom || '')).localeCompare(String(b.nom || '') + ' ' + String(b.prenom || ''), 'fr', { sensitivity: 'base' }));
     const pers = lignes.reduce((n, p) => n + (Number(p.personnes) || 1), 0);
+    const avecCat = lignes.some((p) => p.categorie);
     const doc = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Liste d'entrée · ${esc(ev.titre || '')}</title>
       <style>body{font:12px/1.35 system-ui,Arial,sans-serif;margin:14mm;color:#111}h1{font-size:18px;margin:0 0 2px}p{margin:0 0 10px;color:#444}
       table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px 6px;text-align:left}th{background:#eee}td.c{width:18px}td.n{width:40px;text-align:center}
       tr{break-inside:avoid}@page{size:A4;margin:12mm}</style></head><body>
       <h1>Liste d'entrée · ${esc(ev.titre || '')}</h1>
       <p>${esc(lignes.length)} inscription${lignes.length > 1 ? 's' : ''} · ${esc(pers)} personne${pers > 1 ? 's' : ''} · imprimée le ${esc(new Date().toLocaleString('fr-FR'))}. Cochez à l'arrivée ; ressaisissez ensuite dans l'application (« Faire entrer »).</p>
-      <table><thead><tr><th></th><th>Nom</th><th>Prénom</th><th>Référence</th><th>Pers.</th><th>Déjà entré</th></tr></thead><tbody>
-      ${lignes.map((p) => `<tr><td class="c">☐</td><td>${esc(p.nom || '')}</td><td>${esc(p.prenom || '')}</td><td>${esc(p.reference || '')}</td><td class="n">${esc(p.personnes || 1)}</td><td>${p.arrivee_le ? esc(fmtDate(p.arrivee_le, true)) : ''}</td></tr>`).join('')}
+      <table><thead><tr><th></th><th>Nom</th><th>Prénom</th><th>Référence</th>${avecCat ? '<th>Billet</th>' : ''}<th>Pers.</th><th>Déjà entré</th></tr></thead><tbody>
+      ${lignes.map((p) => `<tr><td class="c">☐</td><td>${esc(p.nom || '')}</td><td>${esc(p.prenom || '')}</td><td>${esc(p.reference || '')}</td>${avecCat ? `<td>${esc(p.categorie || '')}</td>` : ''}<td class="n">${esc(p.personnes || 1)}</td><td>${p.arrivee_le ? esc(fmtDate(p.arrivee_le, true)) : ''}</td></tr>`).join('')}
       </tbody></table></body></html>`;
     const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
     document.body.appendChild(f);
@@ -611,6 +651,16 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       case 'org-actualiser': o.erreur = null; o.tableau = null; o.inscrits = null; o.stats = null; rendre(false); charger(o, 'tout'); return true;
       case 'org-deconnexion': if (window.ODC_OUBLIER_COMPTE) window.ODC_OUBLIER_COMPTE(); Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; S.staff = false; rendre(false); }); return true;
       case 'org-export': exporter(o); return true;
+      case 'org-cat-ajouter': case 'org-cat-retirer': {
+        lireLignesCategories(document.querySelector('form[data-form="org-categories"]'));
+        if (!o.catLignes) o.catLignes = [];
+        if (a === 'org-cat-ajouter' && o.catLignes.length < 8) o.catLignes.push({ id: null, nom: '', description: '', places: '', personnes: '', restantes: null });
+        if (a === 'org-cat-retirer') o.catLignes.splice(Number(b.dataset.i), 1);
+        rendre(false);
+        const champ = a === 'org-cat-ajouter' && document.querySelector('form[data-form="org-categories"] [name="nom_' + (o.catLignes.length - 1) + '"]');
+        if (champ) champ.focus();
+        return true;
+      }
       case 'org-imprimer': exporter(o, true); return true;
       case 'org-rapport': rapport(o); return true;
       case 'org-plus':
@@ -736,6 +786,24 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       await D.orgModifierEvenement(o.evId, { titre: v.titre.trim(), date_debut: v.date_debut, heure_debut: v.heure_debut || '', lieu: v.lieu, ville: v.ville,
         places: v.places || '', inscriptions_fin: fin ? fin.toISOString() : '', resume: (o.tableau.evenement || {}).resume, description: (o.tableau.evenement || {}).description, date_texte: (o.tableau.evenement || {}).date_texte });
       toast('Informations enregistrées');
+      if (x.rechargerEvs) await x.rechargerEvs();
+      await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-categories') {
+      lireLignesCategories(f);
+      const pris = [];
+      const slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'billet';
+      const liste = [];
+      for (const c of o.catLignes || []) {
+        const nom = String(c.nom || '').trim();
+        if (!nom) { echec('Chaque catégorie doit avoir un nom (ou retirez la ligne vide).'); return true; }
+        let id = c.id; if (!id) { id = slug(nom); let k = 2; while (pris.includes(id) || (o.catLignes || []).some((x) => x !== c && x.id === id)) id = slug(nom).slice(0, 21) + '-' + k++; }
+        pris.push(id);
+        liste.push({ id, nom, description: String(c.description || '').trim() || null, places: c.places === '' ? null : Number(c.places), personnes: c.personnes === '' ? null : Number(c.personnes) });
+      }
+      await D.orgModifierCategories(o.evId, liste);
+      o.catLignes = null;
+      toast(liste.length ? 'Catégories de billets enregistrées' : 'Catégories retirées : un seul type de billet');
       if (x.rechargerEvs) await x.rechargerEvs();
       await charger(o, 'tout'); return true;
     }
