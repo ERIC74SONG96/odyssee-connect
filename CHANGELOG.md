@@ -8,6 +8,9 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Découpage d'app.js, étape 1 (27/12, odc-v111)
+- Suite à la revue d'architecture : la console de l'équipe passe dans js/admin.js, le parcours d'inscription au 10 KM dans js/course.js, les cartes dans js/cartes.js. app.js passe de 4 550 à 3 511 lignes. Aucun changement visible pour les utilisateurs.
+
 ### Bouton « Payer » pour les dons (27/12, odc-v110, migration 061)
 - L'organisateur indique jusqu'à 4 moyens de paiement : numéro Orange Money ou MTN MoMo, code marchand MTN MoMoPay, lien de paiement (Wave, PayPal, Stripe…), IBAN.
 - L'invité indique son don puis touche « Payer » : ouverture du menu Orange Money (#150#) ou MTN MoMo (*126#) avec numéro et montant affichés et copiables ; MoMoPay avec le montant prérempli (*126*4*code*montant#) ; page de paiement ; ou IBAN et communication à copier. L'argent va directement aux organisateurs.
