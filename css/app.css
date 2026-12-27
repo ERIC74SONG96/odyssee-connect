@@ -949,3 +949,6 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[role=button]:focus-v
 .table-cat{width:100%;border-collapse:collapse;font-size:14px}
 .table-cat th,.table-cat td{padding:6px 8px;border-bottom:1px solid var(--ligne,#dfe7e2);text-align:right}
 .table-cat th[scope=row],.table-cat thead th:first-child{text-align:left}
+.don-instructions{margin:0;white-space:pre-line;font-weight:700;background:var(--fond-doux,#f3f7f4);border-radius:10px;padding:10px 12px}
+.lien-invitation{width:100%;font:inherit;font-size:14px;padding:10px;border:1px solid var(--ligne,#dfe7e2);border-radius:10px;background:#fff}
+.don-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--ligne,#dfe7e2);padding-top:8px}
