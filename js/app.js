@@ -294,6 +294,53 @@
     return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
   }
 
+  // ---------- Événements privés (migration 060) ----------
+  // Un événement privé n'est dans aucune liste publique ; il s'ouvre par #inv/<code>. Les codes ouverts sur cet
+  // appareil sont gardés (au plus 20) pour retrouver l'événement, son pass et son espace après un rechargement.
+  const RX_INV = /^[a-z0-9]{24}$/;
+  const estPrive = (e) => !!(e && e.visibilite === 'prive');
+  const evsPublics = () => (S.evs || []).filter((e) => !estPrive(e));
+  function enregistrerPrive(ev, code) {
+    ev.invitation = code;
+    window.ODC_CODES_INVITATION = window.ODC_CODES_INVITATION || {};
+    if (ev.slug) window.ODC_CODES_INVITATION[ev.slug] = code;
+    return ev;
+  }
+  async function evenementsPrives() {
+    const codes = (stockage.lire('odc_invitations') || []).filter((c) => RX_INV.test(c));
+    if (!codes.length || !D.evenementInvitation) return [];
+    const res = await Promise.all(codes.map((c) => D.evenementInvitation(c).then((ev) => ({ c, ev }), () => ({ c, ev: undefined }))));
+    // Code remplacé par les organisateurs (ou événement retiré) : on l'oublie ; erreur réseau : on le garde.
+    const gardes = res.filter((x) => x.ev !== null).map((x) => x.c);
+    if (gardes.length !== codes.length) stockage.ecrire('odc_invitations', gardes);
+    return res.filter((x) => x.ev).map((x) => enregistrerPrive(x.ev, x.c));
+  }
+  // Membre d'une organisation : ses événements privés restent ouvrables depuis « Mes événements à gérer ».
+  function garderInvitationsEquipe(l) {
+    const codes = stockage.lire('odc_invitations') || [];
+    const nouveaux = (l || []).map((x) => x.code_invitation).filter((c) => RX_INV.test(c || '') && !codes.includes(c));
+    if (!nouveaux.length) return;
+    stockage.ecrire('odc_invitations', nouveaux.concat(codes).slice(0, 20));
+    chargerEtat();
+  }
+  window.ODC_GARDER_INVITATION = (code) => garderInvitationsEquipe([{ code_invitation: code }]);
+  async function ouvrirInvitation(code) {
+    if (S.invOuverture === code) return; S.invOuverture = code; S.invErreur = null;
+    try {
+      const ev = await D.evenementInvitation(code);
+      if (!ev) { S.invErreur = 'introuvable'; rendre(false); return; }
+      const codes = [code].concat((stockage.lire('odc_invitations') || []).filter((c) => c !== code && RX_INV.test(c))).slice(0, 20);
+      stockage.ecrire('odc_invitations', codes);
+      enregistrerPrive(ev, code);
+      S.evs = (S.evs || []).filter((x) => x.id !== ev.id).concat([ev]);
+      location.replace('#event/' + encodeURIComponent(ev.slug));
+    } catch (e) { S.invErreur = 'reseau'; S.invOuverture = null; rendre(false); }
+  }
+  const vueInvitation = () => `${entete('Invitation', 'accueil')}<div class="pad pile">${S.invErreur === 'introuvable'
+      ? `<div class="info r">${I.info}<span>Cette invitation n'est plus valable : les organisateurs ont peut-être changé le lien. Demandez-leur le nouveau lien.</span></div>`
+      : S.invErreur === 'reseau' ? `<div class="info r">${I.info}<span>Connexion impossible. Vérifiez votre réseau, puis rouvrez le lien d'invitation.</span></div>`
+      : '<p class="vide">Ouverture de l\'invitation…</p>'}</div>`;
+
   async function chargerEtat() {
     try {
       // Chaque source est indépendante : une panne de l'une ne bloque plus les autres. Si la liste des événements
@@ -304,7 +351,7 @@
         D.evenements().then((x) => x || [], () => null)
       ]);
       S.etat = etat; S.annonces = ann || [];
-      if (evs) S.evs = evs;
+      if (evs) S.evs = evs.concat(await evenementsPrives());
       else { clearTimeout(S.relanceEvs); S.relanceEvs = setTimeout(chargerEtat, 6000); }
       const v = route();
       if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'explorer', 'actions', 'evenement', 'espace', 'organisation'].includes(v)) rendre(false);
@@ -374,6 +421,7 @@
   // Écrans
   // ---------------------------------------------------------------
   const V = {};
+  V.invitation = () => vueInvitation();
 
   const couleurDist = { vert: ['#e6f2e3', '#0b4d2c'], jaune: ['#fdf3cf', '#13241a'], rouge: ['#fde8e8', '#c62828'] };
   function lignesDistances(choisi, action) {
@@ -407,7 +455,7 @@
     if (!S.evs) return '<p class="vide">Chargement…</p>';
     const cat = HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous')) || HUB_CATS[0];
     const q = (S.hubQ || '').trim().toLowerCase();
-    const l = S.evs.filter((e) => e.rubrique !== 'action' && !passe(e))
+    const l = evsPublics().filter((e) => e.rubrique !== 'action' && !passe(e))
       .filter((e) => !cat[3] || cat[3].includes(e.type) || (cat[3].includes('__enligne') && estEnLigne(e)))
       .filter((e) => !q || [e.titre, e.ville, e.resume, orgEv(e)].filter(Boolean).join(' ').toLowerCase().includes(q));
     const aide = cat[4] ? `<p class="note" style="margin:0">${cat[4]}</p>` : '';
@@ -428,7 +476,7 @@
       ${tout ? '' : `<button type="button" class="btn contour" data-action="hub-tout">Voir les ${l.length} événements</button>`}`;
   }
   function hubUne() {
-    const evs = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && e.inscription !== 'course20km').slice(0, 6);
+    const evs = evsPublics().filter((e) => e.rubrique !== 'action' && !passe(e) && e.inscription !== 'course20km').slice(0, 6);
     const dixKm = `<a class="une-carte" href="#course"><img src="images/coureurs.webp" alt="" loading="lazy"><span class="une-voile"></span>
         <span class="une-txt"><b>10 KM de Yaoundé 2027</b><span>${esc(C.evenement.dateTexte)} · Yaoundé</span><em>L'Odyssée de l'environnement</em></span></a>`;
     return dixKm + evs.map((e) => {
@@ -439,7 +487,7 @@
   }
   function hubOrganisations() {
     const vues = new Map();
-    for (const e of (S.evs || []).filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, slug: e.organisation_slug || 'odyssee' }); vues.get(n).n += 1; }
+    for (const e of evsPublics().filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, slug: e.organisation_slug || 'odyssee' }); vues.get(n).n += 1; }
     // La recherche de l'accueil filtre aussi les organisations (nom).
     const q = (S.hubQ || '').trim().toLowerCase();
     const l = [...vues.values()].filter((o) => !q || o.nom.toLowerCase().includes(q));
@@ -451,7 +499,7 @@
   }
 
   V.accueil = () => {
-    const prochains = S.evs ? S.evs.filter((e) => !passe(e)) : [];
+    const prochains = S.evs ? evsPublics().filter((e) => !passe(e)) : [];
     const course = prochains.find((e) => e.inscription === 'course20km');
     const jours = Math.max(0, Math.floor((new Date(C.evenement.depart) - Date.now()) / 86400000));
     const tuiles = [
@@ -940,7 +988,7 @@
     if (S.benevoleFait) return `${entete('Merci !', 'communaute')}<div class="pad pile">
       <div class="info">${I.ok}<span>Votre candidature est enregistrée, référence <span class="ref">${esc(S.benevoleFait)}</span>. L'équipe vous contactera pour confirmer votre mission.</span></div>
       <a class="btn" href="#accueil">Retour à l'accueil</a></div>`;
-    const evsOdy = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && !e.organisation_id);
+    const evsOdy = evsPublics().filter((e) => e.rubrique !== 'action' && !passe(e) && !e.organisation_id);
     return `${entete('Devenir bénévole', 'communaute', "L'Odyssée de l'environnement")}
       <div class="pad">
         <form data-form="benevole" novalidate>
@@ -1379,7 +1427,7 @@
   // avec le titre, la date et l'affiche de l'événement pour WhatsApp et les réseaux (revue 1 n°100) ;
   // sans page (événement tout récent), le serveur renvoie vers #event/<slug>. partageCourt: false le coupe.
   // Lien court choisi par l'organisateur (migration 056), sinon le nom de l'événement.
-  const lienPublicEv = (e) => (C.partageCourt !== false && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
+  const lienPublicEv = (e) => estPrive(e) ? location.origin + location.pathname + '#inv/' + e.invitation : (C.partageCourt !== false && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
     ? location.origin + '/e/' + (/^[a-z0-9]{3,20}$/.test(e.raccourci || '') ? e.raccourci : e.slug) : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
   function texteInvitation(e) {
     const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
@@ -1459,7 +1507,7 @@
 
   function listeEvs(rubrique, filtre, style) {
     if (!S.evs) return '<p class="vide">Chargement…</p>';
-    let l = S.evs.filter((e) => e.rubrique === rubrique);
+    let l = evsPublics().filter((e) => e.rubrique === rubrique);
     if (filtre === 'avenir') l = l.filter((e) => !passe(e) && !enCours(e));
     if (filtre === 'encours') l = l.filter(enCours);
     if (filtre === 'passes') l = l.filter(passe).reverse();
@@ -1496,8 +1544,8 @@
     const t = S.evType || 'hackathon';
     const T = { course: 'Courses et marches vertes', hackathon: 'Hackathons', forum: 'Forums et conférences', action: "Campagnes d'action", espaces: 'Espaces des organisations' };
     const rubrique = t === 'action' ? 'action' : 'evenement';
-    const l = t === 'espaces' ? (S.evs || []).filter((e) => e.mini_app && e.slug)
-      : (S.evs || []).filter((e) => e.rubrique === rubrique && (rubrique === 'action' || e.type === t));
+    const l = t === 'espaces' ? evsPublics().filter((e) => e.mini_app && e.slug)
+      : evsPublics().filter((e) => e.rubrique === rubrique && (rubrique === 'action' || e.type === t));
     const carte = (e) => `<a class="carte lien-carte" href="${e.slug ? '#event/' + encodeURIComponent(e.slug) : '#evenement'}"${e.slug ? '' : ` data-action="ouvrir-ev" data-id="${e.id}"`}>
         <span class="pile" style="gap:2px"><b>${esc(e.titre)}</b>${t === 'espaces' && e.organisation_nom ? `<span class="note">${esc(e.organisation_nom)}</span>` : ''}<span class="note">${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span></span><span style="color:var(--vert)">${I.fleche}</span></a>`;
     return `${entete(T[t] || 'Événements', 'evenements')}
@@ -1513,7 +1561,7 @@
   const normaliser = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function exFiltrer() {
     const q = normaliser(S.exQ), v = S.exVille || '', ty = S.exType || '', p = S.exQuand || 'avenir', auj = aujourdhui();
-    return (S.evs || []).filter((e) => e.rubrique === 'evenement').filter((e) => {   // les actions environnementales ont leur page « Nos actions »
+    return evsPublics().filter((e) => e.rubrique === 'evenement').filter((e) => {   // les actions environnementales ont leur page « Nos actions »
       const fin = e.date_fin || e.date_debut;
       if (p === 'avenir' && fin && fin < auj) return false;
       if (p === 'passes' && (!fin || fin >= auj)) return false;
@@ -1546,8 +1594,8 @@
       : '<p class="vide">Aucun événement ne correspond. Essayez une autre ville ou une autre période.</p>'}`;
   }
   V.explorer = () => {
-    const villes = [...new Set((S.evs || []).map((e) => String(e.ville || '').split(',')[0].trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-    const types = [...new Set((S.evs || []).filter((e) => e.rubrique === 'evenement').map((e) => e.type))].filter((t) => TYPES[t]);
+    const villes = [...new Set(evsPublics().map((e) => String(e.ville || '').split(',')[0].trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const types = [...new Set(evsPublics().filter((e) => e.rubrique === 'evenement').map((e) => e.type))].filter((t) => TYPES[t]);
     const sel = (k, val) => (S[k] || '') === val ? ' selected' : '';
     return `${entete('Trouver un événement', 'evenements')}
       <div class="ex-recherche">
@@ -1664,6 +1712,25 @@
   }
   function passVisio(x, e) {
     return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
+  }
+  // Dons d'un événement privé (060) : déclarés ici, versés par l'invité lui-même (l'application ne touche pas l'argent).
+  function blocDons(e, fini) {
+    if (!estPrive(e) || !e.dons_actifs || !e.dons_devise || fini) return '';
+    S.donsFaits = S.donsFaits || {};
+    if (S.donsFaits[e.id]) return `<div class="carte pile" style="gap:8px"><b>Merci pour votre don</b>
+      <div class="info">${I.ok}<span>Les organisateurs voient votre don (${esc(S.donsFaits[e.id])}). Pensez à le verser avec les informations ci-dessous si ce n'est pas déjà fait.</span></div>
+      <p style="margin:0;white-space:pre-line">${esc(e.dons_instructions || '')}</p>
+      <button class="btn contour petit" type="button" data-action="don-autre">Faire un autre don</button></div>`;
+    return `<form data-form="contribution" class="carte pile" style="gap:8px" novalidate>
+      <b>Faire un don aux organisateurs</b>
+      <span class="note">Comment verser votre don :</span>
+      <p class="don-instructions">${esc(e.dons_instructions || '')}</p>
+      <div class="grille2"><label class="champ">Votre nom<input name="nom" required maxlength="80" value="${esc(S.moi ? [S.moi.prenom, S.moi.nom].filter(Boolean).join(' ') : '')}"></label>
+        <label class="champ">Montant (${esc(e.dons_devise)})<input name="montant" required type="number" min="1" step="any" inputmode="decimal"></label></div>
+      <label class="champ">Un mot pour eux <small>facultatif</small><input name="message" maxlength="300"></label>
+      <p class="note" style="margin:0">L'application ne transmet pas d'argent : vous versez le don vous-même avec les informations ci-dessus. Ce formulaire prévient seulement les organisateurs.</p>
+      <p class="erreur" role="alert"></p>
+      <button class="btn" type="submit">Indiquer mon don</button></form>`;
   }
   // Catégories de billets (migration 059) : choix obligatoire quand l'événement en a.
   function choixCategories(e) {
@@ -1956,6 +2023,7 @@
             <span class="ev2-chip">${esc(CHIP_EV[e.type] || lib)}</span>
             <h2 class="ev2-titre">${esc(e.titre)}</h2>
             ${e.resume ? `<p class="ev2-resume">${esc(e.resume)}</p>` : ''}
+            ${estPrive(e) ? `<div class="info j">${I.info}<span><b>Événement privé.</b> Il n'apparaît pas dans l'application : seules les personnes qui ont reçu le lien d'invitation peuvent le voir et s'inscrire. Ne partagez ce lien qu'avec les invités.</span></div>` : ''}
             <div class="ev2-grille">
               <div class="ev2-gauche">
                 ${affiche ? `<figure class="ev2-affiche"><img class="affiche-ev" src="${esc(affiche)}" alt="${esc('Affiche : ' + [e.titre, quand(e), [e.lieu, e.ville].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}" width="1086" height="1448"><figcaption>Affiche officielle</figcaption></figure>`
@@ -1985,6 +2053,7 @@
                 })() : ''}
                 ${!fini && e.date_debut ? `<button class="btn contour" type="button" data-action="ajouter-agenda">${I.cal} Ajouter à mon agenda</button>` : ''}
                 ${contact ? `<div class="carte ev2-contact"><span class="ico">${I.telephone}</span><span>Contact organisateur : ${esc(contact)}</span></div>` : ''}
+                ${blocDons(e, fini)}
               </div>
             </div>
             ${piedInfo()}
@@ -2364,7 +2433,7 @@
   function blocMesEvenementsGeres() {
     if (S.mesEvsOrg === undefined && D.mesEvenementsOrganisateur) {
       S.mesEvsOrg = null;
-      D.mesEvenementsOrganisateur().then((l) => { S.mesEvsOrg = (l || []).filter((x) => x && x.slug); }, () => { S.mesEvsOrg = []; }).then(() => { if (route() === 'profil') rendre(false); });
+      D.mesEvenementsOrganisateur().then((l) => { S.mesEvsOrg = (l || []).filter((x) => x && x.slug); garderInvitationsEquipe(S.mesEvsOrg); }, () => { S.mesEvsOrg = []; }).then(() => { if (route() === 'profil') rendre(false); });
     }
     const l = S.mesEvsOrg || [];
     if (!l.length) return '';
@@ -2443,7 +2512,7 @@
     if (!S.points && !S.pointsCharge) { S.pointsCharge = true; D.points().then((l) => { S.points = l; if (route() === 'carte') rendre(false); }).catch(() => { S.points = []; }); }
     const demo = D.mode === 'demo';
     const elements = elementsCarte();
-    const enLigne = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && estEnLigne(e)).length;
+    const enLigne = evsPublics().filter((e) => e.rubrique !== 'action' && !passe(e) && estEnLigne(e)).length;
     return `${entete('Carte des événements', 'accueil', demo ? 'Plan de démonstration' : 'OpenStreetMap')}
       ${boutonsCouches(COUCHES)}
       <div class="carte-mise"><div class="carte-boite"><div id="carte" class="carte-zone" role="application" aria-label="Carte des événements"></div>
@@ -2478,7 +2547,7 @@
 
   function elementsCarte() {
     const l = [];
-    if (S.evs) for (const e of S.evs) {
+    if (S.evs) for (const e of evsPublics()) {
       if (passe(e) || estEnLigne(e)) continue;
       const k = e.rubrique === 'action' ? 'actions' : 'evenements'; if (!S.couches[k]) continue;
       const p = positionEv(e); if (!p) continue;
@@ -2681,7 +2750,7 @@
   V.publier = () => {
     if (!S.staff) return `${entete('Publier une photo', 'fil')}<div class="pad pile"><div class="info">${I.info}<span>Seule l'équipe de L'Odyssée de l'environnement publie des photos dans le fil. Vous avez une belle photo d'une action ? Envoyez-la à l'équipe, elle pourra la partager.</span></div><a class="btn" href="#fil">Retour au fil</a></div>`;
     if (S.pubFaite) return `${entete('Publier', 'fil')}<div class="pad pile"><div class="info">${I.ok}<span>Photo publiée dans le fil.</span></div><a class="btn" href="#fil" data-action="pub-retour">Voir le fil</a></div>`;
-    const evs = (S.evs || []).filter((e) => !passe(e) || e.bilan);
+    const evs = evsPublics().filter((e) => !passe(e) || e.bilan);
     return `${entete('Publier une photo', 'fil')}
       <div class="pad">
         <form data-form="publication" novalidate>
@@ -3329,7 +3398,13 @@
   // Rendu et navigation
   // ---------------------------------------------------------------
   // Espaces des organisations (js/espaces.js) : « application dans l'application »
-  const ESP = window.ODC_ESPACES ? window.ODC_ESPACES({ S, D, esc, entete, I, segments, lienOnglet, passQR, rendre: (h) => rendre(h) }) : null;
+  // Espace privé (060) : bandeau « privé » et dons, comme sur la page d'un événement.
+  const blocPrive = (slug) => {
+    const e = (S.evs || []).find((x) => x.slug === slug);
+    if (!e || !estPrive(e)) return '';
+    return `<div class="info j">${I.info}<span><b>Événement privé.</b> Seules les personnes qui ont reçu le lien d'invitation peuvent le voir et s'inscrire.</span></div>${blocDons(e, passe(e))}`;
+  };
+  const ESP = window.ODC_ESPACES ? window.ODC_ESPACES({ S, D, esc, entete, I, segments, lienOnglet, passQR, rendre: (h) => rendre(h), blocPrive }) : null;
   V.espace = () => (S.evOnglet === 'organisateur' && ORG && S.evContext ? ORG.vue(S.evContext)
     : ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
   // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
@@ -3444,6 +3519,13 @@
       if (!S.billetLien || S.billetLien.ref !== ref || S.billetLien.jeton !== (m[1] || '')) S.billetLien = { ref, jeton: m[1] || '' };
       S.evContext = null; S.evOnglet = null; S.evGarde = null; return 'billet';
     }
+    // Invitation à un événement privé : #inv/<code> (migration 060).
+    if (h.indexOf('inv/') === 0) {
+      const code = h.slice(4).split(/[/?&]/)[0].toLowerCase();
+      S.evContext = null; S.evOnglet = null; S.evGarde = null;
+      if (!RX_INV.test(code)) S.invErreur = 'introuvable'; else setTimeout(() => ouvrirInvitation(code), 0);
+      return 'invitation';
+    }
     // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
     if (h.indexOf('event/') === 0) {
       const morceaux = h.slice(6).split('/');
@@ -3555,7 +3637,7 @@
   let suggCle = '';
   function suggestionsRecherche() {
     const dl = document.getElementById('pc-suggestions'); if (!dl || !S.evs) return;
-    const evs = S.evs.filter((e) => !passe(e));
+    const evs = evsPublics().filter((e) => !passe(e));
     const cle = evs.map((e) => e.id).join(','); if (cle === suggCle) return; suggCle = cle;
     const vus = new Set(), l = [];
     for (const v of [...evs.map((e) => e.titre), ...evs.map((e) => e.ville), ...evs.map((e) => e.organisation_nom)]) {
@@ -3859,6 +3941,7 @@
     else if (a === 'scan-pt') { clearTimeout(S.ptRelance); demarrerScan(surPointage); }
     else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); oublierCompteLocal(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
     else if (a === 'part-autre') { S.partFaite = null; rendre(false); }
+    else if (a === 'don-autre') { if (S.donsFaits) delete S.donsFaits[S.evSel]; rendre(false); }
     else if (a === 'partager-wa') {
       const e = S.evContext; if (!e || !e.slug) return;
       if (!(await partagerFichier(S.affiche && S.affiche.slug === e.slug ? S.affiche.fichier : null, e))) ouvrirWhatsApp(e);
@@ -4273,6 +4356,15 @@
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
         if (!emailValide(v.email)) return echec("L'adresse e-mail est obligatoire : vérifiez-la.");
         await ESP.soumettre(f, v);
+      } else if (type === 'contribution') {
+        const e = (S.evs || []).find((x) => x.id === S.evSel) || S.evContext;
+        if (!e || !estPrive(e)) return echec('Événement introuvable : rouvrez le lien d\'invitation.');
+        const m = Number(String(v.montant || '').replace(',', '.'));
+        if (!String(v.nom || '').trim()) return echec('Indiquez votre nom.');
+        if (!(m > 0)) return echec('Indiquez un montant.');
+        await D.declarerContribution({ evenement_id: e.id, invitation: e.invitation, nom: v.nom, montant: m, message: v.message });
+        S.donsFaits = S.donsFaits || {}; S.donsFaits[e.id] = m.toLocaleString('fr-FR') + ' ' + e.dons_devise;
+        toast('Merci ! Les organisateurs sont prévenus de votre don.'); rendre(false);
       } else if (type === 'participation') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
         if (!emailValide(v.email)) return echec("L'adresse e-mail est obligatoire : vérifiez-la (votre billet y est envoyé).");
@@ -4283,6 +4375,7 @@
         // consentement : la case est obligatoire dans le formulaire ; le serveur en garde la date (033).
         const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: cat && cat.personnes ? cat.personnes : v.personnes, message: v.message, consentement: !!v.consentement, lier_compte: !!S.cpt };
         if (cat) champs.categorie = cat.id;
+        if (e && estPrive(e)) champs.invitation = e.invitation;
         let ref, jeton = null;
         if (D.creerBillet) { const b = await D.creerBillet(champs); ref = b.reference; jeton = b.jeton; } else ref = await D.creerParticipation(champs);
         const n = cat && cat.personnes ? cat.personnes : Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));

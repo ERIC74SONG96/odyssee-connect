@@ -139,6 +139,7 @@ window.ODC_ESPACES = function (x) {
         <span class="esp-compte">${acts.length} activité${acts.length > 1 ? 's' : ''}</span>
       </section>
       <div class="pad pile">
+        ${x.blocPrive ? x.blocPrive(esp.slug) : ''}
         ${apropos}
         <a class="btn" href="${lienOnglet(evl, 'programme')}">Voir le programme ${I.fleche}</a>
         ${pied}
