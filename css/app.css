@@ -936,3 +936,16 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[role=button]:focus-v
 .ex-plus{display:flex;margin:18px auto 0;width:auto;max-width:360px}
 /* Lot 16 : espace organisateur plus large sur ordinateur, listes d'inscrits lisibles (revue 1 n°38, revue 2 n°61) */
 @media (min-width:1024px){ main>.pad.pile.org-espace,main>div>.pad.pile.org-espace{max-width:1120px} }
+
+/* Catégories de billets (059) */
+.choix-categories{border:1px solid var(--ligne,#dfe7e2);border-radius:12px;padding:8px 12px 10px;margin:0;display:grid;gap:6px}
+.choix-categories legend{font-weight:700;padding:0 4px}
+.case.categorie{align-items:flex-start}
+.case.categorie span{display:flex;flex-direction:column;gap:2px}
+.case.categorie small{color:var(--gris,#5b6b63)}
+.case.categorie.complet{opacity:.55}
+.pass-categorie{display:inline-block;align-self:flex-start;background:var(--vert);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+.cat-ligne{border-top:1px solid var(--ligne,#dfe7e2);padding-top:8px;display:grid;gap:6px}
+.table-cat{width:100%;border-collapse:collapse;font-size:14px}
+.table-cat th,.table-cat td{padding:6px 8px;border-bottom:1px solid var(--ligne,#dfe7e2);text-align:right}
+.table-cat th[scope=row],.table-cat thead th:first-child{text-align:left}

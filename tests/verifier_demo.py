@@ -1202,6 +1202,30 @@ def main():
         if p16.locator("form[data-form=org-raccourci]").count():
             p16.fill("form[data-form=org-raccourci] [name=raccourci]", "cmci27"); p16.evaluate("document.querySelector('form[data-form=org-raccourci]').requestSubmit()"); p16.wait_for_timeout(1200)
             court16 = p16.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); const e = (d.evenements || []).find((x) => x.slug === 'cmci-nouvel-an-2027') || {}; return e.raccourci || null; })()")
+        # Catégories de billets (059) : VIP limité à 1 place, Pack amis de 3 personnes
+        cat16 = "absent"
+        if p16.locator("form[data-form=org-categories]").count():
+            p16.click("[data-action=org-cat-ajouter]"); p16.wait_for_timeout(300)
+            p16.fill("form[data-form=org-categories] [name=nom_0]", "VIP"); p16.fill("form[data-form=org-categories] [name=places_0]", "1")
+            p16.click("[data-action=org-cat-ajouter]"); p16.wait_for_timeout(300)
+            p16.fill("form[data-form=org-categories] [name=nom_1]", "Pack amis"); p16.fill("form[data-form=org-categories] [name=pers_1]", "3")
+            p16.evaluate("document.querySelector('form[data-form=org-categories]').requestSubmit()"); p16.wait_for_timeout(1400)
+            cat16 = p16.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); const e = (d.evenements || []).find((x) => x.slug === 'cmci-nouvel-an-2027') || {}; return JSON.stringify((e.categories || []).map((c) => [c.id, c.places, c.personnes])); })()")
+            p16.goto(f"{URL}#event/cmci-nouvel-an-2027/pass"); p16.evaluate("localStorage.removeItem('odc_parts')"); p16.reload(); p16.wait_for_timeout(1800)
+            radios16 = p16.locator("form[data-form=participation] input[name=categorie]").count()
+            if radios16 == 2:
+                p16.check("form[data-form=participation] input[name=categorie][value=pack-amis]")
+                p16.fill("form[data-form=participation] [name=prenom]", "Paula"); p16.fill("form[data-form=participation] [name=nom]", "Pack")
+                p16.fill("form[data-form=participation] [name=telephone]", "+32470161616"); p16.fill("form[data-form=participation] [name=email]", "paula@exemple.be")
+                p16.check("form[data-form=participation] [name=consentement]")
+                p16.evaluate("document.querySelector('form[data-form=participation]').requestSubmit()"); p16.wait_for_timeout(1800)
+                badge16 = p16.locator(".pass-categorie").first.inner_text() if p16.locator(".pass-categorie").count() else ""
+                pers16 = p16.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1') || '{}'); const p = (d.participations || []).find((x) => x.prenom === 'Paula'); return p ? [p.personnes, p.categorie] : null; })()")
+                cat16 = f"{cat16} | radios={radios16} | badge={badge16} | billet={pers16}"
+                if badge16 == "Billet Pack amis" and pers16 == [3, "pack-amis"] and '["vip",1,null]' in cat16 and '"pack-amis",null,3' in cat16:
+                    cat16 = "ok"
+            else:
+                cat16 = f"{cat16} | radios={radios16}"
         p16.goto(f"{URL}#event/cmci27"); p16.reload(); p16.wait_for_timeout(1800)
         route16 = p16.evaluate("location.hash")
         p16.goto(f"{URL}#event/cmci-nouvel-an-2027"); p16.reload(); p16.wait_for_timeout(1800)
@@ -1216,6 +1240,8 @@ def main():
             echecs.append(f"groupe WhatsApp : lien non WhatsApp accepté ({refus})")
         elif wa16 != "https://chat.whatsapp.com/AbCdEfGhIjKlMnOp" or not pied16:
             echecs.append(f"page de l'événement : bouton du groupe WhatsApp ({wa16}) ou pied de page ({pied16}) absent")
+        elif cat16 != "ok":
+            echecs.append(f"catégories de billets : {cat16}")
         elif court16 != "cmci27" or route16 != "#event/cmci-nouvel-an-2027":
             echecs.append(f"lien court : enregistré {court16}, ouverture de #event/cmci27 → {route16}")
         elif not prod16:
@@ -1223,7 +1249,7 @@ def main():
         elif erreurs:
             echecs.append(f"lot 12 : erreur JavaScript : {erreurs[0]}")
         else:
-            print("ok  lot 12 : recherche des événements, groupe WhatsApp (lien vérifié), pied de page de l'événement, lien court")
+            print("ok  lot 12 : recherche des événements, groupe WhatsApp (lien vérifié), pied de page de l'événement, lien court, catégories de billets (pack imposé)")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
