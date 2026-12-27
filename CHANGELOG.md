@@ -8,6 +8,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
+### Événements privés et dons (27/12, odc-v108, migration 060)
+- L'organisateur rend son événement « Privé, sur invitation » (Espace organisateur → Espace) : il disparaît de l'accueil, de la recherche, de la carte et des aperçus ; il s'ouvre par un lien d'invitation secret (copier, envoyer par WhatsApp, remplacer le lien). Sans le code, la base refuse l'inscription.
+- Dons des invités (événements privés) : l'organisateur indique la devise et comment verser (Mobile Money, IBAN…). L'invité indique son don ; il le verse lui-même. L'organisateur voit la liste, les totaux annoncés et reçus, et coche « Reçu ». L'application ne touche jamais l'argent.
+- Les membres de l'organisation retrouvent leurs événements privés depuis « Mes événements à gérer », sur tout appareil.
+
 ### Catégories de billets (27/12, odc-v107, migration 059)
 - L'organisateur crée jusqu'à 8 catégories (Espace organisateur → Espace → « Catégories de billets ») : nom, description, places (facultatif) et nombre fixe de personnes pour un pack. Billets gratuits.
 - Le participant choisit sa catégorie à l'inscription ; une catégorie complète est grisée. Le serveur impose la taille du pack et vérifie les places de la catégorie.

@@ -1233,6 +1233,43 @@ def main():
         pied16 = p16.locator(".ev2 .pied-info").count() == 1
         p16.goto(f"{URL}#produits"); p16.wait_for_timeout(700)
         prod16 = p16.locator(".carte.article").count() > 0
+        # Événement privé (060) : invisible dans l'appli, ouvert par le lien d'invitation, dons indiqués puis « reçu »
+        prive16 = "absent"
+        p16.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p16.wait_for_timeout(1500)
+        p16.click("button[data-cle=orgOnglet][data-v=espace]"); p16.wait_for_timeout(600)
+        if p16.locator("form[data-form=org-visibilite]").count():
+            p16.check("form[data-form=org-visibilite] input[value=prive]"); p16.evaluate("document.querySelector('form[data-form=org-visibilite]').requestSubmit()"); p16.wait_for_timeout(1500)
+            try: p16.wait_for_selector(".lien-invitation", timeout=6000)
+            except Exception: pass
+            lien16 = p16.input_value(".lien-invitation") if p16.locator(".lien-invitation").count() else ""
+            p16.check("form[data-form=org-dons] [name=actifs]"); p16.select_option("form[data-form=org-dons] [name=devise]", "XAF")
+            p16.fill("form[data-form=org-dons] [name=instructions]", "Orange Money 699 00 00 00 au nom de A et B")
+            p16.evaluate("document.querySelector('form[data-form=org-dons]').requestSubmit()"); p16.wait_for_timeout(1200)
+            p16.goto(f"{URL}#explorer"); p16.wait_for_timeout(1200)
+            visible16 = p16.evaluate("document.querySelector('main') ? /Nouvel An 2027/.test(document.querySelector('main').innerText) : null")
+            p16.evaluate("localStorage.removeItem('odc_invitations')")
+            p16.goto(f"{URL}#event/cmci-nouvel-an-2027"); p16.reload(); p16.wait_for_timeout(1500)
+            sans16 = p16.evaluate("/introuvable/i.test(document.body.innerText)")
+            code16 = lien16.split("#inv/")[-1] if "#inv/" in lien16 else ""
+            p16.goto(f"{URL}#inv/{code16}"); p16.reload(); p16.wait_for_timeout(2200)
+            hash16 = p16.evaluate("location.hash")
+            don16 = 0
+            form16 = p16.locator("form[data-form=contribution]").count()
+            if form16:
+                p16.fill("form[data-form=contribution] [name=nom]", "Tonton Paul"); p16.fill("form[data-form=contribution] [name=montant]", "50000")
+                p16.evaluate("document.querySelector('form[data-form=contribution]').requestSubmit()"); p16.wait_for_timeout(1200)
+                form16 = p16.evaluate("(document.querySelector('form[data-form=contribution] .erreur') || {}).innerText || 'envoye'")
+                p16.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); p16.wait_for_timeout(1500)
+                p16.click("button[data-cle=orgOnglet][data-v=espace]"); p16.wait_for_timeout(800)
+                don16 = p16.locator(".don-ligne").count()
+                if don16: p16.click("[data-action=org-don-recu]"); p16.wait_for_timeout(1200)
+                recu16 = p16.locator("[data-action=org-don-recu][aria-pressed=true]").count()
+            else:
+                recu16 = 0
+            etat16 = p16.evaluate("(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); const e = d.evenements.find(x=>x.slug==='cmci-nouvel-an-2027'); return [e.visibilite, e.dons_actifs, e.dons_devise, (d.contributions||[]).length]; })()")
+            prive16 = f"form={form16} etat={etat16} lien={bool(code16)} visible={visible16} sans_code_introuvable={sans16} invitation→{hash16} dons={don16} recu={recu16}"
+            if code16 and visible16 is False and sans16 and hash16 == "#event/cmci-nouvel-an-2027" and don16 == 1 and recu16 == 1:
+                prive16 = "ok"
         p16.close()
         if not q16:
             echecs.append("événements : la recherche n'ouvre pas « Trouver un événement » avec le texte")
@@ -1240,6 +1277,8 @@ def main():
             echecs.append(f"groupe WhatsApp : lien non WhatsApp accepté ({refus})")
         elif wa16 != "https://chat.whatsapp.com/AbCdEfGhIjKlMnOp" or not pied16:
             echecs.append(f"page de l'événement : bouton du groupe WhatsApp ({wa16}) ou pied de page ({pied16}) absent")
+        elif prive16 != "ok":
+            echecs.append(f"événement privé : {prive16}")
         elif cat16 != "ok":
             echecs.append(f"catégories de billets : {cat16}")
         elif court16 != "cmci27" or route16 != "#event/cmci-nouvel-an-2027":
@@ -1249,7 +1288,7 @@ def main():
         elif erreurs:
             echecs.append(f"lot 12 : erreur JavaScript : {erreurs[0]}")
         else:
-            print("ok  lot 12 : recherche des événements, groupe WhatsApp (lien vérifié), pied de page de l'événement, lien court, catégories de billets (pack imposé)")
+            print("ok  lot 12 : recherche des événements, groupe WhatsApp (lien vérifié), pied de page de l'événement, lien court, catégories de billets (pack imposé), événement privé et dons")
         nav.close()
     if echecs:
         print("\n".join(["", "ÉCHECS :"] + echecs))
