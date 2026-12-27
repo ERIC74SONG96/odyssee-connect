@@ -30,6 +30,10 @@ jobs:
         with:
           node-version: 20
       - run: for f in js/*.js sw.js odyris/*.js; do node --check "$f"; done
+      # Variables non définies dans l'application (fonction déplacée d'un module sans être exportée…)
+      - run: |
+          mkdir -p /tmp/eslint && cd /tmp/eslint && npm init -y >/dev/null && npm install --no-audit --no-fund eslint@9.39.5 globals@17.15.1 >/dev/null
+          cd "$GITHUB_WORKSPACE" && ESLINT_MODULES=/tmp/eslint /tmp/eslint/node_modules/.bin/eslint --config tests/eslint.config.mjs "js/*.js"
       - run: node tests/verifier_fin_billets.js
       - run: node tests/verifier_cadre.js
 
