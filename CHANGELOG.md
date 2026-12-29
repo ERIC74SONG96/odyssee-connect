@@ -6,6 +6,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Activer ou désactiver un événement (29/12, odc-v114, aucune migration)
+- Équipe : bouton « Activer » ou « Désactiver l'événement » sur chaque événement (Espace organisateurs → Tous les événements), avec confirmation. Raccourci dans Profil → Paramètres.
+- Un événement désactivé n'est plus visible et n'accepte plus d'inscription ; rien n'est effacé et tout revient à la réactivation.
+
 ### Trouver un invité au fil de la saisie (29/12, odc-v113, aucune migration)
 - Espace organisateur → Inscrits : la liste se filtre dès la première lettre, sans toucher « Chercher » et sans réseau une fois la liste chargée.
 - Prénom et nom ensemble, dans n'importe quel ordre (avant : aucun résultat) ; accents et majuscules ignorés ; un numéro commençant par 0 trouve aussi sa forme internationale. Les noms qui commencent par la saisie viennent en premier.

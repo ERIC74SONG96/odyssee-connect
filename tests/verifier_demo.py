@@ -893,6 +893,35 @@ def main():
             echecs.append(f"recherche au fil de la saisie : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  recherche des inscrits au fil de la saisie : nom complet, accents, téléphone, curseur gardé")
+        # Activer / désactiver un événement (équipe) : confirmation, page publique fermée puis rétablie, inscriptions gardées
+        erreurs.clear()
+        pa = page.context.new_page(); pa.set_viewport_size({"width": 360, "height": 640})
+        pa.on("pageerror", lambda e: erreurs.append(str(e))); pa.route("**/js/config.js*", config_demo)
+        pa.goto(f"{URL}#accueil"); pa.wait_for_timeout(600)
+        pa.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        etat_ev = lambda: pa.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); const e = d.evenements.find(x => x.slug === 'cmci-nouvel-an-2027');
+          const { publie, ...reste } = e; return [publie, d.participations.filter(p => p.evenement_id === e.id).length, JSON.stringify(Object.entries(reste).filter(([, v]) => v !== null && v !== 0 && v !== undefined).sort())]; })()""")
+        pa.goto(f"{URL}#parametres"); pa.reload(); pa.wait_for_timeout(1200)
+        avant = etat_ev(); pa.click("button[data-action=param-evenements]"); pa.wait_for_timeout(2500)
+        carte_a = lambda: pa.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        carte_a().locator("button[data-action=ev-actif-demande]").click(); pa.wait_for_timeout(300)
+        attend_confirmation = etat_ev()[0] is True
+        carte_a().locator("button[data-action=ev-actif]").click(); pa.wait_for_timeout(2500)
+        coupe = etat_ev(); badge_off = "Désactivé" in carte_a().inner_text()
+        pv = page.context.new_page(); pv.route("**/js/config.js*", config_demo)
+        pv.goto(f"{URL}#event/cmci-nouvel-an-2027"); pv.wait_for_timeout(1800); ferme = "Soirée du Nouvel An" not in pv.inner_text("main"); pv.close()
+        carte_a().locator("button[data-action=ev-actif-demande]").click(); pa.wait_for_timeout(300)
+        carte_a().locator("button[data-action=ev-actif]").click(); pa.wait_for_timeout(2500)
+        apres = etat_ev()
+        pv = page.context.new_page(); pv.route("**/js/config.js*", config_demo)
+        pv.goto(f"{URL}#event/cmci-nouvel-an-2027"); pv.wait_for_timeout(1800); rouvert = "Soirée du Nouvel An" in pv.inner_text("main"); pv.close()
+        pa.close()
+        if not (attend_confirmation and coupe[0] is False and badge_off and ferme and rouvert and apres == avant):
+            echecs.append(f"activer / désactiver : confirmation {attend_confirmation}, désactivé {coupe[0]}, badge {badge_off}, page fermée {ferme}, rouverte {rouvert}, fiche identique {apres == avant}")
+        elif erreurs:
+            echecs.append(f"activer / désactiver : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  événement désactivé puis réactivé par l'équipe : page fermée puis rétablie, fiche et inscriptions gardées")
         # Tableau de bord (034) : taux de présence, courbe par jour, arrivées par heure, rapport sans données personnelles
         erreurs.clear()
         p9 = page.context.new_page(); p9.on("pageerror", lambda e: erreurs.append(str(e))); p9.route("**/js/config.js*", config_demo)

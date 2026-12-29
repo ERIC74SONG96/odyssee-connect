@@ -92,6 +92,31 @@ window.ODC_ADMIN = function (x) {
     try { A.equipe = await D.equipeEvenement(id); } catch (err) { A.equipe = { erreur: err.message || 'Chargement impossible' }; }
     if (A.equipeEv === id) majAdm();
   }
+  // Activer ou désactiver un événement (colonne « publie »). Désactivé : plus de page publique ni d'inscription ;
+  // les inscriptions, billets et réglages restent dans la base et reviennent à la réactivation.
+  function boutonActif(e) {
+    if (S.adm.evActif !== e.id) {
+      return `<button class="btn ${e.publie ? 'contour' : ''} petit" type="button" data-action="ev-actif-demande" data-id="${esc(e.id)}">${e.publie ? 'Désactiver l\'événement' : 'Activer l\'événement'}</button>`;
+    }
+    return `<div class="info j" role="group" aria-label="Confirmation"><span class="pile" style="gap:8px"><span>${e.publie
+      ? `<b>Désactiver « ${esc(e.titre)} » ?</b> Il disparaît de l'appli : les invités ne peuvent plus ouvrir sa page, s'inscrire, ni retrouver leur billet. Rien n'est effacé : tout revient quand vous le réactivez.`
+      : `<b>Activer « ${esc(e.titre)} » ?</b> Sa page redevient accessible dans l'appli, avec ses inscriptions.`}</span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${e.publie ? 'r' : ''} petit" type="button" data-action="ev-actif" data-id="${esc(e.id)}" data-v="${e.publie ? '0' : '1'}"${S.adm.evActifEnCours ? ' disabled' : ''}>${e.publie ? 'Oui, désactiver' : 'Oui, activer'}</button>
+      <button class="btn contour petit" type="button" data-action="ev-actif-non">Annuler</button></span></span></div>`;
+  }
+  async function basculerActif(id, actif) {
+    if (S.adm.evActifEnCours) return;
+    S.adm.evActifEnCours = true; majAdm();
+    try {
+      // On repart de la version actuelle de la base : la fonction serveur réécrit toute la fiche.
+      const e = (await D.evenementsAdmin()).find((x) => x.id === id);
+      if (!e) throw new Error('Événement introuvable');
+      await D.enregistrerEvenement(Object.assign({}, e, { publie: actif }));
+      S.adm.evActif = null; toast(actif ? 'Événement activé' : 'Événement désactivé');
+      await admCharger();
+    } catch (err) { toast(err.message || 'Modification impossible'); }
+    finally { S.adm.evActifEnCours = false; majAdm(); }
+  }
   function vueTousEvenements(A) {
     const orgs = {}; (A.orgs || []).forEach((o) => { orgs[o.id] = o.nom; });
     const ajd = aujourdhui();
@@ -116,7 +141,7 @@ window.ODC_ADMIN = function (x) {
       return `<article class="carte pile adm-ev" style="gap:8px">
         <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
           <b style="font-size:17px">${esc(e.titre)}</b>
-          <span class="org-badge ${e.publie ? 'present' : ''}">${fini ? 'Terminé' : e.publie ? 'Publié' : 'Brouillon'}</span>
+          <span class="org-badge ${e.publie ? 'present' : ''}">${!e.publie ? 'Désactivé' : fini ? 'Terminé' : 'Actif'}</span>
         </span>
         <span class="note">${esc(orgs[e.organisation_id] || "L'Odyssée de l'environnement")}${quand(e) ? ' · ' + esc(quand(e)) : ''}${e.ville ? ' · ' + esc(e.ville) : ''}</span>
         <div class="stats">${chiffres}</div>
@@ -129,6 +154,7 @@ window.ODC_ADMIN = function (x) {
           </div>
           <a class="lien-equipe" href="#event/${encodeURIComponent(e.slug)}">Voir la page publique</a>`
           : '<p class="note" style="margin:0">Pas encore d\'adresse d\'espace (slug) : cet événement n\'a pas de page ni d\'espace organisateur.</p>'}
+        ${boutonActif(e)}
         ${e.organisation_id ? `<button class="btn contour petit" type="button" data-action="adm-equipe" data-id="${esc(e.id)}" aria-expanded="${A.equipeEv === e.id}">${A.equipeEv === e.id ? 'Fermer l\'équipe' : 'Équipe : ajouter un organisateur'}</button>
           ${A.equipeEv === e.id ? blocEquipe(e, A) : ''}` : ''}
         ${e.inscription === 'course20km' ? '<button class="lien" type="button" data-action="adm-onglet" data-k="tableau">Outils du 10 KM (quota, paiements, dossards) ›</button>' : ''}
@@ -609,5 +635,5 @@ window.ODC_ADMIN = function (x) {
     // accessibles à d'autres applications du poste.
     toast('Fichier téléchargé : ' + rows.length + ' ligne' + (rows.length > 1 ? 's' : '') + '.');
   }
-  return { admCharger, admListe, admRetrait, admVerification, chargerEquipe, csv, lireQuiz, lireTemps, majAdm, urlAppli };
+  return { basculerActif, admCharger, admListe, admRetrait, admVerification, chargerEquipe, csv, lireQuiz, lireTemps, majAdm, urlAppli };
 };
