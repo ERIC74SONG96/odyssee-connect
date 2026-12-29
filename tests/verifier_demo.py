@@ -862,6 +862,37 @@ def main():
             echecs.append(f"recherche : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  recherche des inscrits : deux recherches identiques répondant dans le désordre → la dernière demande s'affiche")
+        # Recherche des inscrits au fil de la saisie : nom complet, accents, téléphone, sans perdre le curseur
+        erreurs.clear()
+        pr = page.context.new_page(); pr.set_viewport_size({"width": 360, "height": 640})
+        pr.on("pageerror", lambda e: erreurs.append(str(e))); pr.route("**/js/config.js*", config_demo)
+        pr.goto(f"{URL}#accueil"); pr.wait_for_timeout(600)
+        pr.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true;
+          const ev = d.evenements.find(e => e.slug === 'cmci-nouvel-an-2027');
+          [['Élodie', "N'Test", '+32 470 11 22 33'], ['Paul', 'Élan-Essai', '+237 690 00 11 22']].forEach(([prenom, nom, telephone], i) =>
+            d.participations.push({ id: 'rech' + i, reference: 'PAR-RECH' + i, evenement_id: ev.id, prenom, nom, telephone, email: 'rech' + i + '@exemple.org', personnes: 1, statut: 'inscrit', created_at: new Date().toISOString() }));
+          localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        pr.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); pr.reload(); pr.wait_for_timeout(1500)
+        pr.click("button[data-cle=orgOnglet][data-v=inscrits]"); pr.wait_for_timeout(1000)
+        champ_r = "form[data-form=org-recherche] [name=q]"; noms_r = {}
+        for saisie_r in ["elo", "n'test elodie", "elan essai", "0470112233", "zzzz"]:
+            pr.fill(champ_r, ""); pr.click(champ_r); pr.keyboard.type(saisie_r); pr.wait_for_timeout(200)
+            noms_r[saisie_r] = [t.strip() for t in pr.locator("article.org-inscrit b").all_inner_texts()]
+        curseur_r = pr.evaluate("document.activeElement && document.activeElement.name") == "q"
+        vide_r = pr.locator("#org-resultats").inner_text()
+        pr.keyboard.press("Enter"); pr.wait_for_timeout(900)
+        curseur_r = curseur_r and pr.evaluate("document.activeElement && document.activeElement.name") == "q" and pr.input_value(champ_r) == "zzzz"
+        bs, bi = pr.locator("form[data-form=org-recherche] button").bounding_box(), pr.locator(champ_r).bounding_box()
+        pr.close()
+        elodie = lambda c: len(noms_r[c]) == 1 and noms_r[c][0].startswith("Élodie")
+        if not (noms_r["elo"][:1] and noms_r["elo"][0].startswith("Élodie") and elodie("n'test elodie") and elodie("0470112233") and len(noms_r["elan essai"]) == 1 and not noms_r["zzzz"]):
+            echecs.append(f"recherche au fil de la saisie : {noms_r}")
+        elif not curseur_r or "Aucun invité trouvé" not in vide_r or abs(bs["y"] - bi["y"]) > 6:
+            echecs.append(f"recherche au fil de la saisie : curseur {curseur_r}, message {vide_r[:60]!r}, champ et bouton alignés {bs['y']}/{bi['y']}")
+        elif erreurs:
+            echecs.append(f"recherche au fil de la saisie : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  recherche des inscrits au fil de la saisie : nom complet, accents, téléphone, curseur gardé")
         # Tableau de bord (034) : taux de présence, courbe par jour, arrivées par heure, rapport sans données personnelles
         erreurs.clear()
         p9 = page.context.new_page(); p9.on("pageerror", lambda e: erreurs.append(str(e))); p9.route("**/js/config.js*", config_demo)
