@@ -6,6 +6,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Découpage d'app.js, étape 2 (29/12, odc-v112, aucune migration)
+- Rien ne change pour l'utilisateur. Le fil photos (`js/fil.js`) et les rubriques communautaires (impact, communauté, ambassadeurs, partenaires, parcours, formations : `js/communaute.js`) sortent d'`app.js` (3 511 → 3 199 lignes), blocs copiés à l'identique. La page d'un événement, les billets, le scan et l'espace organisateur ne sont pas touchés avant la soirée du 31/12.
+- `supabase/migrations/README.md` : tableau complété de 009 à 061.
+
 Ce qui est fusionné dans `develop` mais pas encore en production. Chaque Pull Request ajoute sa ligne ici.
 
 ### Découpage d'app.js, étape 1 (27/12, odc-v111)
