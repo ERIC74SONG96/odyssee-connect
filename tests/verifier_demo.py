@@ -873,6 +873,8 @@ def main():
         erreurs.clear()
         pr = page.context.new_page(); pr.set_viewport_size({"width": 360, "height": 640})
         pr.on("pageerror", lambda e: erreurs.append(str(e))); pr.route("**/js/config.js*", config_demo)
+        pr.add_init_script("""(() => { let v; Object.defineProperty(window, 'ODC_DATA', { configurable: true,
+          get() { return v; }, set(x) { const c = x.creer; x.creer = (...a) => { const d = c(...a); window.__D = d; return d; }; v = x; } }); })()""")
         pr.goto(f"{URL}#accueil"); pr.wait_for_timeout(600)
         pr.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true;
           const ev = d.evenements.find(e => e.slug === 'cmci-nouvel-an-2027');
@@ -890,7 +892,15 @@ def main():
         pr.keyboard.press("Enter"); pr.wait_for_timeout(900)
         curseur_r = curseur_r and pr.evaluate("document.activeElement && document.activeElement.name") == "q" and pr.input_value(champ_r) == "zzzz"
         bs, bi = pr.locator("form[data-form=org-recherche] button").bounding_box(), pr.locator(champ_r).bounding_box()
+        # Rechargement complet (après une annulation) qui échoue APRÈS une recherche plus récente : la liste reste affichée
+        pr.fill(champ_r, "elan essai"); pr.wait_for_timeout(200)
+        pr.evaluate("""(() => { const vrai = window.__D.orgTableau; window.__D.orgTableau = async () => { window.__appels = (window.__appels || 0) + 1; await new Promise(r => setTimeout(r, 1500)); window.__D.orgTableau = vrai; throw new Error('réseau'); }; })()""")
+        pr.click("button[data-action=org-annuler-demande]"); pr.click("button[data-action=org-annuler]"); pr.wait_for_timeout(500)
+        pr.fill(champ_r, "elodie"); pr.keyboard.press("Enter"); pr.wait_for_timeout(2200)
+        ancien_ok = pr.evaluate("window.__appels || 0") == 1 and pr.locator("article.org-inscrit").count() == 1 and "Connexion impossible" not in pr.inner_text("main")
         pr.close()
+        if not ancien_ok:
+            echecs.append("recherche : l'échec d'un ancien chargement complet masque la liste d'une recherche plus récente")
         elodie = lambda c: len(noms_r[c]) == 1 and noms_r[c][0].startswith("Élodie")
         if not (noms_r["elo"][:1] and noms_r["elo"][0].startswith("Élodie") and elodie("n'test elodie") and elodie("0470112233") and len(noms_r["elan essai"]) == 1 and not noms_r["zzzz"]):
             echecs.append(f"recherche au fil de la saisie : {noms_r}")
