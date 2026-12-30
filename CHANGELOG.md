@@ -6,6 +6,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Odyris : écran gardé allumé pendant l'accueil en direct (30/12, aucune migration)
+- Page « Accueil en direct » : l'écran de la tablette ou de l'ordinateur ne s'éteint plus tant que la page est affichée. Une ligne indique si c'est actif ; sinon, elle conseille de régler la veille de l'appareil.
+- La veille normale revient dès qu'on ouvre une autre page d'Odyris. Changer d'onglet met toujours le suivi en pause, puis il reprend au retour.
+
 ### Activer ou désactiver un événement (29/12, odc-v114, aucune migration)
 - Équipe : bouton « Activer » ou « Désactiver l'événement » sur chaque événement (Espace organisateurs → Tous les événements), avec confirmation. Raccourci dans Profil → Paramètres.
 - Un événement désactivé n'est plus visible et n'accepte plus d'inscription ; rien n'est effacé et tout revient à la réactivation.

@@ -115,6 +115,7 @@ function appliquerEspace(org) {
 function ouvrirVueOrg(v) {
   if (ORG.timer) { clearTimeout(ORG.timer); ORG.timer = null; }
   arreterDirect();
+  garderEcranAllume(v === 'odirect');
   if (v === 'obord') chargerOrgBord();
   else if (v === 'odirect') ouvrirDirect();
   else if (v === 'opersonnes') chargerOrgPersonnes();
@@ -150,6 +151,38 @@ async function chargerOrgBord() {
       </tr>`).join('')}</tbody></table>` : '<div class="vide">Aucun événement pour l\'instant.</div>'}`;
 }
 
+/* ------------------- Écran gardé allumé pendant l'accueil en direct ------------------- */
+// Le navigateur rend le verrou dès que la page est masquée : on le redemande au retour.
+// Refus possible (économie d'énergie, ou geste exigé) : nouvel essai au prochain toucher de l'écran.
+const VEILLE = { voulu: false, verrou: null, enCours: false };
+function garderEcranAllume(oui) {
+  VEILLE.voulu = oui;
+  if (oui) { demanderEcranAllume(); return; }
+  const v = VEILLE.verrou; VEILLE.verrou = null;
+  if (v) v.release().catch(() => { /* déjà rendu */ });
+}
+async function demanderEcranAllume() {
+  if (!VEILLE.voulu || VEILLE.verrou || VEILLE.enCours || document.hidden || !navigator.wakeLock) { rendreVeille(); return; }
+  VEILLE.enCours = true;
+  try {
+    const v = await navigator.wakeLock.request('screen');
+    if (!VEILLE.voulu) v.release().catch(() => { /* déjà rendu */ });   // page quittée pendant la demande
+    else if (!v.released) {
+      VEILLE.verrou = v;
+      v.addEventListener('release', () => { if (VEILLE.verrou === v) { VEILLE.verrou = null; rendreVeille(); } });
+    }
+  } catch (e) { /* refusé : la note l'indique */ }
+  VEILLE.enCours = false;
+  rendreVeille();
+}
+function rendreVeille() {
+  const n = el('odirect-veille'); if (!n) return;
+  n.textContent = VEILLE.verrou ? 'Écran gardé allumé tant que cette page est affichée.'
+    : "L'écran peut s'éteindre : réglez la mise en veille de l'appareil sur « Jamais ».";
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && VEILLE.voulu) demanderEcranAllume(); });
+document.addEventListener('click', () => { if (VEILLE.voulu && !VEILLE.verrou) demanderEcranAllume(); });
+
 /* ------------------- Accueil en direct (046) ------------------- */
 // Pendant que l'accueil scanne au téléphone, la tablette ou l'ordinateur se met à jour
 // toutes les 2 secondes : compteurs et dernières arrivées. Une seule lecture légère
@@ -172,13 +205,14 @@ async function ouvrirDirect() {
       <select id="odirect-ev" style="min-width:240px">${evs.map(e => `<option value="${echap(e.id)}" ${e.id === d.ev ? 'selected' : ''}>${echap(e.titre)}${e.date_debut ? ' · ' + echap(dateCourte(e.date_debut)) : ''}</option>`).join('')}</select>
       <span class="compte" id="odirect-etat" aria-live="polite"></span>
     </div>
+    <div class="compte" id="odirect-veille" style="margin:-4px 0 12px"></div>
     <div class="tuiles" id="odirect-tuiles"></div>
     <div class="grp-titre">Dernières arrivées</div>
     <div id="odirect-liste" class="liste"></div>
     <div id="odirect-refus-boite" hidden><div class="grp-titre">Refus récents</div><div id="odirect-refus" class="liste"></div></div>
     <div id="odirect-agents-boite" hidden><div class="grp-titre">Par membre de l'accueil (24 h)</div><div id="odirect-agents" class="liste"></div></div>`;
   el('odirect-ev').onchange = () => { d.ev = el('odirect-ev').value; reinitDirect(); tickDirect(); };
-  reinitDirect(); tickDirect();
+  rendreVeille(); reinitDirect(); tickDirect();
 }
 function reinitDirect() { const d = ORG.direct; d.curseur = null; d.arrivees = []; d.vus = new Set(); d.compteurs = null; d.erreur = null; d.refus = []; d.refusVus = new Set(); d.agents = []; }
 async function tickDirect() {
