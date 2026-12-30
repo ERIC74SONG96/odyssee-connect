@@ -1362,7 +1362,7 @@
           inscription: p.inscription || 'participation', lien: p.lien || null, places: p.places ? parseInt(p.places, 10) : null, publie: !!p.publie,
           slug: p.slug || null, couleur: p.couleur || null, couleur_accent: p.couleur_accent || null, hero: p.hero || null,
           dechets_kg: num(p.dechets_kg), recycles_kg: num(p.recycles_kg), arbres: Math.round(num(p.arbres)), sensibilises: Math.round(num(p.sensibilises)), bilan: p.bilan || null,
-          image: p.image && /^https:\/\//.test(p.image) ? p.image : null,
+          image: p.image && /^(https:\/\/|images\/)/.test(p.image) ? p.image : null,
           lat: p.lat === '' || p.lat == null ? null : Number(p.lat), lng: p.lng === '' || p.lng == null ? null : Number(p.lng) });
         ecrire(); return attendre(e.id);
       },
