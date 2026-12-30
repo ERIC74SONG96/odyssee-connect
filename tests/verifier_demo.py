@@ -855,13 +855,90 @@ def main():
         p8.fill("form[data-form=org-recherche] [name=q]", "Moussa"); p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(150)
         p8.fill("form[data-form=org-recherche] [name=q]", "Moussa"); p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(2500)
         n_res = p8.locator("article.org-inscrit").count()
+        # Réseau coupé pendant « Chercher » : la liste déjà chargée reste affichée et cherchable
+        p8.evaluate("""(() => { window.__D.orgInscrits = async () => { throw new Error('réseau'); }; })()""")
+        p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(900)
+        p8.fill("form[data-form=org-recherche] [name=q]", "mous"); p8.wait_for_timeout(300)
+        err_tardive = p8.locator("article.org-inscrit").count() != n_res
         p8.close()
-        if n_res < 1:
+        if err_tardive:
+            echecs.append("recherche : une coupure de réseau pendant « Chercher » fait disparaître la liste")
+        elif n_res < 1:
             echecs.append(f"recherche : une réponse ancienne a écrasé la plus récente ({n_res} résultat)")
         elif erreurs:
             echecs.append(f"recherche : erreur JavaScript : {erreurs[0]}")
         else:
             print("ok  recherche des inscrits : deux recherches identiques répondant dans le désordre → la dernière demande s'affiche")
+        # Recherche des inscrits au fil de la saisie : nom complet, accents, téléphone, sans perdre le curseur
+        erreurs.clear()
+        pr = page.context.new_page(); pr.set_viewport_size({"width": 360, "height": 640})
+        pr.on("pageerror", lambda e: erreurs.append(str(e))); pr.route("**/js/config.js*", config_demo)
+        pr.add_init_script("""(() => { let v; Object.defineProperty(window, 'ODC_DATA', { configurable: true,
+          get() { return v; }, set(x) { const c = x.creer; x.creer = (...a) => { const d = c(...a); window.__D = d; return d; }; v = x; } }); })()""")
+        pr.goto(f"{URL}#accueil"); pr.wait_for_timeout(600)
+        pr.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true;
+          const ev = d.evenements.find(e => e.slug === 'cmci-nouvel-an-2027');
+          [['Élodie', "N'Test", '+32 470 11 22 33'], ['Paul', 'Élan-Essai', '+237 690 00 11 22']].forEach(([prenom, nom, telephone], i) =>
+            d.participations.push({ id: 'rech' + i, reference: 'PAR-RECH' + i, evenement_id: ev.id, prenom, nom, telephone, email: 'rech' + i + '@exemple.org', personnes: 1, statut: 'inscrit', created_at: new Date().toISOString() }));
+          localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        pr.goto(f"{URL}#event/cmci-nouvel-an-2027/organisateur"); pr.reload(); pr.wait_for_timeout(1500)
+        pr.click("button[data-cle=orgOnglet][data-v=inscrits]"); pr.wait_for_timeout(1000)
+        champ_r = "form[data-form=org-recherche] [name=q]"; noms_r = {}
+        for saisie_r in ["elo", "n'test elodie", "elan essai", "0470112233", "zzzz"]:
+            pr.fill(champ_r, ""); pr.click(champ_r); pr.keyboard.type(saisie_r); pr.wait_for_timeout(200)
+            noms_r[saisie_r] = [t.strip() for t in pr.locator("article.org-inscrit b").all_inner_texts()]
+        curseur_r = pr.evaluate("document.activeElement && document.activeElement.name") == "q"
+        vide_r = pr.locator("#org-resultats").inner_text()
+        pr.keyboard.press("Enter"); pr.wait_for_timeout(900)
+        curseur_r = curseur_r and pr.evaluate("document.activeElement && document.activeElement.name") == "q" and pr.input_value(champ_r) == "zzzz"
+        bs, bi = pr.locator("form[data-form=org-recherche] button").bounding_box(), pr.locator(champ_r).bounding_box()
+        # Rechargement complet (après une annulation) qui échoue APRÈS une recherche plus récente : la liste reste affichée
+        pr.fill(champ_r, "elan essai"); pr.wait_for_timeout(200)
+        pr.evaluate("""(() => { const vrai = window.__D.orgTableau; window.__D.orgTableau = async () => { window.__appels = (window.__appels || 0) + 1; await new Promise(r => setTimeout(r, 1500)); window.__D.orgTableau = vrai; throw new Error('réseau'); }; })()""")
+        pr.click("button[data-action=org-annuler-demande]"); pr.click("button[data-action=org-annuler]"); pr.wait_for_timeout(500)
+        pr.fill(champ_r, "elodie"); pr.keyboard.press("Enter"); pr.wait_for_timeout(2200)
+        ancien_ok = pr.evaluate("window.__appels || 0") == 1 and pr.locator("article.org-inscrit").count() == 1 and "Connexion impossible" not in pr.inner_text("main")
+        pr.close()
+        if not ancien_ok:
+            echecs.append("recherche : l'échec d'un ancien chargement complet masque la liste d'une recherche plus récente")
+        elodie = lambda c: len(noms_r[c]) == 1 and noms_r[c][0].startswith("Élodie")
+        if not (noms_r["elo"][:1] and noms_r["elo"][0].startswith("Élodie") and elodie("n'test elodie") and elodie("0470112233") and len(noms_r["elan essai"]) == 1 and not noms_r["zzzz"]):
+            echecs.append(f"recherche au fil de la saisie : {noms_r}")
+        elif not curseur_r or "Aucun invité trouvé" not in vide_r or abs(bs["y"] - bi["y"]) > 6:
+            echecs.append(f"recherche au fil de la saisie : curseur {curseur_r}, message {vide_r[:60]!r}, champ et bouton alignés {bs['y']}/{bi['y']}")
+        elif erreurs:
+            echecs.append(f"recherche au fil de la saisie : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  recherche des inscrits au fil de la saisie : nom complet, accents, téléphone, curseur gardé")
+        # Activer / désactiver un événement (équipe) : confirmation, page publique fermée puis rétablie, inscriptions gardées
+        erreurs.clear()
+        pa = page.context.new_page(); pa.set_viewport_size({"width": 360, "height": 640})
+        pa.on("pageerror", lambda e: erreurs.append(str(e))); pa.route("**/js/config.js*", config_demo)
+        pa.goto(f"{URL}#accueil"); pa.wait_for_timeout(600)
+        pa.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); })()""")
+        etat_ev = lambda: pa.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); const e = d.evenements.find(x => x.slug === 'cmci-nouvel-an-2027');
+          const { publie, ...reste } = e; return [publie, d.participations.filter(p => p.evenement_id === e.id).length, JSON.stringify(Object.entries(reste).filter(([, v]) => v !== null && v !== 0 && v !== undefined).sort())]; })()""")
+        pa.goto(f"{URL}#parametres"); pa.reload(); pa.wait_for_timeout(1200)
+        avant = etat_ev(); pa.click("button[data-action=param-evenements]"); pa.wait_for_timeout(2500)
+        carte_a = lambda: pa.locator("article.adm-ev", has_text="Soirée du Nouvel An 2027")
+        carte_a().locator("button[data-action=ev-actif-demande]").click(); pa.wait_for_timeout(300)
+        attend_confirmation = etat_ev()[0] is True
+        carte_a().locator("button[data-action=ev-actif]").click(); pa.wait_for_timeout(2500)
+        coupe = etat_ev(); badge_off = "Désactivé" in carte_a().inner_text()
+        pv = page.context.new_page(); pv.route("**/js/config.js*", config_demo)
+        pv.goto(f"{URL}#event/cmci-nouvel-an-2027"); pv.wait_for_timeout(1800); ferme = "Soirée du Nouvel An" not in pv.inner_text("main"); pv.close()
+        carte_a().locator("button[data-action=ev-actif-demande]").click(); pa.wait_for_timeout(300)
+        carte_a().locator("button[data-action=ev-actif]").click(); pa.wait_for_timeout(2500)
+        apres = etat_ev()
+        pv = page.context.new_page(); pv.route("**/js/config.js*", config_demo)
+        pv.goto(f"{URL}#event/cmci-nouvel-an-2027"); pv.wait_for_timeout(1800); rouvert = "Soirée du Nouvel An" in pv.inner_text("main"); pv.close()
+        pa.close()
+        if not (attend_confirmation and coupe[0] is False and badge_off and ferme and rouvert and apres == avant):
+            echecs.append(f"activer / désactiver : confirmation {attend_confirmation}, désactivé {coupe[0]}, badge {badge_off}, page fermée {ferme}, rouverte {rouvert}, fiche identique {apres == avant}")
+        elif erreurs:
+            echecs.append(f"activer / désactiver : erreur JavaScript : {erreurs[0]}")
+        else:
+            print("ok  événement désactivé puis réactivé par l'équipe : page fermée puis rétablie, fiche et inscriptions gardées")
         # Tableau de bord (034) : taux de présence, courbe par jour, arrivées par heure, rapport sans données personnelles
         erreurs.clear()
         p9 = page.context.new_page(); p9.on("pageerror", lambda e: erreurs.append(str(e))); p9.route("**/js/config.js*", config_demo)

@@ -6,6 +6,18 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Activer ou désactiver un événement (29/12, odc-v114, aucune migration)
+- Équipe : bouton « Activer » ou « Désactiver l'événement » sur chaque événement (Espace organisateurs → Tous les événements), avec confirmation. Raccourci dans Profil → Paramètres.
+- Un événement désactivé n'est plus visible et n'accepte plus d'inscription ; rien n'est effacé et tout revient à la réactivation.
+
+### Trouver un invité au fil de la saisie (29/12, odc-v113, aucune migration)
+- Espace organisateur → Inscrits : la liste se filtre dès la première lettre, sans toucher « Chercher » et sans réseau une fois la liste chargée.
+- Prénom et nom ensemble, dans n'importe quel ordre (avant : aucun résultat) ; accents et majuscules ignorés ; un numéro commençant par 0 trouve aussi sa forme internationale. Les noms qui commencent par la saisie viennent en premier.
+- Réseau coupé pendant « Chercher » : la liste déjà chargée reste affichée et cherchable.
+- Relecture ChatGPT : l'échec tardif d'une ancienne demande ne masque plus la liste la plus récente ; après une déconnexion venue d'ailleurs, les boutons de l'équipe disparaissent.
+- « Chercher » actualise la liste avec les dernières inscriptions. Message clair quand personne n'est trouvé. Champ et bouton sur une seule ligne.
+- Au-delà de 1 000 inscriptions, la recherche reste faite par la base avec le bouton « Chercher ».
+
 ### Découpage d'app.js, étape 2 (29/12, odc-v112, aucune migration)
 - Rien ne change pour l'utilisateur. Le fil photos (`js/fil.js`) et les rubriques communautaires (impact, communauté, ambassadeurs, partenaires, parcours, formations : `js/communaute.js`) sortent d'`app.js` (3 511 → 3 199 lignes), blocs copiés à l'identique. La page d'un événement, les billets, le scan et l'espace organisateur ne sont pas touchés avant la soirée du 31/12.
 - `supabase/migrations/README.md` : tableau complété de 009 à 061.
