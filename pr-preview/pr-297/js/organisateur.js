@@ -44,7 +44,8 @@ window.ODC_ORGANISATEUR = function (x) {
 
   async function charger(o, quoi) {
     // Réponse dépassée (autre événement, ou liste redemandée depuis) : elle ne touche ni la liste ni le message d'erreur.
-    let demande = 0; const depassee = () => S.org !== o || (demande && o.reqInscrits !== demande);
+    // Le numéro est relevé dès l'entrée : une recherche lancée pendant la lecture du tableau suffit à la dépasser.
+    let demande = o.reqInscrits || 0; const depassee = () => S.org !== o || (o.reqInscrits || 0) !== demande;
     try {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
       if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
