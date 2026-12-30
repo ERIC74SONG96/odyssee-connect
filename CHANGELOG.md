@@ -6,6 +6,13 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Plan de salle (31/12, odc-v115, migration 062)
+- Espace organisateur → Tableau → « Plan de salle » : dessiner la salle (tables, chaises, scène, buffet, murs, issues de secours…), placer les inscrits et les déplacer d'une table à l'autre, à la souris ou au doigt. Vue 3D.
+- Placement automatique et simulation : familles ensemble, tables équilibrées, regroupement par catégorie. Tables VIP, réservées ou accessibles.
+- Jour J : les billets scannés à l'entrée apparaissent tout seuls sur le plan ; « Arrivé » fait entrer l'inscription.
+- Export : PDF, image, liste CSV, version publique sans noms.
+- Page séparée (`plan-salle.html`) : aucun changement pour les billets, le scan et les inscriptions. Le plan enregistre des références, jamais les noms ni les coordonnées des inscrits. Deux appareils ne peuvent pas écraser le travail l'un de l'autre.
+
 ### Activer ou désactiver un événement (29/12, odc-v114, aucune migration)
 - Équipe : bouton « Activer » ou « Désactiver l'événement » sur chaque événement (Espace organisateurs → Tous les événements), avec confirmation. Raccourci dans Profil → Paramètres.
 - Un événement désactivé n'est plus visible et n'accepte plus d'inscription ; rien n'est effacé et tout revient à la réactivation.
