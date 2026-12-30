@@ -3172,7 +3172,7 @@
     if (D.surSession && !S.sessionSuivie) {
       S.sessionSuivie = true;
       D.surSession(async (ev, uid) => {
-        if (ev === 'SIGNED_OUT') { const avait = !!S.cpt; oublierCompteLocal(); if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
+        if (ev === 'SIGNED_OUT') { const avait = !!S.cpt || S.staff; oublierCompteLocal(); S.staff = false; if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
         // Identité de la session dès le démarrage : sert à reconnaître un changement de compte.
         if (ev === 'INITIAL_SESSION') {
           // Données du compte gardées sur l'appareil : propriétaire noté (odc_cpt_uid). Autre identité

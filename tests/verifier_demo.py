@@ -855,8 +855,15 @@ def main():
         p8.fill("form[data-form=org-recherche] [name=q]", "Moussa"); p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(150)
         p8.fill("form[data-form=org-recherche] [name=q]", "Moussa"); p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(2500)
         n_res = p8.locator("article.org-inscrit").count()
+        # Réseau coupé pendant « Chercher » : la liste déjà chargée reste affichée et cherchable
+        p8.evaluate("""(() => { window.__D.orgInscrits = async () => { throw new Error('réseau'); }; })()""")
+        p8.click("form[data-form=org-recherche] button[type=submit]"); p8.wait_for_timeout(900)
+        p8.fill("form[data-form=org-recherche] [name=q]", "mous"); p8.wait_for_timeout(300)
+        err_tardive = p8.locator("article.org-inscrit").count() != n_res
         p8.close()
-        if n_res < 1:
+        if err_tardive:
+            echecs.append("recherche : une coupure de réseau pendant « Chercher » fait disparaître la liste")
+        elif n_res < 1:
             echecs.append(f"recherche : une réponse ancienne a écrasé la plus récente ({n_res} résultat)")
         elif erreurs:
             echecs.append(f"recherche : erreur JavaScript : {erreurs[0]}")

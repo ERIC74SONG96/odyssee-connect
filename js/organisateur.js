@@ -43,6 +43,8 @@ window.ODC_ORGANISATEUR = function (x) {
   }
 
   async function charger(o, quoi) {
+    // Réponse dépassée (autre événement, ou liste redemandée depuis) : elle ne touche ni la liste ni le message d'erreur.
+    let demande = 0; const depassee = () => S.org !== o || (demande && o.reqInscrits !== demande);
     try {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
       if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
@@ -59,14 +61,20 @@ window.ODC_ORGANISATEUR = function (x) {
       if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) {
         // Numéro de requête : seule la DERNIÈRE demande de liste peut s'afficher, même si deux recherches
         // identiques se suivent et répondent dans le désordre.
-        const n = o.reqInscrits = (o.reqInscrits || 0) + 1;
+        demande = o.reqInscrits = (o.reqInscrits || 0) + 1;
         let r = await D.orgInscrits(o.evId, o.qs);
         // Très grande liste (plus d'une page) avec un mot déjà saisi : c'est la base qui cherche.
-        if (S.org === o && o.reqInscrits === n && !o.qs && o.q && r.lignes.length < r.total) { o.qs = o.q; r = await D.orgInscrits(o.evId, o.qs); }
-        if (S.org === o && o.reqInscrits === n) o.inscrits = r;
+        if (!depassee() && !o.qs && o.q && r.lignes.length < r.total) { o.qs = o.q; r = await D.orgInscrits(o.evId, o.qs); }
+        if (!depassee()) o.inscrits = r;
       }
-      o.erreur = null;
-    } catch (err) { o.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
+      if (!depassee()) o.erreur = null;
+    } catch (err) {
+      if (!depassee()) {
+        const m = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.';
+        // Actualisation ratée alors que la liste est déjà là (réseau coupé à l'entrée) : on la garde, on prévient.
+        if (quoi === 'inscrits' && o.inscrits) toast('Liste non actualisée. ' + m); else o.erreur = m;
+      }
+    }
     if (S.evOnglet !== 'organisateur') return;
     // Pendant une recherche, seule la liste change : le champ garde le curseur et le clavier reste ouvert.
     const champ = document.querySelector('[data-org=q]');

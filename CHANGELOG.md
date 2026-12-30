@@ -13,6 +13,8 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 ### Trouver un invité au fil de la saisie (29/12, odc-v113, aucune migration)
 - Espace organisateur → Inscrits : la liste se filtre dès la première lettre, sans toucher « Chercher » et sans réseau une fois la liste chargée.
 - Prénom et nom ensemble, dans n'importe quel ordre (avant : aucun résultat) ; accents et majuscules ignorés ; un numéro commençant par 0 trouve aussi sa forme internationale. Les noms qui commencent par la saisie viennent en premier.
+- Réseau coupé pendant « Chercher » : la liste déjà chargée reste affichée et cherchable.
+- Relecture ChatGPT : l'échec tardif d'une ancienne demande ne masque plus la liste la plus récente ; après une déconnexion venue d'ailleurs, les boutons de l'équipe disparaissent.
 - « Chercher » actualise la liste avec les dernières inscriptions. Message clair quand personne n'est trouvé. Champ et bouton sur une seule ligne.
 - Au-delà de 1 000 inscriptions, la recherche reste faite par la base avec le bouton « Chercher ».
 
