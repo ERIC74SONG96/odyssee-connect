@@ -106,10 +106,64 @@ with sync_playwright() as p:
     verifier("suppressions des deux côtés respectées, deux conflits de suite", "Buffet" not in noms() and "Vestiaire" not in noms() and "Scène" in noms() and f["salle"]["h"] == 1200
              and sorted(f["places"]) == ["PAR-AAAA01/0", "PAR-AAAA01/1", "PAR-AAAA01/2"] , [noms(), sorted(f["places"]), f["salle"]])
 
+    # Placement libre : chaise à la main, dimensions, angle, chaise précise, groupe de personnes, modèles
+    tab = lambda n: next(x for x in plan()["plan"]["objets"].values() if x.get("nom") == n)
+    g.click("#m-salle"); tid = tab("Table 1")["id"]; g.locator(f"#sol g[data-table='{tid}']:not([data-chaise]) text").first.click()
+    g.select_option("#o-f", "rect"); g.fill("#o-L", "300"); g.press("#o-L", "Tab"); g.fill("#o-a", "30"); g.press("#o-a", "Tab"); g.fill("#o-n", "6"); g.press("#o-n", "Tab"); g.wait_for_timeout(1200); t = tab("Table 1")
+    verifier("dimensions et angle libres", t["L"] == 300 and t["a"] == 30 and t["n"] == 6, t)
+    g.click("[data-sel=chaises]"); b = g.locator(f"#sol [data-table='{tid}'][data-chaise='5'] circle").first.bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    g.mouse.move(x, y); g.mouse.down(); g.mouse.move(x + 40, y + 25, steps=8); g.mouse.up(); g.wait_for_timeout(1200); t2 = tab("Table 1"); b2 = g.locator(f"#sol [data-table='{tid}'][data-chaise='5'] circle").first.bounding_box()
+    verifier("chaise posée à la main, table immobile", len(t2["pos"]) == 6 and (t2["x"], t2["y"]) == (t["x"], t["y"]) and abs(b2["x"] - b["x"] - 40) < 5 and abs(b2["y"] - b["y"] - 25) < 5, [t2, b, b2])
+    ici = {k: v[1] for k, v in plan()["plan"]["places"].items() if v[0] == tid}
+    if not ici:
+        g.click("#m-invites"); g.click("#i-auto"); g.wait_for_timeout(1200); ici = {k: v[1] for k, v in plan()["plan"]["places"].items() if v[0] == tid}; g.click("#m-salle"); g.locator(f"#sol g[data-table='{tid}']:not([data-chaise]) text").first.click(); g.click("[data-sel=chaises]")
+    s0 = min(ici.values()) if ici else 0
+    g.locator(f"#sol [data-table='{tid}'][data-chaise='{s0}']").click(); g.click("[data-sel=sanschaise]"); g.wait_for_timeout(1200); la = {k: v[1] for k, v in plan()["plan"]["places"].items() if v[0] == tid}
+    verifier("chaise précise enlevée, les autres gardent la leur", tab("Table 1")["n"] == 5 and la == {k: v - (v > s0) for k, v in ici.items() if v != s0}, [ici, la])
+    g.click("[data-sel=ranger]"); g.wait_for_timeout(1100); verifier("remettre en ordre", "pos" not in tab("Table 1") and "L" not in tab("Table 1"))
+    g.click("#m-invites"); g.click("#i-multi")
+    for k in range(3):
+        g.locator("#i-liste [data-inv]").nth(k).click()
+    verifier("trois personnes choisies", "3 personnes choisies" in g.inner_text("#l-titre"), g.inner_text("#l-titre")); cib = g.locator("#l-tables [data-lot]").first.get_attribute("data-lot")
+    avant = {k for k, v in plan()["plan"]["places"].items() if v[0] == cib}; g.locator("#l-tables [data-lot]").first.click(); g.wait_for_timeout(1200); apr = {k for k, v in plan()["plan"]["places"].items() if v[0] == cib}
+    verifier("groupe placé en une fois", len(apr) >= 3 and len(apr) > len(avant), [avant, apr]); g.click("#l-fin")
+    g.click("#m-salle"); g.fill("#s-l", "30"); g.press("#s-l", "Tab"); g.fill("#s-h", "25"); g.press("#s-h", "Tab")
+    for m, n in (("theatre", 200), ("classe", 50), ("u", 24), ("tablee", 30), ("ronde", 80), ("rect", 60), ("haute", 40)):
+        g.select_option("#mo-type", m); g.fill("#mo-places", str(n)); g.click("#mo-creer"); g.wait_for_timeout(1100); o = plan()["plan"]["objets"].values(); q = sum(x["n"] for x in o if x["k"] == "table")
+        verifier(f"modèle {m} : {n} places, scène gardée", q >= n and q < n + 8 and "Scène" in noms() and all(x["k"] != "table" or 0 <= x["x"] <= 3000 and 0 <= x["y"] <= 2500 for x in o) and "dépasse" not in g.inner_text("#toast"), [q, g.inner_text("#toast")])
+    g.click("#z-3d"); g.wait_for_timeout(200); g.click("#z-3d")
+    g.select_option("#mo-type", "u"); g.fill("#mo-places", "200"); g.click("#mo-creer"); g.wait_for_timeout(1100)
+    verifier("modèle en U : limite annoncée", "180 places" in g.inner_text("#toast") and g.input_value("#mo-places") == "180", g.inner_text("#toast"))
+    exact = []
+    for k in (2, 5, 178, 179):
+        g.fill("#mo-places", str(k)); g.click("#mo-creer"); g.wait_for_timeout(1100); exact.append(sum(x["n"] for x in plan()["plan"]["objets"].values() if x["k"] == "table"))
+    verifier("modèle en U : nombre exact de chaises", exact == [2, 5, 178, 179], exact)
+    # Modèle posé sur des personnes déjà placées : elles sont rassises ; trop petit : le nombre est annoncé
+    lieu = lambda: plan()["plan"]["places"]
+    g.select_option("#mo-type", "rect"); g.fill("#mo-places", "16"); g.click("#mo-creer"); g.click("#m-invites"); g.click("#i-auto"); g.wait_for_timeout(1200); total = len(lieu())
+    g.click("#m-salle"); g.select_option("#mo-type", "classe"); g.fill("#mo-places", "12"); g.click("#mo-creer"); g.wait_for_timeout(1200)
+    verifier("modèle posé : personnes rassises", total == 6 and len(lieu()) == 6 and len({tuple(v) for v in lieu().values()}) == 6, lieu())
+    g.fill("#mo-places", "2"); g.click("#mo-creer"); g.wait_for_timeout(1200)
+    verifier("modèle trop petit : personnes à replacer annoncées", "4 personnes sans chaise" in g.inner_text("#toast") and len(lieu()) == 2, g.inner_text("#toast")); g.click("#annuler"); g.wait_for_timeout(1200)
+    # Groupe vers une table trop petite : ceux qui ne tiennent pas gardent leur place
+    g.select_option("#mo-type", "rect"); g.fill("#mo-places", "16"); g.click("#mo-creer"); g.locator("#barre >> text=Table haute").click(); g.fill("#o-n", "2"); g.press("#o-n", "Tab"); g.wait_for_timeout(1200)
+    petite = next(x["id"] for x in plan()["plan"]["objets"].values() if x.get("f") == "haute"); av = lieu(); g.click("#m-invites"); g.click("#i-multi")
+    for k in range(5):
+        g.locator("#i-liste [data-inv]").nth(k).click()
+    g.locator(f"#l-tables [data-lot='{petite}']").click(); g.wait_for_timeout(1200); ap = lieu()
+    verifier("groupe trop grand : personne ne perd sa place", len(ap) == len(av) and sum(v[0] == petite for v in ap.values()) == 2 and sum(ap[k] == av[k] for k in av) == len(av) - 2 and "3 personnes choisies" in g.inner_text("#l-titre"), [av, ap]); g.click("#l-fin")
+    # Même table modifiée sur deux appareils : déplacée ici, chaise posée à la main là-bas
+    g.goto(URL + "robots.txt")
+    tid = g.evaluate("""(ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')), c = (x) => JSON.parse(JSON.stringify(x)), base = c(l[ev].plan), v = l[ev].version, id = Object.keys(base.objets).find((k) => base.objets[k].f === 'haute'), moi = c(base), eux = c(base);
+      moi.objets[id].x = 777; moi.objets[id].nom = 'Bar'; eux.objets[id].pos = [[90, 10], [-80, 20]]; eux.objets[id].L = 65;
+      l[ev] = { version: v + 1, plan: eux }; localStorage.setItem('odc_demo_plans', JSON.stringify(l)); localStorage.setItem('odc_plan_salle_' + ev, JSON.stringify({ version: v, base, plan: moi })); return id; }""", ev)
+    g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(2500); t = plan()["plan"]["objets"][tid]
+    verifier("même table sur deux appareils : tout est gardé", t["x"] == 777 and t["nom"] == "Bar" and t.get("pos") == [[90, 10], [-80, 20]] and t.get("L") == 65, t)
+
     # Plan abîmé ou piégé dans la base : nettoyé avant affichage
     g.evaluate("""(ev) => { const d = {}; d[ev] = { version: 50, plan: { salle: { w: '"><script>', h: null }, objets: { t1: { k: 'table', n: '9e9', x: '"/><image href=x onerror=window.PIEGE=1>', y: 5, f: 'zz', nom: '<b>T</b>' }, 'a"b': { k: 'zone' }, z: 5, m: { k: 'autre' } }, places: { 'PAR-AAAA01/0': ['t1', 0], 'PAR-AAAA01/1': ['t1', 0], 'X/0': ['t1', 1] }, ajouts: null, cats: 4 } }; localStorage.setItem('odc_demo_plans', JSON.stringify(d)); }""", ev)
     g.close(); g = ouvrir("plan-salle.html#" + ev)
-    verifier("plan abîmé : nettoyé, sans erreur", "24 chaises sur 1 table" in bilan() and "1 placé" in bilan() and g.evaluate("window.PIEGE") is None and g.locator("#sol image, #sol b").count() == 0, bilan())
+    verifier("plan abîmé : nettoyé, sans erreur", "60 chaises sur 1 table" in bilan() and "1 placé" in bilan() and g.evaluate("window.PIEGE") is None and g.locator("#sol image, #sol b").count() == 0, bilan())
     with g.expect_download() as t:
         g.click("#m-export"); g.click("#x-pdf")
     verifier("PDF téléchargé", t.value.suggested_filename == "plan-de-salle.pdf")

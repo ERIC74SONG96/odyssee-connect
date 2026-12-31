@@ -6,6 +6,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Plan de salle : placement entièrement libre (31/12, odc-v116, aucune migration)
+- Chaque chaise se glisse où l'on veut autour de sa table, et on peut enlever une chaise précise. « Remettre en ordre » les range à nouveau.
+- Tables : longueur, largeur ou diamètre au choix, angle libre, jusqu'à 60 chaises. Salle de 2 à 200 m.
+- Modèles de départ pour tout type d'événement : banquet, conférence, classe, en U, grande tablée, cocktail.
+- « Choisir plusieurs personnes » : placer ou déplacer tout un groupe en une fois.
+
 ### Plan de salle (31/12, odc-v115, migration 062)
 - Espace organisateur → Tableau → « Plan de salle » : dessiner la salle (tables, chaises, scène, buffet, murs, issues de secours…), placer les inscrits et les déplacer d'une table à l'autre, à la souris ou au doigt. Vue 3D.
 - Placement automatique et simulation : familles ensemble, tables équilibrées, regroupement par catégorie. Tables VIP, réservées ou accessibles.
