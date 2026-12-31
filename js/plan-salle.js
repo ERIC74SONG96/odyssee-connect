@@ -28,13 +28,19 @@ const peutEcrire = () => role === 'owner' || role === 'admin' || role === 'staff
  * Tout ce qui vient de la base est contrôlé ici (nombres, formes, longueurs) avant d'être dessiné. */
 const nb = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : d; };
 const mot = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const MAX_CH = 60;   // chaises par table
 const FORMES = ['ronde', 'rect', 'carree', 'haute', 'rangee'];
 function objetSur(o, id) {
   if (!o || typeof o !== 'object' || !/^[a-z0-9]{1,30}$/i.test(id)) return null;
-  const c = { id, k: o.k, x: nb(o.x, -500, 6500, 100), y: nb(o.y, -500, 6500, 100), o: nb(o.o, 0, 1e6, 0) };
-  if (o.k === 'table') return { ...c, f: FORMES.includes(o.f) ? o.f : 'ronde', n: Math.round(nb(o.n, 1, 24, 8)), a: nb(o.a, 0, 360, 0), g: nb(o.g, 1, 1.5, 1), nom: mot(o.nom, 30) || 'Table', v: !!o.v, vip: !!o.vip, pmr: !!o.pmr };
-  if (o.k === 'zone') return { ...c, w: nb(o.w, 20, 6000, 100), h: nb(o.h, 20, 6000, 100), nom: mot(o.nom, 30) || 'Élément', e: !!o.e };
-  if (o.k === 'mur') return { ...c, x2: nb(o.x2, -500, 6500, 100), y2: nb(o.y2, -500, 6500, 100) };
+  const c = { id, k: o.k, x: nb(o.x, -500, 20500, 100), y: nb(o.y, -500, 20500, 100), o: nb(o.o, 0, 1e6, 0) };
+  if (o.k === 'table') {   // L, l : dimensions choisies (cm) ; pos : chaises posées à la main, autour du centre, table non tournée
+    const t = { ...c, f: FORMES.includes(o.f) ? o.f : 'ronde', n: Math.round(nb(o.n, 1, MAX_CH, 8)), a: nb(o.a, 0, 360, 0), g: nb(o.g, 1, 1.5, 1), nom: mot(o.nom, 30) || 'Table', v: !!o.v, vip: !!o.vip, pmr: !!o.pmr };
+    if (o.L) t.L = Math.round(nb(o.L, 30, 3000, 180)); if (o.l) t.l = Math.round(nb(o.l, 30, 3000, 80));
+    if (Array.isArray(o.pos) && o.pos.length === t.n && o.pos.every((q) => Array.isArray(q))) t.pos = o.pos.map((q) => [Math.round(nb(q[0], -3000, 3000, 0)), Math.round(nb(q[1], -3000, 3000, 0))]);
+    return t;
+  }
+  if (o.k === 'zone') return { ...c, w: nb(o.w, 20, 20000, 100), h: nb(o.h, 20, 20000, 100), nom: mot(o.nom, 30) || 'Élément', e: !!o.e };
+  if (o.k === 'mur') return { ...c, x2: nb(o.x2, -500, 20500, 100), y2: nb(o.y2, -500, 20500, 100) };
   return null;
 }
 function versPlan(e) {
@@ -44,8 +50,8 @@ function versPlan(e) {
 }
 function depuisPlan(p) {
   const e = { salle: { w: 1400, h: 900 }, objets: {}, invites: {} }; p = p && typeof p === 'object' ? p : {};
-  if (p.salle) e.salle = { w: nb(p.salle.w, 400, 6000, 1400), h: nb(p.salle.h, 400, 6000, 900) };
-  for (const [id, o] of Object.entries(p.objets || {}).slice(0, 400)) { const x = objetSur(o, id); if (x) e.objets[id] = x; }
+  if (p.salle) e.salle = { w: nb(p.salle.w, 200, 20000, 1400), h: nb(p.salle.h, 200, 20000, 900) };
+  for (const [id, o] of Object.entries(p.objets || {}).slice(0, 800)) { const x = objetSur(o, id); if (x) e.objets[id] = x; }
   let n = 0;
   for (const l of liste) {
     const libre = p.cats && Object.hasOwn(p.cats, l.reference), qui = mot(`${l.prenom || ''} ${l.nom || ''}`, 80) || l.reference, k = Math.round(nb(l.personnes, 1, 100, 1));
@@ -53,7 +59,7 @@ function depuisPlan(p) {
   }
   for (const [id, x] of Object.entries(p.ajouts || {}).slice(0, 500)) if (/^m-[a-z0-9]{1,30}$/.test(id) && x) e.invites[id] = { id, ref: null, ajout: true, nom: mot(x.nom, 80) || 'Invité', g: null, t: null, s: 0, o: 1e6 + nb(x.o, 0, 1e7, 0) % 1e6, cat: mot(x.cat, 30), a: !!x.a };
   const pris = new Set();
-  for (const [id, v] of Object.entries(p.places || {})) { const x = e.invites[id]; if (!x || !Array.isArray(v) || !e.objets[v[0]] || e.objets[v[0]].k !== 'table') continue; const s = Math.round(nb(v[1], 0, 23, 0)), c = v[0] + '/' + s; if (s >= e.objets[v[0]].n || pris.has(c)) continue; pris.add(c); x.t = v[0]; x.s = s; }
+  for (const [id, v] of Object.entries(p.places || {})) { const x = e.invites[id]; if (!x || !Array.isArray(v) || !e.objets[v[0]] || e.objets[v[0]].k !== 'table') continue; const s = Math.round(nb(v[1], 0, MAX_CH - 1, 0)), c = v[0] + '/' + s; if (s >= e.objets[v[0]].n || pris.has(c)) continue; pris.add(c); x.t = v[0]; x.s = s; }
   return e;
 }
 const photo = () => clone(versPlan(E));
@@ -75,7 +81,7 @@ function fusion(base, moi, eux) {
   }
   f.places = places; return f;
 }
-let mode = 'salle', selObj = null, selInv = null, tracer = false, zoom = 0, pret = false, drag = null, apercu = null;
+let mode = 'salle', selObj = null, selInv = null, libreCh = false, selCh = null, multi = false, lot = new Set(), tracer = false, zoom = 0, pret = false, drag = null, apercu = null;
 let passe = [], futur = [], minToast = 0, filtre = 'tous';
 
 /* ---------- Lecture du plan ---------- */
@@ -110,27 +116,35 @@ function genee(o) {
   });
 }
 
-function chaises(t) {
-  const c = [];
+function chaises(t) {   // c : chaises autour du centre ; d : sens du dossier ; auto : chaises rangées, table non tournée
+  let c = [], L, H, r = 0;
   if (rond(t)) {
-    const R = Math.max(t.f === 'haute' ? 74 : 95, t.n * (t.f === 'haute' ? 58 : 72) / (2 * Math.PI)) * (t.g || 1);
-    for (let i = 0; i < t.n; i++) { const a = -Math.PI / 2 + 2 * Math.PI * i / t.n; c.push([R * Math.cos(a), R * Math.sin(a)]); }
-    return { c, d: c.map(([x, y]) => Math.atan2(y, x)), r: R - 36, ray: R + 28 };
-  }
-  let L, H;
-  if (t.f === 'rangee') { L = t.n * 60; H = 34; for (let i = 0; i < t.n; i++) c.push([-L / 2 + 60 * (i + .5), -46]); } else
-  if (t.f === 'rect') {
-    const haut = Math.ceil(t.n / 2), bas = t.n - haut; L = Math.max(120, haut * 72) * (t.g || 1); H = 80 + 60 * ((t.g || 1) - 1);
+    const pas = t.f === 'haute' ? 58 : 72; r = t.L ? t.L / 2 : Math.max(t.f === 'haute' ? 74 : 95, t.n * pas / (2 * Math.PI)) * (t.g || 1) - 36;
+    for (let i = 0; i < t.n; i++) { const a = -Math.PI / 2 + 2 * Math.PI * i / t.n; c.push([(r + 36) * Math.cos(a), (r + 36) * Math.sin(a)]); }
+  } else if (t.f === 'rangee') { L = t.L || t.n * 60; H = t.l || 34; for (let i = 0; i < t.n; i++) c.push([-L / 2 + L * (i + .5) / t.n, -H / 2 - 29]); }
+  else if (t.f === 'rect') {
+    const haut = Math.ceil(t.n / 2), bas = t.n - haut; L = t.L || Math.max(120, haut * 72) * (t.g || 1); H = t.l || 80 + 60 * ((t.g || 1) - 1);
     for (let i = 0; i < haut; i++) c.push([-L / 2 + L * (i + .5) / haut, -H / 2 - 32]);
     for (let i = 0; i < bas; i++) c.push([-L / 2 + L * (i + .5) / bas, H / 2 + 32]);
   } else {
-    const cote = Math.ceil(t.n / 4); L = H = Math.max(90, cote * 76) * (t.g || 1);
-    const q = [0, 1, 2, 3].map((k) => Math.floor(t.n / 4) + (k < t.n % 4 ? 1 : 0));
-    const d = L / 2 + 32;
-    q.forEach((m, k) => { for (let i = 0; i < m; i++) { const u = -L / 2 + L * (i + .5) / m; c.push([[u, -d], [d, u], [-u, d], [-d, -u]][k]); } });
+    const cote = Math.max(90, Math.ceil(t.n / 4) * 76) * (t.g || 1), q = [0, 1, 2, 3].map((k) => Math.floor(t.n / 4) + (k < t.n % 4 ? 1 : 0)); L = t.L || cote; H = t.l || t.L || cote;
+    q.forEach((m, k) => { for (let i = 0; i < m; i++) { const f = (i + .5) / m - .5; c.push([[f * L, -H / 2 - 32], [L / 2 + 32, f * H], [-f * L, H / 2 + 32], [-L / 2 - 32, -f * H]][k]); } });
   }
-  const a = (t.a || 0) * Math.PI / 180, cote = c.map(([x, y]) => a + (t.f === 'carree' && Math.abs(x) > Math.abs(y) ? (x > 0 ? 0 : Math.PI) : y > 0 ? Math.PI / 2 : -Math.PI / 2));
-  return { d: cote, c: c.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]), L, H, ray: Math.hypot(L, H) / 2 + 60 };
+  const auto = c; if (t.pos && t.pos.length === t.n) c = t.pos;
+  const a = rond(t) ? 0 : (t.a || 0) * Math.PI / 180, d = c.map(([x, y]) => rond(t) ? Math.atan2(y, x) : a + (t.f !== 'rangee' && Math.abs(x) - L / 2 > Math.abs(y) - H / 2 ? (x > 0 ? 0 : Math.PI) : y > 0 ? Math.PI / 2 : -Math.PI / 2));
+  const fin = c.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]), ray = Math.max(rond(t) ? r + 64 : Math.hypot(L, H) / 2 + 60, ...(t.pos ? c.map(([x, y]) => Math.hypot(x, y) + 30) : []));
+  return rond(t) ? { c: fin, d, auto, r, ray } : { c: fin, d, auto, L, H, ray };
+}
+/* Change le nombre de chaises en gardant celles qui ont été posées à la main. */
+function nChaises(o, n) {
+  n = borne(Math.round(n) || 1, 1, MAX_CH);
+  if (o.pos) { o.pos = o.pos.slice(0, n); while (o.pos.length < n) { const [x, y] = o.pos[o.pos.length - 1] || [0, 0]; o.pos.push([x + 62, y]); } }
+  o.n = n; reduire(o);
+}
+function enleverChaise(o, i) {   // cette chaise précisément : les autres personnes gardent la leur
+  if (o.n < 2 || i === null || i >= o.n) return; const g = o.pos || chaises(o).auto.map((q) => q.map(Math.round));
+  for (const p of Object.values(E.invites)) if (p.t === o.id) { if (p.s === i) { p.t = null; p.s = 0; } else if (p.s > i) p.s--; }
+  o.pos = g.filter((_, j2) => j2 !== i); o.n--;
 }
 const initiales = (n) => n.replace(/ \(\+\d+\)$/, '').split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join('').toUpperCase();
 const court = (n) => { const s = / \((\+\d+)\)$/.exec(n), m = n.split(/\s+/)[0]; return (m.length > 9 ? m.slice(0, 8) + '…' : m) + (s ? ' ' + s[1] : ''); };
@@ -168,7 +182,7 @@ function dessin(z, op = {}) {
     }
   }
   // Pendant un déplacement : les places libres ressortent, les tables pleines s'effacent.
-  const enMain = actif() && !op.papier && (drag && drag.type === 'inv' && drag.bouge ? E.invites[drag.id] : choisi);
+  const enMain = actif() && !op.papier && (drag && drag.type === 'inv' && drag.bouge ? E.invites[drag.id] : multi && lot.size ? { t: null } : choisi);
   if (enMain) for (const t of tables()) {   // halos d'abord, pour ne jamais couvrir une table voisine
     if (t.id === enMain.t || !libres(t).length) continue; const g = chaises(t), st = 'fill="#e4f3ea" stroke="#0f6b43" stroke-width="3" stroke-dasharray="10 8"', dw = t.f === 'carree' ? 65 : 10;
     s += `<g data-table="${esc(t.id)}">` + (rond(t) ? `<circle cx="${+t.x}" cy="${+t.y}" r="${g.ray + 8}" ${st}/>` : `<rect x="${t.x - g.L / 2 - dw}" y="${t.y - g.H / 2 - 65}" width="${g.L + 2 * dw}" height="${g.H + 130}" rx="24" transform="rotate(${+t.a || 0} ${+t.x} ${+t.y})" ${st}/>`) + '</g>';
@@ -180,12 +194,12 @@ function dessin(z, op = {}) {
     s += rond(t) ? `<circle cx="${+t.x}" cy="${+t.y}" r="${g.r}" ${trait}/>` : `<rect x="${t.x - g.L / 2}" y="${t.y - g.H / 2}" width="${g.L}" height="${g.H}" rx="8" transform="rotate(${+t.a || 0} ${+t.x} ${+t.y})" ${trait}/>`;
     const nom = String(t.nom), tn = borne(104 / (Math.max(nom.length, 5) * .56), 12, 24);
     const bas = t.f === 'rect' && (t.vip || t.pmr) ? 11 : 0, pmr = `${t.vip ? 'VIP' : ''}${t.vip && t.pmr ? ' · ' : ''}${t.pmr ? 'PMR' : ''}`;
-    if (t.f === 'rangee') s += `<text ${F} x="${+t.x}" y="${t.y + 7}" font-size="19" font-weight="600" fill="${enc}"${t.a ? ` transform="rotate(${+t.a} ${+t.x} ${+t.y})"` : ''}>${esc(nom)}  ${cpt}</text></g>`;
+    if (t.f === 'rangee') s += `<text ${F} x="${+t.x}" y="${t.y + 7}" font-size="19" font-weight="600" fill="${enc}"${t.a ? ` transform="rotate(${t.a > 90 && t.a <= 270 ? t.a - 180 : +t.a} ${+t.x} ${+t.y})"` : ''}>${esc(nom)}  ${cpt}</text></g>`;
     else s += `<text ${F} x="${+t.x}" y="${t.y - (t.f === 'haute' ? 2 : 6) - bas}" font-size="${t.f === 'haute' ? 13 : tn}" font-weight="600" fill="${enc}">${esc(nom)}</text><text ${F} x="${+t.x}" y="${t.y + (t.f === 'haute' ? 20 : 26) - bas}" font-size="${t.f === 'haute' ? 20 : 30}" font-weight="700" fill="${enc}">${cpt}</text>${pmr ? `<text ${F} x="${+t.x}" y="${t.y + (t.f === 'haute' ? 33 : 42) - bas}" font-size="14" font-weight="600" fill="${enc}">${pmr}</text>` : ''}</g>`;
     g.c.forEach(([cx, cy], i) => {
-      const p = op.public ? null : qui[i], x = t.x + cx, y = t.y + cy, or = p && choisi && (p.id === choisi.id || (choisi.g && p.g === choisi.g)), trouve = p && q && norme(p.nom).includes(q);
+      const p = op.public ? null : qui[i], x = t.x + cx, y = t.y + cy, or = p && (multi ? lot.has(p.id) : choisi && (p.id === choisi.id || (choisi.g && p.g === choisi.g))), trouve = p && q && norme(p.nom).includes(q);
       const plein = or || trouve, cf = parCat && p && mode !== 'export' ? (p.cat ? CATS[lc.indexOf(p.cat) % 6] : '#6d7b73') : fond === '#fff' ? '#0f6b43' : fond, ce = parCat && mode !== 'export' ? '#fff' : enc;
-      s += `<g ${actif() && p ? 'class="prise"' : prise} data-obj="${esc(t.id)}" data-table="${esc(t.id)}" data-chaise="${i}"${p ? ` data-inv="${esc(p.id)}"` : ''}><title>${p ? esc(p.nom) : 'Chaise libre'}</title><rect x="${x + 25}" y="${y - 19}" width="9" height="38" rx="4" fill="${op.public || !p ? '#a9b8b0' : plein ? '#14251d' : cf}" transform="rotate(${g.d[i] * 180 / Math.PI} ${x} ${y})"/><circle cx="${x}" cy="${y}" r="25" fill="${plein ? '#ffd84d' : p ? cf : enMain ? '#bfe6cf' : '#eef2f0'}" stroke="${plein ? '#14251d' : p ? '#fff' : enMain ? '#0f6b43' : '#a9b8b0'}" stroke-width="3"/>`;
+      s += `<g ${actif() && p ? 'class="prise"' : prise} data-obj="${esc(t.id)}" data-table="${esc(t.id)}" data-chaise="${i}"${p ? ` data-inv="${esc(p.id)}"` : ''}><title>${p ? esc(p.nom) : 'Chaise libre'}</title><rect x="${x + 25}" y="${y - 19}" width="9" height="38" rx="4" fill="${op.public || !p ? '#a9b8b0' : plein ? '#14251d' : cf}" transform="rotate(${g.d[i] * 180 / Math.PI} ${x} ${y})"/><circle cx="${x}" cy="${y}" r="25" fill="${plein ? '#ffd84d' : p ? cf : enMain ? '#bfe6cf' : '#eef2f0'}" stroke="${libreCh && t.id === selObj && i === selCh ? '#d6336c' : plein ? '#14251d' : p ? '#fff' : enMain ? '#0f6b43' : '#a9b8b0'}" stroke-width="3"/>`;
       if (p) s += `<text ${F} x="${x}" y="${y + 7.5}" font-size="21" font-weight="600" fill="${plein ? '#14251d' : fond === '#fff' ? '#fff' : ce}">${op.nums ? i + 1 : op.papier && !op.noms ? '' : esc(initiales(p.nom))}</text>${(op.papier ? op.arr : mode === 'jour') && p.a ? `<circle cx="${x + 19}" cy="${y - 19}" r="12" fill="#fff" stroke="#0f6b43" stroke-width="3"/><path d="M${x + 13} ${y - 19}l4 5 8-9" fill="none" stroke="#0f6b43" stroke-width="3.5"/>` : ''}${(op.papier ? op.noms : z >= .7) ? `<text ${F} x="${x}" y="${cy < -10 ? y - 42 : y + 52}" font-size="16" font-weight="500" fill="#14251d" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(court(p.nom))}</text>` : ''}`;
       else if (op.nums) s += `<text ${F} x="${x}" y="${y + 7.5}" font-size="21" fill="#55645c">${i + 1}</text>`;
       s += '</g>';
@@ -280,11 +294,16 @@ const FILTRES = [['tous', 'Tous'], ['non', 'Non placés'], ['oui', 'Placés'], [
 $('i-filtres').innerHTML = FILTRES.map(([k, t]) => `<button data-filtre="${k}">${t}</button>`).join('');
 $('i-filtres').onclick = (e) => { const b = e.target.closest('[data-filtre]'); if (b) { filtre = b.dataset.filtre; rendre(); } };
 const vite = (p) => `<div class="rangj">${rang(p)}${estPlace(p) ? `<button class="vite x" data-vite="${esc(p.id)}" aria-label="Enlever ${esc(p.nom)} de sa table">×</button>` : `<button class="vite" data-vite="${esc(p.id)}" aria-label="Placer ${esc(p.nom)}">+</button>`}</div>`;
-const rang = (p) => `<button class="rang${p.id === selInv ? ' choisi' : ''}" data-inv="${esc(p.id)}" aria-pressed="${p.id === selInv}"><span>${esc(p.nom)}</span>${filtre === 'table' && mode === 'invites' ? '' : estPlace(p) ? `<span class="tag mis">${esc(E.objets[p.t].nom)}</span>` : '<span class="tag">Non placé</span>'}</button>`;
+const pris2 = (p) => multi ? lot.has(p.id) : p.id === selInv;
+const rang = (p) => `<button class="rang${pris2(p) ? ' choisi' : ''}" data-inv="${esc(p.id)}" aria-pressed="${pris2(p)}"><span>${esc(p.nom)}</span>${filtre === 'table' && mode === 'invites' ? '' : estPlace(p) ? `<span class="tag mis">${esc(E.objets[p.t].nom)}</span>` : '<span class="tag">Non placé</span>'}</button>`;
 function rendre() {
   if (selObj && !E.objets[selObj]) selObj = null;
+  if (!selObj || mode !== 'salle' || E.objets[selObj].k !== 'table') { libreCh = false; selCh = null; } else if (selCh >= E.objets[selObj].n) selCh = null;
   if (selInv && !E.invites[selInv]) selInv = null;
+  for (const i of lot) if (!E.invites[i]) lot.delete(i);
+  if (!actif()) { multi = false; lot.clear(); }
   rendrePlan();
+  $('mo-places').placeholder = invites().length || 40;
   const ti = tables(), inv = invites(), places = ti.reduce((n, t) => n + t.n, 0), att = inv.filter((p) => !estPlace(p)), manque = inv.length - places;
   const genees = objets().filter((o) => o.e && genee(o)).length;
   $('bilan').innerHTML = `<span><b>${inv.length}</b> invité${inv.length > 1 ? 's' : ''}</span><span class="ok"><b>${inv.length - att.length}</b> placé${inv.length - att.length > 1 ? 's' : ''}</span><span class="${att.length ? 'reste' : ''}"><b>${att.length}</b> à placer</span><span><b>${places}</b> chaise${places > 1 ? 's' : ''} sur ${pl(ti.length, 'table')}</span>${inv.length && manque > 0 ? `<span class="alerte">Il manque ${pl(manque, 'chaise')}</span>` : ''}${genees ? `<span class="alerte">${genees > 1 ? genees + ' issues de secours gênées' : 'Une issue de secours est gênée'}</span>` : ''}`;
@@ -308,6 +327,11 @@ function rendre() {
     for (const [i, v] of [['d-cat', p.cat]]) if (document.activeElement !== $(i)) $(i).value = v || '';
     $('d-tables').innerHTML = ti.filter((t) => !ou || t.id !== ou.id).map((t) => [t, libres(t).length]).filter(([, n]) => n).map(([t, n]) => `<button data-vers="${esc(t.id)}">${esc(t.nom)}<span>${pl(n, 'place')} libre${n > 1 ? 's' : ''}${t.v ? ', réservée' : ''}</span></button>`).join('') || '<p class="note">Aucune autre table n\'a de place. Touche une personne sur le plan pour échanger.</p>';
   }
+  $('i-multi').setAttribute('aria-pressed', multi); $('lot').hidden = !multi || mode !== 'invites';
+  if (multi) {
+    $('l-titre').textContent = lot.size ? `${pl(lot.size, 'personne choisie').replace('personne choisies', 'personnes choisies')}` : 'Touche les personnes à déplacer'; $('l-enlever').disabled = !lot.size;
+    $('l-tables').innerHTML = !lot.size ? '' : ti.map((t) => [t, t.n - assis(t).filter((x) => x && !lot.has(x.id)).length]).filter(([, n]) => n > 0).map(([t, n]) => `<button data-lot="${esc(t.id)}">${esc(t.nom)}<span>${pl(n, 'place')} libre${n > 1 ? 's' : ''}</span></button>`).join('') || '<p class="note">Aucune table n\'a de place.</p>';
+  }
   const c = $('consigne'), texte = tracer ? 'Trace un trait sur le plan pour dessiner un mur.' : '';
   c.hidden = !texte; c.firstElementChild.textContent = texte;
   rendreSelection();
@@ -330,12 +354,13 @@ function rendreVues(ti, inv, vu) {
 let simOuvert = false;
 let cleSel = '';
 function rendreSelection() {
-  const o = selObj && E.objets[selObj], b = $('selection'), noms = o && o.k === 'table' ? assis(o).filter(Boolean).map((p) => p.nom) : [], cle = o ? JSON.stringify([o, noms]) : '';
+  const o = selObj && E.objets[selObj], b = $('selection'), noms = o && o.k === 'table' ? assis(o).filter(Boolean).map((p) => p.nom) : [], cle = o ? JSON.stringify([o, noms, libreCh, selCh]) : '', geo = o && o.k === 'table' ? chaises(o) : null;
   b.hidden = !o; if (cle === cleSel) return; cleSel = cle; if (!o) { b.innerHTML = ''; return; }
   const foc = document.activeElement && b.contains(document.activeElement) ? document.activeElement.id : '';
   const titre = o.k === 'mur' ? 'Mur' : o.nom;
   b.innerHTML = `<h2>${esc(titre)}</h2>${o.k !== 'mur' ? `<label>Nom<input id="o-nom" maxlength="30" value="${esc(o.nom)}"></label>` : '<p class="note">Glisse les deux points orange pour changer le mur.</p>'}
-    ${o.k === 'table' ? `<div class="deux"><div><label for="o-n">Chaises</label><div class="compte"><button data-sel="moins" aria-label="Une chaise de moins">−</button><input id="o-n" type="number" min="1" max="24" value="${+o.n}" inputmode="numeric"><button data-sel="plus" aria-label="Une chaise de plus">+</button></div></div><label>Forme<select id="o-f">${[['ronde', 'Ronde'], ['rect', 'Longue'], ['carree', 'Carrée'], ['haute', 'Haute'], ['rangee', 'Rangée']].map(([v, t]) => `<option value="${v}"${o.f === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div><label>Taille de la table<select id="o-g">${[[1, 'Normale'], [1.25, 'Grande'], [1.5, 'Très grande']].map(([v, t]) => `<option value="${v}"${(o.g || 1) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label><input type="range" id="o-r" aria-label="Nombre de chaises" min="1" max="24" value="${+o.n}">
+    ${o.k === 'table' ? `<div class="deux"><div><label for="o-n">Chaises</label><div class="compte"><button data-sel="moins" aria-label="Une chaise de moins">−</button><input id="o-n" type="number" min="1" max="${MAX_CH}" value="${+o.n}" inputmode="numeric"><button data-sel="plus" aria-label="Une chaise de plus">+</button></div></div><label>Forme<select id="o-f">${[['ronde', 'Ronde'], ['rect', 'Longue'], ['carree', 'Carrée'], ['haute', 'Haute'], ['rangee', 'Rangée']].map(([v, t]) => `<option value="${v}"${o.f === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div><div class="${rond(o) ? 'deux' : 'trois'}"><label>${rond(o) ? 'Diamètre (cm)' : 'Longueur (cm)'}<input id="o-L" type="number" min="30" max="3000" step="5" value="${Math.round(rond(o) ? 2 * geo.r : geo.L)}" inputmode="numeric"></label>${rond(o) ? '' : `<label>Largeur (cm)<input id="o-l" type="number" min="30" max="3000" step="5" value="${Math.round(geo.H)}" inputmode="numeric"></label><label>Angle (°)<input id="o-a" type="number" min="0" max="359" step="5" value="${Math.round(o.a || 0)}" inputmode="numeric"></label>`}</div>
+      <div class="deux"><button data-sel="chaises" aria-pressed="${libreCh}">${libreCh ? 'Terminer les chaises' : 'Placer les chaises'}</button>${libreCh && selCh !== null ? '<button data-sel="sanschaise">Enlever cette chaise</button>' : `<button data-sel="ranger"${o.pos || o.L || o.l ? '' : ' disabled'}>Remettre en ordre</button>`}</div>${libreCh ? '<p class="note">Glisse chaque chaise où tu veux. Touche une chaise pour pouvoir l\'enlever.</p>' : ''}<input type="range" id="o-r" aria-label="Nombre de chaises" min="1" max="${MAX_CH}" value="${+o.n}">
       <div><label class="ligne"><input type="checkbox" id="o-vip"${o.vip ? ' checked' : ''}> Table VIP</label><label class="ligne"><input type="checkbox" id="o-pmr"${o.pmr ? ' checked' : ''}> Accessible en fauteuil (PMR)</label><label class="ligne"><input type="checkbox" id="o-v"${o.v ? ' checked' : ''}> Table réservée</label></div>
       ${noms.length ? `<p><b>${pl(noms.length, 'personne')}</b> : ${esc(noms.join(', '))}</p><button data-sel="vider">Vider cette table</button>` : ''}` : ''}
     ${o.e ? '<p class="note">Le contour en pointillés est l\'espace à laisser libre. Il devient rouge si une table, une chaise ou un élément est trop près.</p>' : o.k === 'zone' ? '<p class="note">Glisse le point orange pour changer la taille.</p>' : ''}
@@ -373,9 +398,37 @@ function ajouterTables(nb, n, f) {
   return serres;
 }
 $('g-ajouter').onclick = () => {
-  const nb = borne(Math.round(+$('g-tables').value) || 1, 1, 60), n = borne(Math.round(+$('g-chaises').value) || 1, 1, 24); let serres = 0;
+  const nb = borne(Math.round(+$('g-tables').value) || 1, 1, 60), n = borne(Math.round(+$('g-chaises').value) || 1, 1, MAX_CH); let serres = 0;
   $('g-tables').value = nb; $('g-chaises').value = n; changer(() => { serres = ajouterTables(nb, n, $('g-forme').value); });
   if (serres) toast(`${pl(serres, 'table')} ne tien${serres > 1 ? 'nent' : 't'} pas dans la salle : elles sont au centre. Agrandis la salle ou déplace-les.`);
+};
+/* Modèles de salle : un point de départ, que l'organisateur modifie ensuite librement. Les tables sont remplacées, le reste du plan est gardé. */
+function modele(type, places) {
+  for (const o of tables()) delete E.objets[o.id]; const { w, h } = E.salle; let num = 0, serre = 0;
+  const pose = (x, y, o) => { const id = nid(); if (x < 0 || y < 0 || x > w || y > h) serre++; E.objets[id] = { id, k: 'table', f: 'rect', a: 0, n: 1, x: Math.round(borne(x, 0, w)), y: Math.round(borne(y, 0, h)), nom: (o.f === 'rangee' ? 'Rangée ' : 'Table ') + (++num), o: nouvO(), ...o }; };
+  const bord = (m, L, y) => Array.from({ length: m }, (_, i) => [Math.round(-L / 2 + L * (i + .5) / m), y]);
+  const paquets = (n, k) => Array.from({ length: Math.ceil(n / k) }, (_, i) => Math.min(k, n - i * k));
+  if (type === 'ronde' || type === 'rect') serre = ajouterTables(Math.ceil(places / 8), 8, type);
+  if (type === 'haute') serre = ajouterTables(Math.ceil(places / 4), 4, 'haute');
+  if (type === 'theatre') {   // rangées tournées vers le haut de la salle, allée centrale si la largeur le permet
+    const max = Math.max(1, Math.min(MAX_CH, Math.floor((w - 160) / 60))), allee = max >= 8, k = allee ? Math.floor((max - 2) / 2) : max, col = allee ? 2 : 1;
+    paquets(places, k).forEach((n, i) => { const c = i % col, L = n * 60; pose(allee ? (c ? w / 2 + 60 + L / 2 : w / 2 - 60 - L / 2) : w / 2, Math.min(300, h * .3) + Math.floor(i / col) * 110, { f: 'rangee', n, a: 180 }); });
+  }
+  if (type === 'classe') {   // tables de 3, chaises d'un seul côté
+    const col = Math.max(1, Math.floor((w - 100) / 250)); paquets(places, 3).forEach((n, i) => pose(w * (i % col + .5) / col, Math.min(300, h * .3) + Math.floor(i / col) * 170, { n, L: 200, l: 60, pos: bord(n, 200, 62) }));
+  }
+  if (type === 'u') {   // trois côtés, chaises à l'extérieur
+    const cote = Math.min(MAX_CH, Math.floor(places / 3)), haut = Math.min(MAX_CH, places - 2 * cote), LH = Math.max(160, haut * 65), LC = Math.max(80, cote * 65), y0 = Math.max(110, (h - LC) / 2 - 40);
+    pose(w / 2, y0, { n: haut, L: LH, l: 70, pos: bord(haut, LH, -67) });
+    if (cote) { pose(w / 2 - LH / 2 + 35, y0 + 35 + LC / 2, { n: cote, L: LC, l: 70, a: 90, pos: bord(cote, LC, 67) }); pose(w / 2 + LH / 2 - 35, y0 + 35 + LC / 2, { n: cote, L: LC, l: 70, a: 90, pos: bord(cote, LC, -67) }); if (y0 + LC > h || LH + 130 > w) serre++; }
+  }
+  if (type === 'tablee') paquets(places, MAX_CH).forEach((n, i) => { pose(w / 2, h * (i + 1) / (Math.ceil(places / MAX_CH) + 1), { n }); if (Math.ceil(n / 2) * 72 > w) serre++; });
+  for (const p of Object.values(E.invites)) if (p.t && !E.objets[p.t]) { p.t = null; p.s = 0; }
+  selObj = null; return serre;
+}
+$('mo-creer').onclick = () => {
+  const n = borne(Math.round(+$('mo-places').value) || invites().length || 40, 1, 2000); $('mo-places').value = n; let serre = 0; changer(() => { serre = modele($('mo-type').value, n); });
+  toast(serre ? 'Modèle posé, mais il dépasse ou se serre : agrandis la salle ou déplace les tables. « Annuler » revient en arrière.' : 'Modèle posé. Tu peux tout déplacer et modifier. « Annuler » revient en arrière.');
 };
 const ch = (l) => l.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2"/>`).join('');
 const ICONES = [['t:ronde', 'Table ronde', '<circle cx="14" cy="14" r="6"/>' + ch([[14, 4], [14, 24], [4, 14], [24, 14], [7, 7], [21, 7], [7, 21], [21, 21]])], ['t:rect', 'Table longue', '<rect x="4" y="10" width="20" height="8" rx="1"/>' + ch([[8, 5], [14, 5], [20, 5], [8, 23], [14, 23], [20, 23]])], ['t:carree', 'Table carrée', '<rect x="9" y="9" width="10" height="10" rx="1"/>' + ch([[14, 4], [14, 24], [4, 14], [24, 14]])],
@@ -386,7 +439,7 @@ $('barre').onclick = (e) => {
   const b = e.target.closest('[data-el]'); if (!b) return;
   if (b.dataset.el === 'mur') { tracer = !tracer; selObj = null; rendre(); return; }
   if (b.dataset.el.startsWith('t:')) {
-    const n = b.dataset.el === 't:haute' ? 4 : borne(Math.round(+$('g-chaises').value) || 8, 1, 24), av = new Set(Object.keys(E.objets)); let serre = 0; tracer = false;
+    const n = b.dataset.el === 't:haute' ? 4 : borne(Math.round(+$('g-chaises').value) || 8, 1, MAX_CH), av = new Set(Object.keys(E.objets)); let serre = 0; tracer = false;
     changer(() => { serre = ajouterTables(1, n, b.dataset.el.slice(2)); selObj = Object.keys(E.objets).find((k) => !av.has(k)); }); if (serre) toast('Pas assez de place libre : la table est au centre, glisse-la.'); return;
   }
   const [nom, w, h] = ELEMENTS[+b.dataset.el], id = nid(); tracer = false;
@@ -403,25 +456,28 @@ $('barre').onclick = (e) => {
   changer(() => { E.objets[id] = { id, k: 'zone', nom, w: Math.min(w, E.salle.w), h: Math.min(h, E.salle.h), x: c ? c[0] : E.salle.w / 2, y: c ? c[1] : E.salle.h / 2, o: nouvO() }; selObj = id; });
   if (!c) toast(`Pas assez de place libre pour « ${nom} » : il est au centre, glisse-le ou agrandis la salle.`);
 };
-for (const [i, k] of [['s-l', 'w'], ['s-h', 'h']]) $(i).onchange = () => changer(() => { const anc = E.salle; E.salle = { ...E.salle, [k]: Math.round(borne(+$(i).value || 10, 4, 60) * 100) }; for (const o of Object.values(E.objets)) { const colle = o.e && [o.x < 90 && 'x0', o.x > anc.w - 90 && 'x1', o.y < 90 && 'y0', o.y > anc.h - 90 && 'y1'].find(Boolean); dansSalle(o); if (colle) auMur(o, colle === 'x0' ? 0 : colle === 'x1' ? E.salle.w : o.x, colle === 'y0' ? 0 : colle === 'y1' ? E.salle.h : o.y); } });
+for (const [i, k] of [['s-l', 'w'], ['s-h', 'h']]) $(i).onchange = () => changer(() => { const anc = E.salle; E.salle = { ...E.salle, [k]: Math.round(borne(+$(i).value || 10, 2, 200) * 100) }; for (const o of Object.values(E.objets)) { const colle = o.e && [o.x < 90 && 'x0', o.x > anc.w - 90 && 'x1', o.y < 90 && 'y0', o.y > anc.h - 90 && 'y1'].find(Boolean); dansSalle(o); if (colle) auMur(o, colle === 'x0' ? 0 : colle === 'x1' ? E.salle.w : o.x, colle === 'y0' ? 0 : colle === 'y1' ? E.salle.h : o.y); } });
 function dansSalle(o) { const { w, h } = E.salle; o.x = borne(o.x, 0, w); o.y = borne(o.y, 0, h); if (o.k === 'mur') { o.x2 = borne(o.x2, 0, w); o.y2 = borne(o.y2, 0, h); } }
 function reduire(t) {   // moins de chaises : on garde les personnes à la même table si une place est libre
   for (const p of Object.values(E.invites).filter((x) => x.t === t.id && x.s >= t.n)) { const l = libres(t); if (l.length) p.s = l[0]; else { p.t = null; p.s = 0; } }
 }
 $('selection').onchange = (e) => {
   const v = e.target.value;
-  changer(() => { const o = E.objets[selObj]; if (!o) return; if (e.target.id === 'o-nom') o.nom = v.trim().slice(0, 30) || o.nom; if (e.target.id === 'o-f') o.f = v; if (e.target.id === 'o-g') o.g = +v; for (const k of ['v', 'vip', 'pmr']) if (e.target.id === 'o-' + k) o[k] = e.target.checked; if (e.target.id === 'o-n' || e.target.id === 'o-r') { o.n = borne(Math.round(+v) || 1, 1, 24); reduire(o); } }); cleSel = ''; rendreSelection();
+  changer(() => { const o = E.objets[selObj]; if (!o) return; if (e.target.id === 'o-nom') o.nom = v.trim().slice(0, 30) || o.nom; if (e.target.id === 'o-f') { o.f = v; delete o.pos; delete o.L; delete o.l; selCh = null; } if (e.target.id === 'o-L') o.L = borne(Math.round(+v) || 100, 30, 3000); if (e.target.id === 'o-l') o.l = borne(Math.round(+v) || 80, 30, 3000); if (e.target.id === 'o-a') o.a = ((Math.round(+v) || 0) % 360 + 360) % 360; for (const k of ['v', 'vip', 'pmr']) if (e.target.id === 'o-' + k) o[k] = e.target.checked; if (e.target.id === 'o-n' || e.target.id === 'o-r') nChaises(o, +v); }); cleSel = ''; rendreSelection();
 };
 function supprObj() { const id = selObj; if (!id) return; changer(() => { delete E.objets[id]; for (const p of Object.values(E.invites)) if (p.t === id) { p.t = null; p.s = 0; } selObj = null; }); toast('Supprimé. « Annuler » le remet en place.'); }
 $('selection').oninput = (e) => { if (e.target.id === 'o-r') $('o-n').value = e.target.value; };
 $('selection').onclick = (e) => {
   const a = e.target.closest('[data-sel]')?.dataset.sel; if (!a) return;
   if (a === 'suppr') return supprObj();
+  if (a === 'chaises') { libreCh = !libreCh; selCh = null; rendre(); return; }
   changer(() => {
     const o = E.objets[selObj];
     if (a === 'vider') for (const p of Object.values(E.invites)) if (p.t === o.id) { p.t = null; p.s = 0; }
-    if (a === 'moins' || a === 'plus') { o.n = borne(o.n + (a === 'plus' ? 1 : -1), 1, 24); reduire(o); }
-    if (a === 'tourner') { if (o.k === 'zone') [o.w, o.h] = [o.h, o.w]; else o.a = ((o.a || 0) + (o.f === 'carree' ? 45 : 45)) % 180; }
+    if (a === 'moins' || a === 'plus') nChaises(o, o.n + (a === 'plus' ? 1 : -1));
+    if (a === 'sanschaise') { enleverChaise(o, selCh); selCh = null; }
+    if (a === 'ranger') { delete o.pos; delete o.L; delete o.l; selCh = null; }
+    if (a === 'tourner') { if (o.k === 'zone') [o.w, o.h] = [o.h, o.w]; else o.a = ((o.a || 0) + 15) % 360; }
     if (a === 'copier') { const c = { ...o, id: nid(), o: nouvO(), x: o.x + 60, y: o.y + 60 }; if (o.k === 'mur') { c.x2 += 60; c.y2 += 60; } if (o.k === 'table') c.nom = 'Table ' + (1 + Math.max(0, ...tables().map((t) => +(/^Table (\d+)$/.exec(t.nom) || [])[1] || 0))); E.objets[c.id] = c; dansSalle(c); selObj = c.id; }
   });
 };
@@ -487,7 +543,7 @@ $('i-retirer').onclick = () => { const p = E.invites[selInv]; if (p) changer(() 
 $('i-suppr').onclick = () => { const p = E.invites[selInv]; if (!p) return; changer(() => { delete E.invites[p.id]; selInv = null; }); toast(`${p.nom} est supprimé du plan.`); };
 $('i-q').oninput = $('j-q').oninput = (e) => { q = norme(e.target.value.trim()); rendre(); };
 $('i-liste').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-vite]'), p = b && E.invites[b.dataset.vite]; if (!p) return; if (sim) return toast('Applique ou annule d\'abord la simulation.');
+  if (multi) return; const b = e.target.closest('[data-vite]'), p = b && E.invites[b.dataset.vite]; if (!p) return; if (sim) return toast('Applique ou annule d\'abord la simulation.');
   if (estPlace(p)) { const n = E.objets[p.t].nom; changer(() => { p.t = null; p.s = 0; }); return toast(`${p.nom} n'est plus à ${n}.`); }
   const fam = $('i-famille').checked ? famille(p) : [p], ok = tables().filter((t) => !t.v && (!t.vip || /^vip$/i.test(p.cat || ''))).map((t) => [t, libres(t).length, fam.some((x) => x.t === t.id)]).filter(([, n]) => n);
   const c = ok.sort((a, b2) => b2[2] - a[2] || (b2[1] >= fam.length) - (a[1] >= fam.length) || b2[1] - a[1])[0]; if (!c) return toast('Aucune table ouverte n\'a de place.'); versTable(p, c[0]);
@@ -537,6 +593,8 @@ $('sol').addEventListener('pointerdown', (e) => {
   if (mode !== 'salle') { const i = c.closest('[data-inv]'); if (i && actif()) debutInv(e, i.dataset.inv); return; }
   if (tracer) { drag = { type: 'trace', pid: e.pointerId }; apercu = { x: borne(pas(m.x), 0, E.salle.w), y: borne(pas(m.y), 0, E.salle.h), x2: pas(m.x), y2: pas(m.y) }; return; }
   const bout = c.closest('[data-bout]'), coin = c.closest('[data-coin]'), o = c.closest('[data-obj]'), id = bout || coin ? selObj : o && o.dataset.obj;
+  const chz = libreCh && id === selObj && c.closest('[data-chaise]');
+  if (chz) { drag = { type: 'chaise', i: +chz.dataset.chaise, id, m, dep: clone(E.objets[id]), avant: photo(), x: e.clientX, y: e.clientY, pid: e.pointerId, bouge: false, sol: true }; return; }
   if (!id) return; drag = { type: bout ? 'bout' : coin ? 'coin' : 'obj', b: bout && +bout.dataset.bout, id, m, dep: clone(E.objets[id]), avant: photo(), x: e.clientX, y: e.clientY, pid: e.pointerId, bouge: false, sol: true };
 });
 document.querySelector('aside').addEventListener('pointerdown', (e) => { const i = e.target.closest('[data-inv]'); if (i && !e.button && e.pointerType === 'mouse' && !drag && pret && actif() && peutEcrire()) debutInv(e, i.dataset.inv); });
@@ -555,6 +613,7 @@ addEventListener('pointermove', (e) => {
     if (drag.type === 'inv') { const f = $('fantome'), p = E.invites[drag.id]; if (!p) return; f.hidden = false; f.textContent = p.nom; f.style.left = e.clientX + 'px'; f.style.top = e.clientY + 'px'; e.preventDefault(); return; }
     const m = auSol(e), o = E.objets[drag.id], d = drag.dep; if (!o) return; const dx = m.x - drag.m.x, dy = m.y - drag.m.y;
     if (drag.type === 'obj') { const vx = borne(pas(d.x + dx), 0, E.salle.w) - d.x, vy = borne(pas(d.y + dy), 0, E.salle.h) - d.y; o.x = d.x + vx; o.y = d.y + vy; if (o.e) { o.w = d.w; o.h = d.h; auMur(o, borne(d.x + dx, 0, E.salle.w), borne(d.y + dy, 0, E.salle.h)); } if (o.k === 'mur') { o.x2 = d.x2 + vx; o.y2 = d.y2 + vy; } aligner(o); }
+    if (drag.type === 'chaise') { const an = rond(o) ? 0 : -(o.a || 0) * Math.PI / 180, x = m.x - o.x, y = m.y - o.y; if (!o.pos) o.pos = chaises(o).auto.map((q) => q.map(Math.round)); o.pos[drag.i] = [x * Math.cos(an) - y * Math.sin(an), x * Math.sin(an) + y * Math.cos(an)].map((v) => borne(Math.round(v / 5) * 5, -3000, 3000)); selCh = drag.i; }
     if (drag.type === 'coin') { const g = d.x - d.w / 2, h = d.y - d.h / 2; o.w = Math.max(40, pas(d.w + dx)); o.h = Math.max(40, pas(d.h + dy)); o.x = g + o.w / 2; o.y = h + o.h / 2; }
     if (drag.type === 'bout') { const x = borne(pas(m.x), 0, E.salle.w), y = borne(pas(m.y), 0, E.salle.h); if (drag.b === 1) { o.x = x; o.y = y; } else { o.x2 = x; o.y2 = y; } }
     selObj = drag.id;
@@ -578,8 +637,9 @@ addEventListener('pointerup', (e) => finir(e, false)); addEventListener('pointer
 $('sol').addEventListener('click', (e) => {
   if (en3d()) { if (mode !== 'export') toast('La vue 3D sert à regarder. Repasse en vue de dessus pour modifier.'); return; }
   if (Date.now() - ignorerClic < 250 || tracer || !pret) return; const c = e.target;
-  if (mode === 'salle') { if (c.closest('[data-bout],[data-coin]')) return; selObj = c.closest('[data-obj]')?.dataset.obj || null; rendre(); return; }
-  if (!actif()) return; const i = c.closest('[data-inv]'), p = selInv && E.invites[selInv];
+  if (mode === 'salle') { if (c.closest('[data-bout],[data-coin]')) return; const id = c.closest('[data-obj]')?.dataset.obj || null, cz = c.closest('[data-chaise]'); if (libreCh && id && id === selObj && cz) { selCh = +cz.dataset.chaise === selCh ? null : +cz.dataset.chaise; rendre(); return; } if (id !== selObj) { libreCh = false; selCh = null; } selObj = id; rendre(); return; }
+  if (!actif()) return; if (multi) { const i = c.closest('[data-inv]'), t = c.closest('[data-table]'); if (i) basculer(i.dataset.inv); else if (t && lot.size) versLot(t.dataset.table); return; }
+  const i = c.closest('[data-inv]'), p = selInv && E.invites[selInv];
   if (p && c.closest('[data-table]') && (!i || i.dataset.inv !== p.id)) { const plein = c.closest('[data-chaise]') || libres(E.objets[c.closest('[data-table]').dataset.table]).length; deposer(p, c); if (plein) { selInv = null; rendre(); } return; }
   selInv = i && (!p || i.dataset.inv !== p.id) ? i.dataset.inv : null; rendre();
 });
@@ -587,9 +647,20 @@ document.querySelector('aside').addEventListener('click', (e) => {
   if (Date.now() - ignorerClic < 250) return;
   const i = e.target.closest('[data-inv]'), v = e.target.closest('[data-vers]');
   if (sim && (i || v)) return toast('Applique ou annule d\'abord la simulation.');
+  if (i && multi) { basculer(i.dataset.inv); return; }
   if (i) { selInv = selInv === i.dataset.inv ? null : i.dataset.inv; const id = i.dataset.inv; rendre(); for (const b of document.querySelectorAll('aside [data-inv]')) if (b.dataset.inv === id) b.focus({ preventScroll: true }); }
   else if (v) { const p = selInv && E.invites[selInv]; if (!p) return toast('Choisis d\'abord une personne, puis touche la table.'); if (versTable(p, E.objets[v.dataset.vers])) { selInv = null; rendre(); } }
 });
+function basculer(id) { if (lot.has(id)) lot.delete(id); else lot.add(id); rendre(); }
+function versLot(id) {   // place les personnes choisies sur les chaises libres, dans l'ordre où elles ont été touchées
+  const t = E.objets[id], g = [...lot].map((i) => E.invites[i]).filter(Boolean); if (!t || !g.length) return; let n = 0;
+  changer(() => { for (const p of g) { p.t = null; p.s = 0; } const l = libres(t); g.forEach((p, i) => { if (i < l.length) { p.t = t.id; p.s = l[i]; n++; } }); });
+  if (peutEcrire()) { lot.clear(); toast(n < g.length ? `${pl(n, 'personne')} à ${t.nom}. ${g.length - n} sans place : à placer ailleurs.` : `${pl(n, 'personne')} à ${t.nom}.`); } rendre();
+}
+$('i-multi').onclick = () => { multi = !multi; lot.clear(); selInv = null; if (sim) { sim = null; simOuvert = false; } rendre(); };
+$('l-fin').onclick = () => { multi = false; lot.clear(); rendre(); };
+$('l-enlever').onclick = () => { const g = [...lot]; changer(() => g.forEach((i) => { const p = E.invites[i]; if (p) { p.t = null; p.s = 0; } })); lot.clear(); rendre(); };
+$('l-tables').onclick = (e) => { const b = e.target.closest('[data-lot]'); if (b) versLot(b.dataset.lot); };
 $('d-non').onclick = () => { selInv = null; rendre(); }; $('i-famille').onchange = () => rendre();
 $('lacher').onclick = () => { tracer = false; selInv = null; rendre(); };
 for (const m of MODES) $('m-' + m).onclick = () => { mode = m; tracer = false; selObj = selInv = sim = null; q = ''; $('i-q').value = $('j-q').value = ''; zoom = 0; rendre(); };
@@ -688,7 +759,7 @@ const etat = (t) => { $('etat').textContent = t; };
 const texteErreur = (err) => (err && err.utilisateur ? err.message : 'Connexion impossible. Vérifie le réseau.');
 function garder() { try { localStorage.setItem(LOCAL, JSON.stringify({ version, base: envoye ? JSON.parse(envoye) : {}, plan: versPlan(E) })); } catch { /* stockage plein ou refusé */ } }
 function enregistrer() {
-  sale = true; etat('Enregistrement…'); garder(); clearTimeout(minuterie); minuterie = setTimeout(envoyer, 700);
+  sale = true; etat('Envoi…'); garder(); clearTimeout(minuterie); minuterie = setTimeout(envoyer, 700);
 }
 async function envoyer() {
   if (enCours || !sale) return; if (drag) { clearTimeout(minuterie); minuterie = setTimeout(envoyer, 700); return; }
