@@ -34,13 +34,16 @@
       <div class="deux"><button id="d-arrive">Arrivé</button><button id="i-retirer">Enlever de la table</button></div>
       <details><summary>Catégorie, message</summary><div style="display:grid;gap:8px;padding-top:8px"><label>Catégorie<input id="d-cat" list="cats" maxlength="30" autocomplete="off"></label>
         <button id="d-message">Copier son message (table et chaise)</button><button id="i-suppr">Supprimer du plan</button></div></details></section><datalist id="cats"></datalist>
+    <section id="lot" hidden><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 id="l-titre"></h2><button id="l-fin">Terminer</button></div><div id="l-tables"></div><button id="l-enlever">Enlever de leur table</button></section>
     <div id="p-salle" style="display:grid;gap:22px">
       <section id="selection" hidden></section>
       <section><h2>Ajouter plusieurs tables</h2>
-        <div class="trois"><label>Tables<input id="g-tables" type="number" min="1" max="60" value="5" inputmode="numeric"></label><label>Chaises<input id="g-chaises" type="number" min="1" max="24" value="8" inputmode="numeric"></label>
+        <div class="trois"><label>Tables<input id="g-tables" type="number" min="1" max="60" value="5" inputmode="numeric"></label><label>Chaises<input id="g-chaises" type="number" min="1" max="60" value="8" inputmode="numeric"></label>
         <label>Forme<select id="g-forme"><option value="ronde">Ronde</option><option value="rect">Longue</option><option value="carree">Carrée</option><option value="haute">Haute</option><option value="rangee">Rangée</option></select></label></div>
         <button class="fort" id="g-ajouter">Ajouter les tables</button></section>
-      <section><h2>Taille de la salle</h2><div class="deux"><label>Longueur (m)<input id="s-l" type="number" min="4" max="60" step="0.5" inputmode="decimal"></label><label>Largeur (m)<input id="s-h" type="number" min="4" max="60" step="0.5" inputmode="decimal"></label></div><button id="s-reprendre">Reprendre un plan existant</button></section>
+      <section><h2>Partir d'un modèle</h2><div class="deux"><label>Disposition<select id="mo-type"><option value="ronde">Banquet, tables rondes</option><option value="rect">Banquet, tables longues</option><option value="theatre">Conférence, rangées</option><option value="classe">Classe</option><option value="u">En U</option><option value="tablee">Grande tablée</option><option value="haute">Cocktail</option></select></label><label>Places<input id="mo-places" type="number" min="1" max="2000" inputmode="numeric"></label></div>
+        <button id="mo-creer">Poser ce modèle</button><p class="note">Remplace les tables du plan et rassied les personnes déjà placées. La scène, les murs et le reste sont gardés.</p></section>
+      <section><h2>Taille de la salle</h2><div class="deux"><label>Longueur (m)<input id="s-l" type="number" min="2" max="200" step="0.1" inputmode="decimal"></label><label>Largeur (m)<input id="s-h" type="number" min="2" max="200" step="0.1" inputmode="decimal"></label></div><button id="s-reprendre">Reprendre un plan existant</button></section>
     </div>
     <div id="p-invites" style="display:grid;gap:22px" hidden>
       <section id="simuler" hidden><h2>Simuler le placement</h2>
@@ -51,7 +54,7 @@
         <label class="ligne"><input type="checkbox" id="c-hasard"> Mélanger au hasard</label>
         <p id="c-bilan" role="status" style="font-weight:500"></p>
         <div class="deux"><button class="fort" id="c-ok">Appliquer</button><button id="c-non">Annuler</button></div></section>
-      <section><div class="deux"><button id="i-actualiser">Actualiser la liste</button><button class="fort" id="i-auto">Placer tout le monde</button></div><button id="i-simuler">Simuler avec des critères</button>
+      <section><div class="deux"><button id="i-actualiser">Actualiser la liste</button><button class="fort" id="i-auto">Placer tout le monde</button></div><div class="deux"><button id="i-simuler">Simuler avec des critères</button><button id="i-multi" aria-pressed="false">Choisir plusieurs personnes</button></div>
         <label class="ligne"><input type="checkbox" id="i-famille" checked> Garder les familles ensemble</label>
         <form id="i-ajout" style="display:flex;gap:8px"><input id="i-nom" aria-label="Nom d'un invité à ajouter" placeholder="Ajouter une personne sans billet" autocomplete="off" maxlength="80"><button>Ajouter</button></form>
         <input id="i-q" type="search" aria-label="Chercher un invité" placeholder="Chercher un invité" autocomplete="off">
