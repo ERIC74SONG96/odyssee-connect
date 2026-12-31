@@ -32,7 +32,7 @@ const MAX_CH = 60;   // chaises par table
 const FORMES = ['ronde', 'rect', 'carree', 'haute', 'rangee'];
 function objetSur(o, id) {
   if (!o || typeof o !== 'object' || !/^[a-z0-9]{1,30}$/i.test(id)) return null;
-  const c = { id, k: o.k, x: nb(o.x, -500, 20500, 100), y: nb(o.y, -500, 20500, 100), o: nb(o.o, 0, 1e6, 0) };
+  const c = { id, k: o.k, x: nb(o.x, -30000, 50000, 100), y: nb(o.y, -30000, 50000, 100), o: nb(o.o, 0, 1e6, 0) };
   if (o.k === 'table') {   // L, l : dimensions choisies (cm) ; pos : chaises posées à la main, autour du centre, table non tournée
     const t = { ...c, f: FORMES.includes(o.f) ? o.f : 'ronde', n: Math.round(nb(o.n, 1, MAX_CH, 8)), a: nb(o.a, 0, 360, 0), g: nb(o.g, 1, 1.5, 1), nom: mot(o.nom, 30) || 'Table', v: !!o.v, vip: !!o.vip, pmr: !!o.pmr };
     if (o.L) t.L = Math.round(nb(o.L, 30, 3000, 180)); if (o.l) t.l = Math.round(nb(o.l, 30, 3000, 80));
@@ -40,7 +40,7 @@ function objetSur(o, id) {
     return t;
   }
   if (o.k === 'zone') return { ...c, w: nb(o.w, 20, 20000, 100), h: nb(o.h, 20, 20000, 100), nom: mot(o.nom, 30) || 'Élément', e: !!o.e };
-  if (o.k === 'mur') return { ...c, x2: nb(o.x2, -500, 20500, 100), y2: nb(o.y2, -500, 20500, 100) };
+  if (o.k === 'mur') return { ...c, x2: nb(o.x2, -30000, 50000, 100), y2: nb(o.y2, -30000, 50000, 100) };
   return null;
 }
 function versPlan(e) {
@@ -104,16 +104,49 @@ let sim = null, etatVu = '', filtreJ = 'tous', parCat = false;
 const estPlace = (p) => !!(p.t && E.objets[p.t] && p.s < E.objets[p.t].n);
 const famille = (p) => (p.g ? invites().filter((x) => x.g === p.g) : [p]);
 
+/* ---------- Autres salles ----------
+ * La grande salle va de (0, 0) à (w, h). Une autre salle (annexe, terrasse…) est un élément « zone » dont
+ * l'identifiant commence par « espace » : elle se pose hors de la grande salle et emporte ce qu'elle contient. */
+const estEspace = (o) => !!o && o.k === 'zone' && o.id.startsWith('espace');
+const espaces = () => objets().filter(estEspace);
+const rectE = (o) => ({ x: o.x - o.w / 2, y: o.y - o.h / 2, w: +o.w, h: +o.h, id: o.id });
+const salles = () => [{ x: 0, y: 0, w: E.salle.w, h: E.salle.h, id: null }, ...espaces().map(rectE)];
+const versRect = (r, x, y) => [borne(x, r.x, r.x + r.w), borne(y, r.y, r.y + r.h)];
+function salleDe(x, y) {   // la salle qui contient ce point, sinon la plus proche
+  let m = null, dm = Infinity; for (const r of salles()) { const [a, b] = versRect(r, x, y), d = Math.hypot(a - x, b - y); if (d < dm) { m = r; dm = d; } } return m;
+}
+const contraint = (x, y) => versRect(salleDe(x, y), x, y);
+const milieu = (o) => (o.k === 'mur' ? [(o.x + o.x2) / 2, (o.y + o.y2) / 2] : [o.x, o.y]);
+const contenu = (e) => objets().filter((o) => !estEspace(o) && salleDe(...milieu(o)).id === e.id);
+function decaler(l, dx, dy) { for (const o of l) { o.x += dx; o.y += dy; if (o.k === 'mur') { o.x2 += dx; o.y2 += dy; } } }
+/* Deux salles ne se recouvrent jamais : celle qu'on pose est poussée au plus court, sinon à droite de tout. */
+function degager(e, dedans) {
+  const autres = salles().filter((r) => r.id !== e.id), x0 = e.x, y0 = e.y, gene = () => { const r = rectE(e); return autres.find((b) => r.x < b.x + b.w - .5 && b.x < r.x + r.w - .5 && r.y < b.y + b.h - .5 && b.y < r.y + r.h - .5); };
+  const r0 = rectE(e), ecart = (b) => [b.x > r0.x + r0.w ? b.x - r0.x - r0.w : Math.min(0, b.x + b.w - r0.x), b.y > r0.y + r0.h ? b.y - r0.y - r0.h : Math.min(0, b.y + b.h - r0.y)];   // 10 m au plus de la salle la plus proche
+  const [vx, vy] = autres.map(ecart).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0]; e.x += Math.sign(vx) * Math.max(0, Math.abs(vx) - 1000); e.y += Math.sign(vy) * Math.max(0, Math.abs(vy) - 1000);
+  for (let i = 0, b; i < 12 && (b = gene()); i++) { const r = rectE(e), d = [[b.x - r.w - r.x, 0], [b.x + b.w - r.x, 0], [0, b.y - r.h - r.y], [0, b.y + b.h - r.y]].sort((p, s) => Math.abs(p[0] + p[1]) - Math.abs(s[0] + s[1]))[0]; e.x += d[0]; e.y += d[1]; }
+  if (gene()) { e.x = Math.max(...autres.map((b) => b.x + b.w)) + e.w / 2; e.y = e.h / 2; }
+  decaler(dedans, e.x - x0, e.y - y0);
+}
+/* Salle où vont les prochains ajouts : celle qui est choisie, ou celle de l'élément choisi. */
+const salleActive = () => { const o = selObj && E.objets[selObj]; return estEspace(o) ? rectE(o) : o ? salleDe(...milieu(o)) : salles()[0]; };
+/* Partie visible du plan : la grande salle seule, ou toutes les salles avec une marge pour les déplacer. */
+function cadre() {
+  if (drag && drag.cadre) return drag.cadre; const l = salles(); if (l.length < 2) return l[0];
+  const m = mode === 'salle' ? 150 : 20, x = Math.min(...l.map((r) => r.x)) - m, y = Math.min(...l.map((r) => r.y)) - m;
+  return { x, y, w: Math.max(...l.map((r) => r.x + r.w)) + m - x, h: Math.max(...l.map((r) => r.y + r.h)) + m - y };
+}
+
 const rond = (t) => t.f === 'ronde' || t.f === 'haute';
 /* Issue de secours : collée au mur le plus proche ; signalée si une table, une chaise ou un élément est trop près. */
 function auMur(o, x, y) {
-  const { w, h } = E.salle, d = [x, w - x, y, h - y], m = Math.min(...d); if (m > 90) return; const c = d.indexOf(m), L = Math.max(o.w, o.h), P = Math.min(o.w, o.h);
-  if (c < 2) { o.w = P; o.h = L; o.x = c ? w - P / 2 - 12 : P / 2 + 12; o.y = borne(o.y, L / 2 + 12, h - L / 2 - 12); } else { o.w = L; o.h = P; o.y = c === 3 ? h - P / 2 - 12 : P / 2 + 12; o.x = borne(o.x, L / 2 + 12, w - L / 2 - 12); }
+  const { x: X, y: Y, w, h } = salleDe(x, y), d = [x - X, X + w - x, y - Y, Y + h - y], m = Math.min(...d); if (m > 90) return; const c = d.indexOf(m), L = Math.max(o.w, o.h), P = Math.min(o.w, o.h);
+  if (c < 2) { o.w = P; o.h = L; o.x = X + (c ? w - P / 2 - 12 : P / 2 + 12); o.y = Y + borne(o.y - Y, L / 2 + 12, h - L / 2 - 12); } else { o.w = L; o.h = P; o.y = Y + (c === 3 ? h - P / 2 - 12 : P / 2 + 12); o.x = X + borne(o.x - X, L / 2 + 12, w - L / 2 - 12); }
 }
 function genee(o) {
   const loin = (x, y) => Math.hypot(Math.max(0, Math.abs(x - o.x) - o.w / 2), Math.max(0, Math.abs(y - o.y) - o.h / 2));
   return objets().some((b) => {
-    if (b.id === o.id || b.e || b.nom === 'Entrée' || b.nom === 'Sortie') return false;
+    if (b.id === o.id || b.e || estEspace(b) || b.nom === 'Entrée' || b.nom === 'Sortie') return false;
     if (b.k === 'table') { const g = chaises(b); return loin(b.x, b.y) < DEGAGE + (g.r || Math.min(g.L, g.H) / 2) || g.c.some(([x, y]) => loin(b.x + x, b.y + y) < DEGAGE + 25); }
     if (b.k === 'zone') return Math.abs(b.x - o.x) < (b.w + o.w) / 2 + DEGAGE && Math.abs(b.y - o.y) < (b.h + o.h) / 2 + DEGAGE;
     for (let i = 0; i <= 40; i++) if (loin(b.x + (b.x2 - b.x) * i / 40, b.y + (b.y2 - b.y) * i / 40) < 20) return true;
@@ -179,7 +212,13 @@ function dessin(z, op = {}) {
   if (grille && !op.seul) for (let x = 100; x < w; x += 100) s += `<path d="M${x} 12V${h - 12}" stroke="#e6ece8" stroke-width="1.5"/>`;
   if (grille && !op.seul) for (let y = 100; y < h; y += 100) s += `<path d="M12 ${y}H${w - 12}" stroke="#e6ece8" stroke-width="1.5"/>`;
   const prise = mode === 'salle' && !tracer ? 'class="prise"' : '';
-  for (const o of op.seul ? [] : objets().filter((x) => x.k !== 'table')) {
+  for (const o of op.seul ? [] : espaces()) {
+    const r = rectE(o), sel = o.id === selObj && mode === 'salle'; let d = '';
+    if (grille) { for (let x = 100; x < r.w; x += 100) d += `M${r.x + x} ${r.y + 12}V${r.y + r.h - 12}`; for (let y = 100; y < r.h; y += 100) d += `M${r.x + 12} ${r.y + y}H${r.x + r.w - 12}`; }
+    s += `<g ${prise} data-obj="${esc(o.id)}"><rect x="${r.x + 6}" y="${r.y + 6}" width="${r.w - 12}" height="${r.h - 12}" fill="#fff" stroke="${sel ? '#f2a024' : '#8fa198'}" stroke-width="12"/><path d="${d}" stroke="#e6ece8" stroke-width="1.5"/><text font-family="Inter,system-ui,sans-serif" x="${r.x + 24}" y="${r.y + 46}" font-size="${borne((r.w - 48) / (o.nom.length * .62), 12, 30)}" font-weight="700" fill="#55645c">${esc(o.nom)}</text></g>`;
+    if (sel) s += `<circle class="prise" data-coin cx="${r.x + r.w}" cy="${r.y + r.h}" r="${18 / z}" fill="#f2a024" stroke="#fff" stroke-width="3"/>`;
+  }
+  for (const o of op.seul ? [] : objets().filter((x) => x.k !== 'table' && !estEspace(x))) {
     const sel = o.id === selObj && mode === 'salle';
     if (o.k === 'mur') {
       s += `<g ${prise} data-obj="${esc(o.id)}"><path d="M${+o.x} ${+o.y}L${+o.x2} ${+o.y2}" stroke="transparent" stroke-width="50"/><path d="M${+o.x} ${+o.y}L${+o.x2} ${+o.y2}" stroke="${sel ? '#f2a024' : '#8fa198'}" stroke-width="12" stroke-linecap="round"/></g>`;
@@ -224,10 +263,10 @@ function dessin(z, op = {}) {
 /* Vue 3D : projection isométrique dessinée en SVG, à regarder seulement. */
 let v3 = false, tour = 0, grille = true, guides = [];
 const en3d = () => v3 && mode !== 'export';
-const taille3 = () => { const { w, h } = E.salle; return tour % 2 ? [h, w] : [w, h]; };
+const taille3 = () => { const { w, h } = cadre(); return tour % 2 ? [h, w] : [w, h]; };
 function dessin3d() {
-  const { w, h } = E.salle, [W, H] = taille3(), C = .866, lc = categories();
-  const rot = (x, y) => [[x, y], [h - y, x], [w - x, h - y], [y, w - x]][tour], pt = (x, y, z) => { const [a, b] = rot(x, y); return [(a - b) * C + H * C + 40, (a + b) * .5 - z + 230]; };
+  const { x: X0, y: Y0, w, h } = cadre(), [, H] = taille3(), C = .866, lc = categories();
+  const rot = (a, b) => { const x = a - X0, y = b - Y0; return [[x, y], [h - y, x], [w - x, h - y], [y, w - x]][tour]; }, pt = (x, y, z) => { const [a, b] = rot(x, y); return [(a - b) * C + H * C + 40, (a + b) * .5 - z + 230]; };
   const f = (l) => l.map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' '), prof = (x, y) => { const [a, b] = rot(x, y); return a + b; };
   const poly = (l, c, st = '') => `<polygon points="${f(l)}" fill="${c}" ${st}/>`;
   const prisme = (b, z0, z1, c, op = 1) => {   // faces tournées vers nous, puis le dessus
@@ -238,15 +277,19 @@ function dessin3d() {
   const carre = (x, y, l, p, a = 0) => { const co = Math.cos(a), si = Math.sin(a); return [[-l / 2, -p / 2], [l / 2, -p / 2], [l / 2, p / 2], [-l / 2, p / 2]].map(([u, v]) => [x + u * co - v * si, y + u * si + v * co]); };
   const rondP = (x, y, R) => Array.from({ length: 22 }, (_, i) => [x + R * Math.cos(i * Math.PI / 11), y + R * Math.sin(i * Math.PI / 11)]);
   const txt = (x, y, z, t, k, c = '#14251d') => { const [a, b] = pt(x, y, z); return `<text ${F} x="${a}" y="${b}" font-size="${k}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="6" paint-order="stroke">${esc(t)}</text>`; };
-  let s = poly([pt(0, 0, 0), pt(w, 0, 0), pt(w, h, 0), pt(0, h, 0)], '#f4ead9', 'stroke="#8fa198" stroke-width="4"'), d = '';
-  if (grille) { for (let x = 100; x < w; x += 100) d += `M${pt(x, 0, 0)}L${pt(x, h, 0)}`; for (let y = 100; y < h; y += 100) d += `M${pt(0, y, 0)}L${pt(w, y, 0)}`; s += `<path d="${d}" stroke="#e4d6be" stroke-width="2"/>`; }
-  for (const [a, b] of [[[0, 0], [w, 0]], [[w, 0], [w, h]], [[w, h], [0, h]], [[0, h], [0, 0]]]) if (prof((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < (W + H) / 2) s += poly([pt(...a, 0), pt(...b, 0), pt(...b, 170), pt(...a, 170)], '#dfe7e2', 'stroke="#8fa198" stroke-width="3" opacity=".9"');
+  let s = '';
+  for (const r of salles().sort((a, b) => prof(a.x + a.w / 2, a.y + a.h / 2) - prof(b.x + b.w / 2, b.y + b.h / 2))) {
+    const x1 = r.x + r.w, y1 = r.y + r.h; let d = ''; s += poly([pt(r.x, r.y, 0), pt(x1, r.y, 0), pt(x1, y1, 0), pt(r.x, y1, 0)], '#f4ead9', 'stroke="#8fa198" stroke-width="4"');
+    if (grille) { for (let x = r.x + 100; x < x1; x += 100) d += `M${pt(x, r.y, 0)}L${pt(x, y1, 0)}`; for (let y = r.y + 100; y < y1; y += 100) d += `M${pt(r.x, y, 0)}L${pt(x1, y, 0)}`; s += `<path d="${d}" stroke="#e4d6be" stroke-width="2"/>`; }
+    for (const [a, b] of [[[r.x, r.y], [x1, r.y]], [[x1, r.y], [x1, y1]], [[x1, y1], [r.x, y1]], [[r.x, y1], [r.x, r.y]]]) if (prof((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < prof(r.x + r.w / 2, r.y + r.h / 2)) s += poly([pt(...a, 0), pt(...b, 0), pt(...b, 170), pt(...a, 170)], '#dfe7e2', 'stroke="#8fa198" stroke-width="3" opacity=".9"');
+  }
   const L = [], noms = [];
   for (const o of objets()) {
+    if (estEspace(o)) { noms.push(txt(o.x, o.y - o.h / 2 + 30, 6, o.nom, 30, '#3c4c44')); continue; }
     if (o.k === 'mur') { for (let i = 0; i < 6; i++) { const u = i / 6, v = (i + 1) / 6, q = (k) => [o.x + (o.x2 - o.x) * k, o.y + (o.y2 - o.y) * k]; L.push([prof(...q((u + v) / 2)), poly([pt(...q(u), 0), pt(...q(v), 0), pt(...q(v), 130), pt(...q(u), 130)], '#b8c6be', 'stroke="#8fa198" opacity=".85"')]); } continue; }
     if (o.k === 'zone') {
       const n = norme(o.nom), [z, c] = /^(scene|podium)/.test(n) ? [45, '#c98d55'] : /^buffet|^bar/.test(n) ? [90, '#f0dcb4'] : /^obstacle/.test(n) ? [170, '#b8c3bd'] : /^plante/.test(n) ? [40, '#a8703f'] : [4, o.e ? '#0b8a4b' : /^piste/.test(n) ? '#d8cbec' : /vip/.test(n) ? '#cfe0fb' : /^espace/.test(n) ? '#d5ecca' : /^(entree|sortie)/.test(n) ? '#d9a56f' : '#d5dbd7'];
-      const x0 = borne(o.x - o.w / 2, 0, w), x1 = borne(o.x + o.w / 2, 0, w), y0 = borne(o.y - o.h / 2, 0, h), y1 = borne(o.y + o.h / 2, 0, h), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const R = salleDe(o.x, o.y), [x0, y0] = versRect(R, o.x - o.w / 2, o.y - o.h / 2), [x1, y1] = versRect(R, o.x + o.w / 2, o.y + o.h / 2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       let g = prisme(carre(cx, cy, x1 - x0, y1 - y0), 0, z, c);
       if (/^plante/.test(n)) { const [a, b] = pt(cx, cy, 90); g += [[0, 0], [-20, 14], [20, 14], [-12, -18], [12, -18]].map(([u, v], i) => `<circle cx="${a + u}" cy="${b + v}" r="24" fill="${i % 2 ? '#3f9a5a' : '#2c7d45'}"/>`).join(''); } else if (!/^obstacle/.test(n)) noms.push(txt(cx, cy, z + 6, o.nom, 30, '#3c4c44'));
       L.push([z < 10 ? -1e6 + prof(cx, cy) : prof(cx, cy), g]); continue;
@@ -262,12 +305,12 @@ function dessin3d() {
   }
   return s + L.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('') + noms.join('');
 }
-const dims = () => { if (mode === 'export') return [2970, 2100]; if (!en3d()) return [E.salle.w, E.salle.h]; const [W, H] = taille3(); return [(W + H) * .866 + 80, (W + H) * .5 + 260]; };
+const dims = () => { if (mode === 'export') return [2970, 2100]; if (!en3d()) { const c = cadre(); return [c.w, c.h]; } const [W, H] = taille3(); return [(W + H) * .866 + 80, (W + H) * .5 + 260]; };
 const ajuste = () => { const d = $('defile'), [w, h] = dims(); return Math.min((d.clientWidth - 32) / w, (d.clientHeight - 32) / h); };
 function rendrePlan() {
   const vrai = E; if (sim) E = sim;   // pendant une simulation, le plan montre le résultat proposé sans rien enregistrer
-  const z = zoom || borne(ajuste(), .08, 2), v = $('sol'), [w, h] = dims();
-  v.setAttribute('viewBox', `0 0 ${w} ${h}`); v.setAttribute('width', w * z); v.setAttribute('height', h * z);
+  const z = zoom || borne(ajuste(), .01, 2), v = $('sol'), [w, h] = dims();
+  const c0 = mode === 'export' || en3d() ? { x: 0, y: 0 } : cadre(); v.setAttribute('viewBox', `${c0.x} ${c0.y} ${w} ${h}`); v.setAttribute('width', w * z); v.setAttribute('height', h * z);
   v.classList.toggle('mur', tracer); v.innerHTML = mode === 'export' ? feuille() : en3d() ? dessin3d() : dessin(z); E = vrai;
   const b = $('z-3d'); b.hidden = mode === 'export'; b.setAttribute('aria-pressed', v3); $('z-tour').hidden = !en3d(); $('z-grille').hidden = mode === 'export'; $('z-grille').setAttribute('aria-pressed', grille);
   $('z-tout').textContent = zoom ? `Tout voir (${Math.round(z * 100)} %)` : 'Tout voir'; autour();
@@ -277,24 +320,24 @@ function rendrePlan() {
 /* Actions rapides sous l'élément choisi, et petite carte quand le plan dépasse l'écran. */
 function autour() {
   const d = $('defile'), f = $('flot'), m = $('mini'), o = mode === 'salle' && !en3d() && !drag && selObj && E.objets[selObj], sv = $('sol').getBoundingClientRect(), pr = d.parentElement.getBoundingClientRect(), dr = d.getBoundingClientRect(), k = sv.width / dims()[0];
-  f.hidden = !o;
+  const { x: ox, y: oy } = cadre(); f.hidden = !o;
   if (o) {
     f.innerHTML = (o.k === 'table' ? '<button data-sel="moins" aria-label="Une chaise de moins">−</button><button data-sel="plus" aria-label="Une chaise de plus">+</button>' : '') + (o.k === 'mur' || (o.k === 'table' && rond(o)) ? '' : '<button data-sel="tourner">Tourner</button>') + `<button data-sel="copier">Copier</button><button data-sel="suppr">Supprimer</button>${o.k === 'table' ? '<button data-sel="grand">Voir en grand</button>' : ''}`;
-    const g = o.k === 'table' ? chaises(o) : null, bas = g ? Math.max(...g.c.map((c) => c[1]), (g.r || g.H / 2)) + 40 : o.k === 'zone' ? o.h / 2 + 14 : 20, L = f.offsetWidth / 2 + 6, y = sv.top + (o.y + bas) * k - pr.top, vu = sv.top + o.y * k;
-    f.style.left = borne(sv.left + (o.k === 'mur' ? (o.x + o.x2) / 2 : o.x) * k - pr.left, L, Math.max(L, pr.width - L)) + 'px'; f.style.top = Math.min(y, dr.bottom - pr.top - f.offsetHeight - 4) + 'px'; f.hidden = vu < dr.top || vu > dr.bottom;
+    const g = o.k === 'table' ? chaises(o) : null, bas = g ? Math.max(...g.c.map((c) => c[1]), (g.r || g.H / 2)) + 40 : o.k === 'zone' ? o.h / 2 + 14 : 20, L = f.offsetWidth / 2 + 6, y = sv.top + (o.y - oy + bas) * k - pr.top, vu = sv.top + (o.y - oy) * k;
+    f.style.left = borne(sv.left + (o.k === 'mur' ? (o.x + o.x2) / 2 - ox : o.x - ox) * k - pr.left, L, Math.max(L, pr.width - L)) + 'px'; f.style.top = Math.min(y, dr.bottom - pr.top - f.offsetHeight - 4) + 'px'; f.hidden = vu < dr.top || vu > dr.bottom;
   }
   const grand = !en3d() && mode !== 'export' && (sv.width > d.clientWidth + 40 || sv.height > d.clientHeight + 40); m.toggleAttribute('hidden', !grand);
   if (grand) {
-    const { w, h } = E.salle; m.setAttribute('viewBox', `0 0 ${w} ${h}`); const mh = m.clientWidth * h / w; m.style.height = mh + 'px'; m.style.top = dr.bottom - pr.top - mh - 10 + 'px';
-    const x = (dr.left - sv.left) / k, y = (dr.top - sv.top) / k;
-    m.innerHTML = objets().map((q) => q.k === 'mur' ? `<path d="M${+q.x} ${+q.y}L${+q.x2} ${+q.y2}" stroke="#8fa198" stroke-width="16"/>` : q.k === 'zone' ? `<rect x="${q.x - q.w / 2}" y="${q.y - q.h / 2}" width="${+q.w}" height="${+q.h}" fill="#d5ded9"/>` : `<circle cx="${+q.x}" cy="${+q.y}" r="60" fill="#0f6b43"/>`).join('') + `<rect x="${x}" y="${y}" width="${d.clientWidth / k}" height="${d.clientHeight / k}" fill="#f2a02422" stroke="#f2a024" stroke-width="16"/>`;
+    const { w, h } = cadre(); m.setAttribute('viewBox', `${ox} ${oy} ${w} ${h}`); const mh = m.clientWidth * h / w; m.style.height = mh + 'px'; m.style.top = dr.bottom - pr.top - mh - 10 + 'px';
+    const x = ox + (dr.left - sv.left) / k, y = oy + (dr.top - sv.top) / k;
+    m.innerHTML = salles().map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="#fff" stroke="#8fa198" stroke-width="12"/>`).join('') + objets().filter((q) => !estEspace(q)).map((q) => q.k === 'mur' ? `<path d="M${+q.x} ${+q.y}L${+q.x2} ${+q.y2}" stroke="#8fa198" stroke-width="16"/>` : q.k === 'zone' ? `<rect x="${q.x - q.w / 2}" y="${q.y - q.h / 2}" width="${+q.w}" height="${+q.h}" fill="#d5ded9"/>` : `<circle cx="${+q.x}" cy="${+q.y}" r="60" fill="#0f6b43"/>`).join('') + `<rect x="${x}" y="${y}" width="${d.clientWidth / k}" height="${d.clientHeight / k}" fill="#f2a02422" stroke="#f2a024" stroke-width="16"/>`;
   }
 }
 /* Repères : l'élément tenu s'aligne sur le centre des autres et de la salle. */
 function aligner(o) {
-  guides = []; if (o.k === 'mur' || o.e) return; const { w, h } = E.salle, au = objets().filter((b) => b.id !== o.id && b.k !== 'mur');
-  const px = [w / 2, ...au.map((b) => b.x)].filter((v) => Math.abs(v - o.x) <= 12).sort((a, b) => Math.abs(a - o.x) - Math.abs(b - o.x))[0], py = [h / 2, ...au.map((b) => b.y)].filter((v) => Math.abs(v - o.y) <= 12).sort((a, b) => Math.abs(a - o.y) - Math.abs(b - o.y))[0];
-  if (px !== undefined) { o.x = px; guides.push(`M${px} 0V${h}`); } if (py !== undefined) { o.y = py; guides.push(`M0 ${py}H${w}`); }
+  guides = []; if (o.k === 'mur' || o.e || estEspace(o)) return; const { x: X, y: Y, w, h } = salleDe(o.x, o.y), au = objets().filter((b) => b.id !== o.id && b.k !== 'mur' && !estEspace(b));
+  const px = [X + w / 2, ...au.map((b) => b.x)].filter((v) => Math.abs(v - o.x) <= 12).sort((a, b) => Math.abs(a - o.x) - Math.abs(b - o.x))[0], py = [Y + h / 2, ...au.map((b) => b.y)].filter((v) => Math.abs(v - o.y) <= 12).sort((a, b) => Math.abs(a - o.y) - Math.abs(b - o.y))[0];
+  if (px !== undefined) { o.x = px; guides.push(`M${px} ${Y}V${Y + h}`); } if (py !== undefined) { o.y = py; guides.push(`M${X} ${py}H${X + w}`); }
 }
 
 /* ---------- Panneaux ---------- */
@@ -375,7 +418,7 @@ function rendreSelection() {
       <div class="deux"><button data-sel="chaises" aria-pressed="${libreCh}">${libreCh ? 'Terminer les chaises' : 'Placer les chaises'}</button>${libreCh && selCh !== null ? '<button data-sel="sanschaise">Enlever cette chaise</button>' : `<button data-sel="ranger"${o.pos || o.L || o.l ? '' : ' disabled'}>Remettre en ordre</button>`}</div>${libreCh ? '<p class="note">Glisse chaque chaise où tu veux. Touche une chaise pour pouvoir l\'enlever.</p>' : ''}<input type="range" id="o-r" aria-label="Nombre de chaises" min="1" max="${MAX_CH}" value="${+o.n}">
       <div><label class="ligne"><input type="checkbox" id="o-vip"${o.vip ? ' checked' : ''}> Table VIP</label><label class="ligne"><input type="checkbox" id="o-pmr"${o.pmr ? ' checked' : ''}> Accessible en fauteuil (PMR)</label><label class="ligne"><input type="checkbox" id="o-v"${o.v ? ' checked' : ''}> Table réservée</label></div>
       ${noms.length ? `<p><b>${pl(noms.length, 'personne')}</b> : ${esc(noms.join(', '))}</p><button data-sel="vider">Vider cette table</button>` : ''}` : ''}
-    ${o.e ? '<p class="note">Le contour en pointillés est l\'espace à laisser libre. Il devient rouge si une table, une chaise ou un élément est trop près.</p>' : o.k === 'zone' ? '<p class="note">Glisse le point orange pour changer la taille.</p>' : ''}
+    ${estEspace(o) ? `<div class="deux"><label>Longueur (m)<input id="o-w" type="number" min="2" max="200" step="0.5" value="${o.w / 100}" inputmode="decimal"></label><label>Largeur (m)<input id="o-h" type="number" min="2" max="200" step="0.5" value="${o.h / 100}" inputmode="decimal"></label></div><p class="note">Glisse cette salle où tu veux : ce qu'elle contient la suit. Tant qu'elle est choisie, les tables et les éléments ajoutés vont dedans.</p>` : o.e ? '<p class="note">Le contour en pointillés est l\'espace à laisser libre. Il devient rouge si une table, une chaise ou un élément est trop près.</p>' : o.k === 'zone' ? '<p class="note">Glisse le point orange pour changer la taille.</p>' : ''}
     <div class="${o.k === 'mur' || (o.k === 'table' && rond(o)) ? 'deux' : 'trois'}">${o.k === 'mur' || (o.k === 'table' && rond(o)) ? '' : '<button data-sel="tourner">Tourner</button>'}<button data-sel="copier">Copier</button><button data-sel="suppr">Supprimer</button></div>`;
   if (foc && $(foc)) $(foc).focus();
 }
@@ -394,17 +437,17 @@ $('annuler').onclick = () => { if (!passe.length) return; futur.push(photo()); E
 $('refaire').onclick = () => { if (!futur.length) return; passe.push(photo()); E = depuisPlan(futur.pop()); enregistrer(); rendre(); };
 const nouvO = () => 1 + Math.max(0, ...Object.values(E.objets).map((o) => o.o || 0));
 
-function ajouterTables(nb, n, f) {
-  const pris = tables().map((t) => ({ x: t.x, y: t.y, r: chaises(t).ray })).concat(objets().filter((o) => o.k === 'zone').map((o) => ({ x: o.x, y: o.y, w: o.w / 2 + (o.e ? DEGAGE : 0), h: o.h / 2 + (o.e ? DEGAGE : 0) })));
+function ajouterTables(nb, n, f, S = salleActive()) {
+  const pris = tables().map((t) => ({ x: t.x, y: t.y, r: chaises(t).ray })).concat(objets().filter((o) => o.k === 'zone' && !estEspace(o)).map((o) => ({ x: o.x, y: o.y, w: o.w / 2 + (o.e ? DEGAGE : 0), h: o.h / 2 + (o.e ? DEGAGE : 0) })));
   const g = chaises({ n, f, a: 0 }), rx = rond({ f }) ? g.ray : g.L / 2 + (f === 'carree' ? 60 : 12), ry = rond({ f }) ? g.ray : g.H / 2 + 60;
   const libre = (x, y) => pris.every((p) => p.w ? Math.abs(p.x - x) > p.w + rx || Math.abs(p.y - y) > p.h + ry : p.rx ? Math.abs(p.x - x) >= p.rx + rx || Math.abs(p.y - y) >= p.ry + ry : Math.hypot(p.x - x, p.y - y) > p.r + Math.max(rx, ry));
   let num = Math.max(0, ...tables().map((t) => +(/^(?:Table|Rangée) (\d+)$/.exec(t.nom) || [])[1] || 0)), serres = 0;
-  const cols = Math.max(1, Math.floor((E.salle.w - 60) / (2 * rx + 20))), ligs = Math.max(1, Math.floor((E.salle.h - 60) / (2 * ry + 20))), cases = [];
-  const uc = Math.min(cols, Math.max(1, Math.ceil(Math.sqrt(nb * E.salle.w / E.salle.h * ry / rx)))), ul = Math.min(ligs, Math.ceil(nb / uc));
-  for (const [cc, ll] of [[uc, ul], [cols, ligs]]) for (let l = 0; l < ll; l++) for (let c = 0; c < cc; c++) cases.push([E.salle.w * (c + .5) / cc, E.salle.h * (l + .5) / ll]);
-  for (let y = ry + 20; y < E.salle.h - ry; y += 40) for (let x = rx + 20; x < E.salle.w - rx; x += 40) cases.push([x, y]);
+  const cols = Math.max(1, Math.floor((S.w - 60) / (2 * rx + 20))), ligs = Math.max(1, Math.floor((S.h - 60) / (2 * ry + 20))), cases = [];
+  const uc = Math.min(cols, Math.max(1, Math.ceil(Math.sqrt(nb * S.w / S.h * ry / rx)))), ul = Math.min(ligs, Math.ceil(nb / uc));
+  for (const [cc, ll] of [[uc, ul], [cols, ligs]]) for (let l = 0; l < ll; l++) for (let c = 0; c < cc; c++) cases.push([S.x + S.w * (c + .5) / cc, S.y + S.h * (l + .5) / ll]);
+  for (let y = ry + 20; y < S.h - ry; y += 40) for (let x = rx + 20; x < S.w - rx; x += 40) cases.push([S.x + x, S.y + y]);
   for (let i = 0; i < nb; i++) {
-    let c = cases.find(([x, y]) => libre(x, y)); if (!c) { serres++; c = [E.salle.w / 2 + (serres % 7) * 30 - 90, E.salle.h / 2 + (serres % 5) * 30 - 60]; }
+    let c = cases.find(([x, y]) => libre(x, y)); if (!c) { serres++; c = versRect(S, S.x + S.w / 2 + (serres % 7) * 30 - 90, S.y + S.h / 2 + (serres % 5) * 30 - 60); }
     const id = nid(); E.objets[id] = { id, k: 'table', f, n, a: 0, x: Math.round(c[0]), y: Math.round(c[1]), nom: (f === 'rangee' ? 'Rangée ' : 'Table ') + (++num), o: nouvO() }; pris.push({ x: c[0], y: c[1], rx, ry });
   }
   return serres;
@@ -416,13 +459,13 @@ $('g-ajouter').onclick = () => {
 };
 /* Modèles de salle : un point de départ, que l'organisateur modifie ensuite librement. Les tables sont remplacées, le reste du plan est gardé. */
 function modele(type, places) {
-  const rang0 = new Map(tables().map((t, i) => [t.id, i])), assises = invites().filter(estPlace).sort((a, b) => rang0.get(a.t) - rang0.get(b.t) || a.s - b.s);
-  for (const o of tables()) delete E.objets[o.id]; const { w, h } = E.salle; let num = 0, serre = 0;
-  const pose = (x, y, o) => { const id = nid(); if (x < 0 || y < 0 || x > w || y > h) serre++; E.objets[id] = { id, k: 'table', f: 'rect', a: 0, n: 1, x: Math.round(borne(x, 0, w)), y: Math.round(borne(y, 0, h)), nom: (o.f === 'rangee' ? 'Rangée ' : 'Table ') + (++num), o: nouvO(), ...o }; };
+  const S = salleActive(), ici = tables().filter((t) => salleDe(t.x, t.y).id === S.id), rang0 = new Map(ici.map((t, i) => [t.id, i])), assises = invites().filter((p) => estPlace(p) && rang0.has(p.t)).sort((a, b) => rang0.get(a.t) - rang0.get(b.t) || a.s - b.s);
+  for (const o of ici) delete E.objets[o.id]; const reste = new Set(tables().map((t) => t.id)), { w, h } = S; let num = Math.max(0, ...tables().map((t) => +(/^(?:Table|Rangée) (\d+)$/.exec(t.nom) || [])[1] || 0)), serre = 0;
+  const pose = (x, y, o) => { const id = nid(); if (x < 0 || y < 0 || x > w || y > h) serre++; E.objets[id] = { id, k: 'table', f: 'rect', a: 0, n: 1, x: Math.round(S.x + borne(x, 0, w)), y: Math.round(S.y + borne(y, 0, h)), nom: (o.f === 'rangee' ? 'Rangée ' : 'Table ') + (++num), o: nouvO(), ...o }; };
   const bord = (m, L, y) => Array.from({ length: m }, (_, i) => [Math.round(-L / 2 + L * (i + .5) / m), y]);
   const paquets = (n, k) => Array.from({ length: Math.ceil(n / k) }, (_, i) => Math.min(k, n - i * k));
-  if (type === 'ronde' || type === 'rect') serre = ajouterTables(Math.ceil(places / 8), 8, type);
-  if (type === 'haute') serre = ajouterTables(Math.ceil(places / 4), 4, 'haute');
+  if (type === 'ronde' || type === 'rect') serre = ajouterTables(Math.ceil(places / 8), 8, type, S);
+  if (type === 'haute') serre = ajouterTables(Math.ceil(places / 4), 4, 'haute', S);
   if (type === 'theatre') {   // rangées tournées vers le haut de la salle, allée centrale si la largeur le permet
     const max = Math.max(1, Math.min(MAX_CH, Math.floor((w - 160) / 60))), allee = max >= 8, k = allee ? Math.floor((max - 2) / 2) : max, col = allee ? 2 : 1;
     paquets(places, k).forEach((n, i) => { const c = i % col, L = n * 60; pose(allee ? (c ? w / 2 + 60 + L / 2 : w / 2 - 60 - L / 2) : w / 2, Math.min(300, h * .3) + Math.floor(i / col) * 110, { f: 'rangee', n, a: 180 }); });
@@ -437,8 +480,8 @@ function modele(type, places) {
   }
   if (type === 'tablee') paquets(places, MAX_CH).forEach((n, i) => { pose(w / 2, h * (i + 1) / (Math.ceil(places / MAX_CH) + 1), { n }); if (Math.ceil(n / 2) * 72 > w) serre++; });
   // Les personnes déjà placées sont rassises dans le même ordre : les voisins d'avant restent voisins autant que possible.
-  const ou = tables().flatMap((t) => Array.from({ length: t.n }, (_, i) => [t.id, i])); assises.forEach((p, i) => { [p.t, p.s] = ou[i] || [null, 0]; });
-  selObj = null; return { serre, perdus: Math.max(0, assises.length - ou.length) };
+  const ou = tables().filter((t) => !reste.has(t.id)).flatMap((t) => Array.from({ length: t.n }, (_, i) => [t.id, i])); assises.forEach((p, i) => { [p.t, p.s] = ou[i] || [null, 0]; });
+  selObj = S.id; return { serre, perdus: Math.max(0, assises.length - ou.length) };
 }
 $('mo-creer').onclick = () => {
   const type = $('mo-type').value, max = type === 'u' ? 3 * MAX_CH : 2000, voulu = Math.round(+$('mo-places').value) || invites().length || 40, n = borne(voulu, 1, max); $('mo-places').value = n; let x = { serre: 0, perdus: 0 }; changer(() => { x = modele(type, n); });
@@ -448,39 +491,46 @@ $('mo-creer').onclick = () => {
 const ch = (l) => l.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2"/>`).join('');
 const ICONES = [['t:ronde', 'Table ronde', '<circle cx="14" cy="14" r="6"/>' + ch([[14, 4], [14, 24], [4, 14], [24, 14], [7, 7], [21, 7], [7, 21], [21, 21]])], ['t:rect', 'Table longue', '<rect x="4" y="10" width="20" height="8" rx="1"/>' + ch([[8, 5], [14, 5], [20, 5], [8, 23], [14, 23], [20, 23]])], ['t:carree', 'Table carrée', '<rect x="9" y="9" width="10" height="10" rx="1"/>' + ch([[14, 4], [14, 24], [4, 14], [24, 14]])],
   ['0', 'Scène', '<path d="M3 5h22M5 5c0 6-1 9-2 12M23 5c0 6 1 9 2 12M4 19h20v4H4z"/>'], ['1', 'Buffet', '<path d="M3 18h22M5 18v6M23 18v6M7 15a7 7 0 0 1 14 0zM14 8V6"/>'], ['2', 'Entrée', '<path d="M12 4h11v20H12M4 14h12M12 10l4 4-4 4"/>'], ['3', 'Piste de danse', '<path d="M4 4h20v20H4zM4 14h20M14 4v20M4 4l10 10M14 14l10 10"/>'],
-  ['6', 'Issue de secours', '<circle cx="16" cy="5" r="2.2"/><path d="M15 9l-5 3-3 4M15 9l-2 8-6 6M13 17l5 2v5M15 9l4 5h5"/>'], ['mur', 'Mur', '<path d="M3 8h22v12H3zM3 14h22M10 8v6M18 8v6M14 14v6"/>'], ['4', 'Toilettes', '<circle cx="9" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M9 9v14M6 10v6M12 10v6M19 9l-4 9h8zM17 18v5M21 18v5"/>'], ['t:haute', 'Table haute', '<circle cx="14" cy="8" r="5"/><path d="M14 13v10M9 24h10"/>'], ['t:rangee', 'Rangée de chaises', ch([[4, 11], [11, 11], [18, 11], [25, 11]]) + '<path d="M2 17h24"/>'], ['7', 'Vestiaire', '<path d="M14 10V8a2.5 2.5 0 1 0-2.5-2.5M14 10L3 19h22z"/>'], ['8', 'Zone VIP', '<path d="M14 3l3.3 7 7.7.9-5.700 5.200 1.600 7.600L14 20l-6.900 3.700 1.600-7.600L3 10.900l7.700-.9z"/>'], ['9', 'Obstacle', '<path d="M9 4h10v20H9zM9 10l10-6M9 17l10-7M9 24l10-7"/>'], ['10', 'Plante', '<path d="M14 24v-9M14 15c-6 0-8-4-8-8 5 0 8 3 8 8zM14 15c0-6 3-9 8-10 0 6-3 10-8 10zM9 24h10"/>'], ['11', 'Podium', '<path d="M3 24v-8h7v8M10 24V10h8v14M18 24v-6h7v6M2 24h24"/>'], ['12', 'Sortie', '<path d="M16 4H5v20h11M12 14h13M21 10l4 4-4 4"/>'], ['13', 'Espace réservé', '<path d="M4 9V4h5M19 4h5v5M24 19v5h-5M9 24H4v-5"/><path d="M14 9l1.500 3.200 3.500.4-2.600 2.400.7 3.500-3.100-1.700-3.100 1.700.7-3.500L9 12.600l3.500-.4z"/>'], ['5', 'Autre', '<path d="M5 5h18v18H5zM14 10v8M10 14h8"/>']];
+  ['6', 'Issue de secours', '<circle cx="16" cy="5" r="2.2"/><path d="M15 9l-5 3-3 4M15 9l-2 8-6 6M13 17l5 2v5M15 9l4 5h5"/>'], ['mur', 'Mur', '<path d="M3 8h22v12H3zM3 14h22M10 8v6M18 8v6M14 14v6"/>'], ['salle', 'Autre salle', '<path d="M2 5h14v18H2zM19 11h7v12h-7zM22.500 14v6M19.500 17h6"/>'], ['4', 'Toilettes', '<circle cx="9" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M9 9v14M6 10v6M12 10v6M19 9l-4 9h8zM17 18v5M21 18v5"/>'], ['t:haute', 'Table haute', '<circle cx="14" cy="8" r="5"/><path d="M14 13v10M9 24h10"/>'], ['t:rangee', 'Rangée de chaises', ch([[4, 11], [11, 11], [18, 11], [25, 11]]) + '<path d="M2 17h24"/>'], ['7', 'Vestiaire', '<path d="M14 10V8a2.5 2.5 0 1 0-2.5-2.5M14 10L3 19h22z"/>'], ['8', 'Zone VIP', '<path d="M14 3l3.3 7 7.7.9-5.700 5.200 1.600 7.600L14 20l-6.900 3.700 1.600-7.600L3 10.900l7.700-.9z"/>'], ['9', 'Obstacle', '<path d="M9 4h10v20H9zM9 10l10-6M9 17l10-7M9 24l10-7"/>'], ['10', 'Plante', '<path d="M14 24v-9M14 15c-6 0-8-4-8-8 5 0 8 3 8 8zM14 15c0-6 3-9 8-10 0 6-3 10-8 10zM9 24h10"/>'], ['11', 'Podium', '<path d="M3 24v-8h7v8M10 24V10h8v14M18 24v-6h7v6M2 24h24"/>'], ['12', 'Sortie', '<path d="M16 4H5v20h11M12 14h13M21 10l4 4-4 4"/>'], ['13', 'Espace réservé', '<path d="M4 9V4h5M19 4h5v5M24 19v5h-5M9 24H4v-5"/><path d="M14 9l1.500 3.200 3.500.4-2.600 2.400.7 3.500-3.100-1.700-3.100 1.700.7-3.500L9 12.600l3.500-.4z"/>'], ['5', 'Autre', '<path d="M5 5h18v18H5zM14 10v8M10 14h8"/>']];
 $('barre').innerHTML = ICONES.map(([k, t, d]) => `<button data-el="${k}"${k === 'mur' ? ' aria-pressed="false"' : ''}><svg viewBox="0 0 28 28" aria-hidden="true">${d}</svg>${t}</button>`).join('');
 $('barre').onclick = (e) => {
   const b = e.target.closest('[data-el]'); if (!b) return;
   if (b.dataset.el === 'mur') { tracer = !tracer; selObj = null; rendre(); return; }
+  if (b.dataset.el === 'salle') {
+    const id = 'espace' + nid(), l = salles(), n = espaces().length; tracer = false; zoom = 0;
+    changer(() => { E.objets[id] = { id, k: 'zone', nom: 'Annexe' + (n ? ' ' + (n + 1) : ''), w: 800, h: 600, x: Math.max(...l.map((r) => r.x + r.w)) + 60 + 400, y: 300, o: nouvO() }; selObj = id; });
+    if (pret && peutEcrire()) toast('Autre salle ajoutée à côté. Glisse-la où tu veux, puis ajoute ses tables.'); return;
+  }
   if (b.dataset.el.startsWith('t:')) {
     const n = b.dataset.el === 't:haute' ? 4 : borne(Math.round(+$('g-chaises').value) || 8, 1, MAX_CH), av = new Set(Object.keys(E.objets)); let serre = 0; tracer = false;
     changer(() => { serre = ajouterTables(1, n, b.dataset.el.slice(2)); selObj = Object.keys(E.objets).find((k) => !av.has(k)); }); if (serre) toast('Pas assez de place libre : la table est au centre, glisse-la.'); return;
   }
-  const [nom, w, h] = ELEMENTS[+b.dataset.el], id = nid(); tracer = false;
+  const [nom, w, h] = ELEMENTS[+b.dataset.el], id = nid(), S = salleActive(); tracer = false;
   if (nom === 'Issue de secours') {
-    const S = E.salle, o = { id, k: 'zone', e: true, nom, w, h }, pts = [.5, .25, .75, .1, .9].flatMap((f) => [[S.w, S.h * f], [0, S.h * f], [S.w * f, S.h], [S.w * f, 0]]); let ok = false;
-    for (const [x, y] of pts) { o.x = x; o.y = y; auMur(o, x, y); if (!genee(o) && objets().every((b) => b.k !== 'zone' || Math.abs(b.x - o.x) >= (b.w + o.w) / 2 || Math.abs(b.y - o.y) >= (b.h + o.h) / 2)) { ok = true; break; } }
-    if (!ok) { o.x = S.w; o.y = S.h / 2; auMur(o, o.x, o.y); }
+    const o = { id, k: 'zone', e: true, nom, w, h }, pts = [.5, .25, .75, .1, .9].flatMap((f) => [[S.w, S.h * f], [0, S.h * f], [S.w * f, S.h], [S.w * f, 0]]).map(([x, y]) => [S.x + x, S.y + y]); let ok = false;
+    for (const [x, y] of pts) { o.x = x; o.y = y; auMur(o, x, y); if (!genee(o) && objets().every((b) => b.k !== 'zone' || estEspace(b) || Math.abs(b.x - o.x) >= (b.w + o.w) / 2 || Math.abs(b.y - o.y) >= (b.h + o.h) / 2)) { ok = true; break; } }
+    if (!ok) { o.x = S.x + S.w; o.y = S.y + S.h / 2; auMur(o, o.x, o.y); }
     changer(() => { E.objets[id] = { ...o, o: nouvO() }; selObj = id; }); toast(ok ? 'Glisse l\'issue à sa vraie place : elle se colle au mur.' : 'Issue ajoutée, mais quelque chose est trop près. Glisse-la ou déplace les tables.'); return;
   }
   // Première place sans table ni autre zone, en partant du bord ; sinon au centre, à déplacer à la main.
-  const lib = (x, y) => objets().every((o) => o.k === 'mur' || (o.k === 'zone' ? Math.abs(o.x - x) >= (o.w + w) / 2 || Math.abs(o.y - y) >= (o.h + h) / 2 : Math.hypot(Math.max(0, Math.abs(o.x - x) - w / 2), Math.max(0, Math.abs(o.y - y) - h / 2)) > chaises(o).ray));
-  const ys = [], xs = []; for (let y = h / 2 + 20; y <= E.salle.h - h / 2 - 20; y += 20) ys.push(y); for (let d = 0; d <= E.salle.w / 2 - w / 2 - 20; d += 20) xs.push(E.salle.w / 2 - d, E.salle.w / 2 + d);
+  const lib = (x, y) => objets().every((o) => o.k === 'mur' || estEspace(o) || (o.k === 'zone' ? Math.abs(o.x - x) >= (o.w + w) / 2 || Math.abs(o.y - y) >= (o.h + h) / 2 : Math.hypot(Math.max(0, Math.abs(o.x - x) - w / 2), Math.max(0, Math.abs(o.y - y) - h / 2)) > chaises(o).ray));
+  const ys = [], xs = []; for (let y = h / 2 + 20; y <= S.h - h / 2 - 20; y += 20) ys.push(S.y + y); for (let d = 0; d <= S.w / 2 - w / 2 - 20; d += 20) xs.push(S.x + S.w / 2 - d, S.x + S.w / 2 + d);
   if (nom === 'Entrée' || nom === 'Sortie') ys.reverse(); let c = null; for (const y of ys) { const x = xs.find((v) => lib(v, y)); if (x !== undefined) { c = [x, y]; break; } }
-  changer(() => { E.objets[id] = { id, k: 'zone', nom, w: Math.min(w, E.salle.w), h: Math.min(h, E.salle.h), x: c ? c[0] : E.salle.w / 2, y: c ? c[1] : E.salle.h / 2, o: nouvO() }; selObj = id; });
+  changer(() => { E.objets[id] = { id, k: 'zone', nom, w: Math.min(w, S.w), h: Math.min(h, S.h), x: c ? c[0] : S.x + S.w / 2, y: c ? c[1] : S.y + S.h / 2, o: nouvO() }; selObj = id; });
   if (!c) toast(`Pas assez de place libre pour « ${nom} » : il est au centre, glisse-le ou agrandis la salle.`);
 };
-for (const [i, k] of [['s-l', 'w'], ['s-h', 'h']]) $(i).onchange = () => changer(() => { const anc = E.salle; E.salle = { ...E.salle, [k]: Math.round(borne(+$(i).value || 10, 2, 200) * 100) }; for (const o of Object.values(E.objets)) { const colle = o.e && [o.x < 90 && 'x0', o.x > anc.w - 90 && 'x1', o.y < 90 && 'y0', o.y > anc.h - 90 && 'y1'].find(Boolean); dansSalle(o); if (colle) auMur(o, colle === 'x0' ? 0 : colle === 'x1' ? E.salle.w : o.x, colle === 'y0' ? 0 : colle === 'y1' ? E.salle.h : o.y); } });
-function dansSalle(o) { const { w, h } = E.salle; o.x = borne(o.x, 0, w); o.y = borne(o.y, 0, h); if (o.k === 'mur') { o.x2 = borne(o.x2, 0, w); o.y2 = borne(o.y2, 0, h); } }
+for (const [i, k] of [['s-l', 'w'], ['s-h', 'h']]) $(i).onchange = () => changer(() => { const anc = E.salle, es = espaces().map((e) => [e, contenu(e)]), aCote = new Set(es.flatMap(([e, l]) => [e, ...l])); E.salle = { ...E.salle, [k]: Math.round(borne(+$(i).value || 10, 2, 200) * 100) }; for (const o of Object.values(E.objets)) { if (aCote.has(o)) continue; const colle = o.e && [o.x < 90 && 'x0', o.x > anc.w - 90 && 'x1', o.y < 90 && 'y0', o.y > anc.h - 90 && 'y1'].find(Boolean); dansSalle(o, salles()[0]); if (colle) auMur(o, colle === 'x0' ? 0 : colle === 'x1' ? E.salle.w : o.x, colle === 'y0' ? 0 : colle === 'y1' ? E.salle.h : o.y); } for (const [e, l] of es) degager(e, l); });
+function dansSalle(o, r) { if (estEspace(o)) return; [o.x, o.y] = r ? versRect(r, o.x, o.y) : contraint(o.x, o.y); if (o.k === 'mur') [o.x2, o.y2] = r ? versRect(r, o.x2, o.y2) : contraint(o.x2, o.y2); }
+/* Après un changement de taille ou de place d'une autre salle : son contenu reste dedans, et elle ne recouvre rien. */
+function ranger(e, dedans) { for (const o of dedans) dansSalle(o, rectE(e)); degager(e, dedans); for (const o of dedans) if (o.e) auMur(o, o.x, o.y); }
 function reduire(t) {   // moins de chaises : on garde les personnes à la même table si une place est libre
   for (const p of Object.values(E.invites).filter((x) => x.t === t.id && x.s >= t.n)) { const l = libres(t); if (l.length) p.s = l[0]; else { p.t = null; p.s = 0; } }
 }
 $('selection').onchange = (e) => {
   const v = e.target.value;
-  changer(() => { const o = E.objets[selObj]; if (!o) return; if (e.target.id === 'o-nom') o.nom = v.trim().slice(0, 30) || o.nom; if (e.target.id === 'o-f') { o.f = v; delete o.pos; delete o.L; delete o.l; selCh = null; } if (e.target.id === 'o-L') o.L = borne(Math.round(+v) || 100, 30, 3000); if (e.target.id === 'o-l') o.l = borne(Math.round(+v) || 80, 30, 3000); if (e.target.id === 'o-a') o.a = ((Math.round(+v) || 0) % 360 + 360) % 360; for (const k of ['v', 'vip', 'pmr']) if (e.target.id === 'o-' + k) o[k] = e.target.checked; if (e.target.id === 'o-n' || e.target.id === 'o-r') nChaises(o, +v); }); cleSel = ''; rendreSelection();
+  changer(() => { const o = E.objets[selObj]; if (!o) return; if (e.target.id === 'o-w' || e.target.id === 'o-h') { const l = contenu(o), k = e.target.id === 'o-w' ? 'w' : 'h', av = o[k]; o[k] = Math.round(borne(+v || 5, 2, 200) * 100); o[k === 'w' ? 'x' : 'y'] += (o[k] - av) / 2; ranger(o, l); } if (e.target.id === 'o-nom') o.nom = v.trim().slice(0, 30) || o.nom; if (e.target.id === 'o-f') { o.f = v; delete o.pos; delete o.L; delete o.l; selCh = null; } if (e.target.id === 'o-L') o.L = borne(Math.round(+v) || 100, 30, 3000); if (e.target.id === 'o-l') o.l = borne(Math.round(+v) || 80, 30, 3000); if (e.target.id === 'o-a') o.a = ((Math.round(+v) || 0) % 360 + 360) % 360; for (const k of ['v', 'vip', 'pmr']) if (e.target.id === 'o-' + k) o[k] = e.target.checked; if (e.target.id === 'o-n' || e.target.id === 'o-r') nChaises(o, +v); }); cleSel = ''; rendreSelection();
 };
-function supprObj() { const id = selObj; if (!id) return; changer(() => { delete E.objets[id]; for (const p of Object.values(E.invites)) if (p.t === id) { p.t = null; p.s = 0; } selObj = null; }); toast('Supprimé. « Annuler » le remet en place.'); }
+function supprObj() { const id = selObj; if (!id) return; const l = estEspace(E.objets[id]) ? contenu(E.objets[id]) : []; changer(() => { delete E.objets[id]; for (const p of Object.values(E.invites)) if (p.t === id) { p.t = null; p.s = 0; } for (const o of l) { dansSalle(o); if (o.e) auMur(o, o.x, o.y); } selObj = null; }); toast(l.length ? 'Salle supprimée. Ce qu\'elle contenait est revenu au bord de la salle voisine, les personnes restent à leur table.' : 'Supprimé. « Annuler » le remet en place.'); }
 $('selection').oninput = (e) => { if (e.target.id === 'o-r') $('o-n').value = e.target.value; };
 $('selection').onclick = (e) => {
   const a = e.target.closest('[data-sel]')?.dataset.sel; if (!a) return;
@@ -492,8 +542,8 @@ $('selection').onclick = (e) => {
     if (a === 'moins' || a === 'plus') nChaises(o, o.n + (a === 'plus' ? 1 : -1));
     if (a === 'sanschaise') { enleverChaise(o, selCh); selCh = null; }
     if (a === 'ranger') { delete o.pos; delete o.L; delete o.l; selCh = null; }
-    if (a === 'tourner') { if (o.k === 'zone') [o.w, o.h] = [o.h, o.w]; else o.a = ((o.a || 0) + 15) % 360; }
-    if (a === 'copier') { const c = { ...o, id: nid(), o: nouvO(), x: o.x + 60, y: o.y + 60 }; if (o.k === 'mur') { c.x2 += 60; c.y2 += 60; } if (o.k === 'table') c.nom = 'Table ' + (1 + Math.max(0, ...tables().map((t) => +(/^Table (\d+)$/.exec(t.nom) || [])[1] || 0))); E.objets[c.id] = c; dansSalle(c); selObj = c.id; }
+    if (a === 'tourner') { if (estEspace(o)) { const l = contenu(o); [o.w, o.h] = [o.h, o.w]; ranger(o, l); } else if (o.k === 'zone') [o.w, o.h] = [o.h, o.w]; else o.a = ((o.a || 0) + 15) % 360; }
+    if (a === 'copier') { const c = { ...o, id: (estEspace(o) ? 'espace' : '') + nid(), o: nouvO(), x: o.x + 60, y: o.y + 60 }; if (o.k === 'mur') { c.x2 += 60; c.y2 += 60; } if (o.k === 'table') c.nom = 'Table ' + (1 + Math.max(0, ...tables().map((t) => +(/^Table (\d+)$/.exec(t.nom) || [])[1] || 0))); E.objets[c.id] = c; if (estEspace(c)) { c.nom = mot('Copie ' + o.nom, 30); degager(c, []); } dansSalle(c); selObj = c.id; }
   });
 };
 
@@ -599,18 +649,18 @@ $('d-ok').onclick = () => {
 };
 
 /* ---------- Souris et doigt ---------- */
-const auSol = (e) => { const r = $('sol').getBoundingClientRect(); return { x: (e.clientX - r.left) * E.salle.w / r.width, y: (e.clientY - r.top) * E.salle.h / r.height }; };
+const auSol = (e) => { const r = $('sol').getBoundingClientRect(); const c = cadre(); return { x: c.x + (e.clientX - r.left) * c.w / r.width, y: c.y + (e.clientY - r.top) * c.h / r.height }; };
 const pas = (v) => Math.round(v / 10) * 10;
 function debutInv(e, id) { drag = { type: 'inv', id, x: e.clientX, y: e.clientY, pid: e.pointerId, bouge: false, sol: !!e.target.closest('#sol') }; }
 $('sol').addEventListener('pointerdown', (e) => {
   if (en3d() || !peutEcrire()) return;
   if (e.button || drag || !pret) return; const c = e.target, m = auSol(e);
   if (mode !== 'salle') { const i = c.closest('[data-inv]'); if (i && actif()) debutInv(e, i.dataset.inv); return; }
-  if (tracer) { drag = { type: 'trace', pid: e.pointerId }; apercu = { x: borne(pas(m.x), 0, E.salle.w), y: borne(pas(m.y), 0, E.salle.h), x2: pas(m.x), y2: pas(m.y) }; return; }
+  if (tracer) { drag = { type: 'trace', pid: e.pointerId }; const [x, y] = contraint(pas(m.x), pas(m.y)); apercu = { x, y, x2: x, y2: y }; return; }
   const bout = c.closest('[data-bout]'), coin = c.closest('[data-coin]'), o = c.closest('[data-obj]'), id = bout || coin ? selObj : o && o.dataset.obj;
   const chz = libreCh && id === selObj && c.closest('[data-chaise]');
   if (chz) { drag = { type: 'chaise', i: +chz.dataset.chaise, id, m, dep: clone(E.objets[id]), avant: photo(), x: e.clientX, y: e.clientY, pid: e.pointerId, bouge: false, sol: true }; return; }
-  if (!id) return; drag = { type: bout ? 'bout' : coin ? 'coin' : 'obj', b: bout && +bout.dataset.bout, id, m, dep: clone(E.objets[id]), avant: photo(), x: e.clientX, y: e.clientY, pid: e.pointerId, bouge: false, sol: true };
+  if (!id) return; const dedans = estEspace(E.objets[id]) ? contenu(E.objets[id]) : null; drag = { cadre: cadre(), dedans, places: dedans && clone(dedans), type: bout ? 'bout' : coin ? 'coin' : 'obj', b: bout && +bout.dataset.bout, id, m, dep: clone(E.objets[id]), avant: photo(), x: e.clientX, y: e.clientY, pid: e.pointerId, bouge: false, sol: true };
 });
 document.querySelector('aside').addEventListener('pointerdown', (e) => { const i = e.target.closest('[data-inv]'); if (i && !e.button && e.pointerType === 'mouse' && !drag && pret && actif() && peutEcrire()) debutInv(e, i.dataset.inv); });
 // Au doigt : on empêche le défilement seulement quand un élément est tenu (le toucher simple reste un clic).
@@ -621,16 +671,17 @@ $('sol').addEventListener('touchstart', (e) => e.target.addEventListener('touchm
 let img = 0;
 addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.pid) return;
-  if (drag.type === 'trace') { const m = auSol(e); let x = borne(pas(m.x), 0, E.salle.w), y = borne(pas(m.y), 0, E.salle.h); if (Math.abs(x - apercu.x) < 30) x = apercu.x; if (Math.abs(y - apercu.y) < 30) y = apercu.y; apercu.x2 = x; apercu.y2 = y; }
+  if (drag.type === 'trace') { const m = auSol(e); let [x, y] = contraint(pas(m.x), pas(m.y)); if (Math.abs(x - apercu.x) < 30) x = apercu.x; if (Math.abs(y - apercu.y) < 30) y = apercu.y; apercu.x2 = x; apercu.y2 = y; }
   else {
     if (!drag.bouge && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
     if (!drag.bouge) { drag.bouge = true; if (drag.sol) { try { $('sol').setPointerCapture(e.pointerId); } catch { /* sans capture */ } } if (drag.type === 'inv') rendrePlan(); }
     if (drag.type === 'inv' || drag.type === 'liste') { if (drag.type === 'liste') viser(e.clientX, e.clientY); const f = $('fantome'), p = E.invites[drag.id]; if (!p) return; f.hidden = false; f.textContent = p.nom; f.style.left = e.clientX + 'px'; f.style.top = e.clientY + 'px'; e.preventDefault(); return; }
     const m = auSol(e), o = E.objets[drag.id], d = drag.dep; if (!o) return; const dx = m.x - drag.m.x, dy = m.y - drag.m.y;
-    if (drag.type === 'obj') { const vx = borne(pas(d.x + dx), 0, E.salle.w) - d.x, vy = borne(pas(d.y + dy), 0, E.salle.h) - d.y; o.x = d.x + vx; o.y = d.y + vy; if (o.e) { o.w = d.w; o.h = d.h; auMur(o, borne(d.x + dx, 0, E.salle.w), borne(d.y + dy, 0, E.salle.h)); } if (o.k === 'mur') { o.x2 = d.x2 + vx; o.y2 = d.y2 + vy; } aligner(o); }
+    if (drag.type === 'obj' && estEspace(o)) { const vx = pas(d.x + dx) - d.x, vy = pas(d.y + dy) - d.y; o.x = d.x + vx; o.y = d.y + vy; drag.dedans.forEach((b, i) => { const p = drag.places[i]; b.x = p.x; b.y = p.y; if (b.k === 'mur') { b.x2 = p.x2; b.y2 = p.y2; } }); decaler(drag.dedans, vx, vy); }
+    else if (drag.type === 'obj') { const [nx, ny] = contraint(pas(d.x + dx), pas(d.y + dy)), vx = nx - d.x, vy = ny - d.y; o.x = d.x + vx; o.y = d.y + vy; if (o.e) { o.w = d.w; o.h = d.h; auMur(o, ...contraint(d.x + dx, d.y + dy)); } if (o.k === 'mur') { o.x2 = d.x2 + vx; o.y2 = d.y2 + vy; } aligner(o); }
     if (drag.type === 'chaise') { const an = rond(o) ? 0 : -(o.a || 0) * Math.PI / 180, x = m.x - o.x, y = m.y - o.y; if (!o.pos) o.pos = chaises(o).auto.map((q) => q.map(Math.round)); o.pos[drag.i] = [x * Math.cos(an) - y * Math.sin(an), x * Math.sin(an) + y * Math.cos(an)].map((v) => borne(Math.round(v / 5) * 5, -3000, 3000)); selCh = drag.i; }
-    if (drag.type === 'coin') { const g = d.x - d.w / 2, h = d.y - d.h / 2; o.w = Math.max(40, pas(d.w + dx)); o.h = Math.max(40, pas(d.h + dy)); o.x = g + o.w / 2; o.y = h + o.h / 2; }
-    if (drag.type === 'bout') { const x = borne(pas(m.x), 0, E.salle.w), y = borne(pas(m.y), 0, E.salle.h); if (drag.b === 1) { o.x = x; o.y = y; } else { o.x2 = x; o.y2 = y; } }
+    if (drag.type === 'coin') { const g = d.x - d.w / 2, h = d.y - d.h / 2; const mn = estEspace(o) ? 200 : 40; o.w = borne(pas(d.w + dx), mn, 20000); o.h = borne(pas(d.h + dy), mn, 20000); o.x = g + o.w / 2; o.y = h + o.h / 2; }
+    if (drag.type === 'bout') { const [x, y] = contraint(pas(m.x), pas(m.y)); if (drag.b === 1) { o.x = x; o.y = y; } else { o.x2 = x; o.y2 = y; } }
     selObj = drag.id;
   }
   if (!img) img = requestAnimationFrame(() => { img = 0; rendrePlan(); });
@@ -647,7 +698,7 @@ function finir(e, annule) {
   if (d.type === 'trace') { const a = apercu; apercu = null; if (!annule && Math.hypot(a.x2 - a.x, a.y2 - a.y) >= 40) { const id = nid(); changer(() => { E.objets[id] = { id, k: 'mur', x: a.x, y: a.y, x2: a.x2, y2: a.y2, o: nouvO() }; }); } else rendrePlan(); return; }
   if (d.type === 'liste') { viser(); if (!d.bouge) return; ignorerClic = Date.now(); if (!annule && E.invites[d.id]) deposerListe(E.invites[d.id], document.elementFromPoint(e.clientX, e.clientY)); return; }
   if (d.type === 'inv') { if (!d.bouge) return; ignorerClic = Date.now(); if (!annule && E.invites[d.id]) deposer(E.invites[d.id], document.elementFromPoint(e.clientX, e.clientY)); rendrePlan(); return; }
-  if (d.bouge) { ignorerClic = Date.now(); if (annule) { E = depuisPlan(d.avant); } else { passe.push(d.avant); futur = []; enregistrer(); } rendre(); }
+  if (d.bouge) { ignorerClic = Date.now(); if (annule) { E = depuisPlan(d.avant); } else { if (d.dedans && E.objets[d.id]) ranger(E.objets[d.id], d.dedans); passe.push(d.avant); futur = []; enregistrer(); } rendre(); }
 }
 addEventListener('pointerup', (e) => finir(e, false)); addEventListener('pointercancel', (e) => finir(e, true));
 $('sol').addEventListener('click', (e) => {
@@ -690,14 +741,14 @@ addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? 'refaire' : 'annuler').click(); }
   if ((e.key === 'Delete' || e.key === 'Backspace') && mode === 'salle' && selObj) { e.preventDefault(); supprObj(); }
   const f = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
-  if (f && mode === 'salle' && selObj) { e.preventDefault(); changer(() => { const o = E.objets[selObj]; o.x += f[0]; o.y += f[1]; if (o.k === 'mur') { o.x2 += f[0]; o.y2 += f[1]; } dansSalle(o); }); }
+  if (f && mode === 'salle' && selObj) { e.preventDefault(); changer(() => { const o = E.objets[selObj], l = estEspace(o) ? contenu(o) : []; decaler([o, ...l], ...f); if (estEspace(o)) degager(o, l); dansSalle(o); }); }
 });
 function zoomer(k) {   // garde le centre de la vue
-  const d = $('defile'), z = zoom || ajuste(), n = borne(z * k, .08, 3), cx = (d.scrollLeft + d.clientWidth / 2) / z, cy = (d.scrollTop + d.clientHeight / 2) / z; zoom = n; rendrePlan(); d.scrollLeft = cx * n - d.clientWidth / 2; d.scrollTop = cy * n - d.clientHeight / 2; }
+  const d = $('defile'), z = zoom || ajuste(), n = borne(z * k, Math.min(.08, ajuste()), 3), cx = (d.scrollLeft + d.clientWidth / 2) / z, cy = (d.scrollTop + d.clientHeight / 2) / z; zoom = n; rendrePlan(); d.scrollLeft = cx * n - d.clientWidth / 2; d.scrollTop = cy * n - d.clientHeight / 2; }
 $('z-plus').onclick = () => zoomer(1.3); $('z-moins').onclick = () => zoomer(1 / 1.3); $('z-tout').onclick = () => { zoom = 0; rendrePlan(); };
 $('z-3d').onclick = () => { v3 = !v3; zoom = 0; tracer = false; rendre(); }; $('z-tour').onclick = () => { tour = (tour + 1) % 4; rendrePlan(); }; $('z-grille').onclick = () => { grille = !grille; rendrePlan(); };
 $('flot').onclick = $('selection').onclick; $('defile').addEventListener('scroll', () => autour(), { passive: true });
-$('mini').addEventListener('pointerdown', (e) => { const r = $('mini').getBoundingClientRect(), d = $('defile'), k = $('sol').getBoundingClientRect().width / E.salle.w; d.scrollLeft = (e.clientX - r.left) / r.width * E.salle.w * k - d.clientWidth / 2; d.scrollTop = (e.clientY - r.top) / r.height * E.salle.h * k - d.clientHeight / 2; });
+$('mini').addEventListener('pointerdown', (e) => { const r = $('mini').getBoundingClientRect(), d = $('defile'), c = cadre(), k = $('sol').getBoundingClientRect().width / c.w; d.scrollLeft = (e.clientX - r.left) / r.width * c.w * k - d.clientWidth / 2; d.scrollTop = (e.clientY - r.top) / r.height * c.h * k - d.clientHeight / 2; });
 const ro = new ResizeObserver(() => { if (!zoom && !drag) rendrePlan(); }); ro.observe($('defile'));
 
 /* ---------- Listes par table et table en grand ----------
@@ -789,9 +840,9 @@ $('x-traiteur').onclick = () => {
 const opt = (i) => $('e-' + i).checked, B = 'font-family="Inter,Arial,sans-serif"';
 const pub = () => opt('public');
 function feuille() {   // page 1, en dixièmes de millimètre (A4 paysage) ; l'A3 est la même feuille agrandie
-  const { w, h } = E.salle, leg = opt('leg'), H = leg ? 1590 : 1700, k = Math.min(2770 / w, H / h), L = w * k, x0 = (2970 - L) / 2, inv = invites();
+  const { x: X, y: Y, w, h } = cadre(), leg = opt('leg'), H = leg ? 1590 : 1700, k = Math.min(2770 / w, H / h), L = w * k, x0 = (2970 - L) / 2, inv = invites();
   let s = `<rect width="2970" height="2100" fill="#fff"/><text ${B} x="100" y="150" font-size="84" font-weight="700" fill="#0f6b43">${esc($('e-titre').value || 'Plan de salle')}</text><text ${B} x="100" y="222" font-size="42" fill="#55645c">${esc(infos.date)}${pub() ? '' : ` · ${pl(tables().length, 'table')} · ${pl(tables().reduce((n, t) => n + t.n, 0), 'chaise')} · ${pl(inv.length, 'invité')}`}${opt('arr') && !pub() ? ` · ${pl(inv.filter((p) => p.a).length, 'arrivée')}` : ''}</text>`;
-  s += `<svg x="${x0}" y="280" width="${L}" height="${h * k}" viewBox="0 0 ${w} ${h}">${dessin(1, { papier: true, noms: opt('noms') && !pub(), nums: opt('nums') && !pub(), arr: opt('arr') && !pub(), public: pub() })}</svg>`;
+  s += `<svg x="${x0}" y="280" width="${L}" height="${h * k}" viewBox="${X} ${Y} ${w} ${h}">${dessin(1, { papier: true, noms: opt('noms') && !pub(), nums: opt('nums') && !pub(), arr: opt('arr') && !pub(), public: pub() })}</svg>`;
   if (leg) { if (!pub()) [['#0f6b43', 'Complète'], ['#f2a024', 'Places libres'], ['#2563c9', 'VIP ou réservée'], ['#ffffff', 'Vide']].forEach(([c, t], i) => { s += `<circle cx="${130 + i * 440}" cy="1995" r="24" fill="${c}" stroke="#8fa198" stroke-width="4"/><text ${B} x="${170 + i * 440}" y="2010" font-size="42" fill="#14251d">${t}</text>`; });
     const m = Math.min(5, Math.floor(w / 100)); s += `<path d="M${2870 - m * 100 * k} 1975v30h${m * 100 * k}v-30" fill="none" stroke="#14251d" stroke-width="5"/><text ${B} x="2870" y="1955" text-anchor="end" font-size="38" fill="#14251d">${m} mètres</text>`; }
   return s;
@@ -863,7 +914,7 @@ async function envoyer() {
   const p = photo(), t = JSON.stringify(p); if (t === envoye) { sale = false; etat('Enregistré'); return; }
   enCours = true; let suite = 0;
   try {
-    const r = await D.enregistrerPlanSalle(EV, p, version);
+    const r = await D.enregistrerPlanSalle(EV, p, version); if (r.conflit) await connaitre(r.plan);
     if (!r.conflit) { version = r.version; envoye = t; sale = JSON.stringify(versPlan(E)) !== t; if (sale) { garder(); suite = 300; } else etat('Enregistré'); }
     else if (drag) suite = 700;   // un élément est tenu : on reprend quand il est posé
     else {
@@ -880,6 +931,13 @@ async function lireListe() {
   const l = []; let total = 1; while (l.length < total) { const r = await D.orgInscrits(EV, null, l.length); total = r.total; if (!r.lignes || !r.lignes.length) break; l.push(...r.lignes); }
   return l.filter((x) => x.statut !== 'annule').sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 }
+/* Le plan reçu place une inscription que cet appareil ne connaît pas encore (table donnée au scan) : on relit la liste
+ * avant de le reprendre, sinon sa place disparaîtrait au prochain enregistrement. */
+const inconnues = new Map();   // référence absente de la liste → heure du dernier essai (relu au plus une fois par minute)
+async function connaitre(plan) {
+  const l = [...new Set(Object.keys((plan && plan.places) || {}).filter((i) => i.includes('/')).map((i) => i.split('/')[0]))].filter((r) => Date.now() - (inconnues.get(r) || 0) > 60000 && !liste.some((x) => x.reference === r));
+  if (!l.length) return; const neuve = await lireListe(); liste = neuve; for (const r of l) if (!neuve.some((x) => x.reference === r)) inconnues.set(r, Date.now());
+}
 async function actualiser(dire) {
   const l = await lireListe(); if (drag) return; const av = new Set(liste.map((x) => x.reference)); liste = l; sim = null; simOuvert = false; E = depuisPlan(versPlan(E)); rendre();
   if (dire) { const n = l.filter((x) => !av.has(x.reference)).length; toast(n ? `${pl(n, 'nouvelle inscription')}.` : 'La liste est à jour.'); }
@@ -892,7 +950,7 @@ async function suivre() {   // toutes les 10 secondes, page visible : entrées s
       for (const a of r.arrivees || []) { const l = liste.find((x) => x.reference === a.reference); if (l && !l.arrivee_le) { l.arrivee_le = a.arrivee_le; neuf = true; for (const p of Object.values(E.invites)) if (p.ref === a.reference) p.a = true; } }
       const c = r.compteurs || {}, som = (f) => liste.filter(f).reduce((n, x) => n + (x.personnes || 1), 0), sg = `${c.inscrits}/${c.presents}`;
       if ((c.inscrits !== som(() => true) || c.presents !== som((x) => x.arrivee_le)) && sg !== ecart) { ecart = sg; await actualiser(false); } else if (neuf) rendre();
-      if (!sale && !enCours) { const q2 = await D.planSalle(EV); if (!sale && !enCours && !drag && q2.version > version) { version = q2.version; E = depuisPlan(q2.plan); envoye = JSON.stringify(versPlan(E)); passe = []; futur = []; rendre(); } }
+      if (!sale && !enCours) { const q2 = await D.planSalle(EV); if (q2.version > version) await connaitre(q2.plan); if (!sale && !enCours && !drag && q2.version > version) { version = q2.version; E = depuisPlan(q2.plan); envoye = JSON.stringify(versPlan(E)); passe = []; futur = []; rendre(); } }
     } catch { /* prochain passage */ }
   }
   setTimeout(suivre, 10000);
