@@ -264,7 +264,7 @@ with sync_playwright() as p:
     verifier("scan sur téléphone : pas de débordement", tel.evaluate("document.documentElement.scrollWidth") <= 390)
     # Réponses dans le désordre : l'ancien scan, plus lent, ne remplace ni le résultat ni la table du plus récent
     tel.evaluate("localStorage.removeItem('odc_pt_hasard')")
-    tel.add_init_script("let v; Object.defineProperty(window, 'ODC_DATA', { get: () => v, set: (x) => { const c = x.creer; v = { ...x, creer: () => { const d = c(), p = d.pointerBillet, s = d.planSalle; d.pointerBillet = async (k, ...a) => { const r = await p(k, ...a); if (k === 'PAR-SCAN01') await new Promise((o) => setTimeout(o, 2500)); return r; }; d.planSalle = async (...a) => { if (window.LENT) await new Promise((o) => setTimeout(o, 3000)); return s(...a); }; return d; } }; } });")
+    tel.add_init_script("let v; Object.defineProperty(window, 'ODC_DATA', { get: () => v, set: (x) => { const c = x.creer; v = { ...x, creer: () => { const d = c(), p = d.pointerBillet, s = d.planSalle; d.pointerBillet = async (k, ...a) => { const r = await p(k, ...a); if (k === 'PAR-SCAN01') await new Promise((o) => setTimeout(o, 2500)); return r; }; const m = d.pointageResume; d.pointageResume = (...a) => (window.FIGE ? new Promise(() => {}) : m(...a)); d.planSalle = async (...a) => { if (window.LENT) await new Promise((o) => setTimeout(o, 3000)); return s(...a); }; return d; } }; } });")
     tel.reload(); tel.wait_for_timeout(1800); f = "form[data-form=pointage-manuel]"
     for ref in ("PAR-SCAN01", "PAR-SCAN03"):
         tel.fill(f + " [name=code]", ref); tel.fill(f + " [name=tel4]", "2233"); tel.eval_on_selector(f, "(x) => { x.classList.remove('charge'); x.querySelector('button').disabled = false; x.requestSubmit(); }"); tel.wait_for_timeout(300)   # comme deux scans à la caméra
@@ -273,6 +273,9 @@ with sync_playwright() as p:
     tel.evaluate("window.LENT = true"); tel.fill(f + " [name=code]", "PAR-SCAN04"); tel.fill(f + " [name=tel4]", "2233"); tel.click(f + " button[type=submit]"); tel.wait_for_timeout(900)
     verifier("scan : l'entrée s'affiche avant la table", "PAR-SCAN04" in tel.inner_text("#pt-res") and "Recherche" in tel.inner_text("#pt-table"), tel.inner_text("#pt-table")); tel.wait_for_timeout(1800); cam = tel.locator("#scan-zone [data-action=scan-pt]").count(); tel.wait_for_timeout(3500)
     verifier("scan : la caméra attend le choix de la table", cam == 1 and tel.locator("#scan-zone [data-action=scan-pt]").count() == 1 and tel.locator("[data-action=pt-hasard]").count() == 1, [cam, tel.inner_text("#scan-zone")])
+    # Compteurs qui ne répondent jamais : la table s'affiche et la caméra repart quand même
+    tel.evaluate("window.LENT = false; window.FIGE = true"); tel.fill(f + " [name=code]", "PAR-SCAN03"); tel.fill(f + " [name=tel4]", "2233"); tel.click(f + " button[type=submit]"); tel.wait_for_timeout(1500); r = tel.inner_text("#pt-table"); tel.wait_for_timeout(3000)
+    verifier("scan : compteurs bloqués, table affichée et caméra relancée", "Table 2" in r and tel.locator("#scan-zone [data-action=scan-pt]").count() == 0, [r, tel.inner_text("#scan-zone")])
     tel.close()
     # Deux téléphones placent en même temps : aucune chaise en double, aucune place perdue
     r = g.evaluate("""async (ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')); l[ev].plan.places = {}; l[ev].plan.objets = {}; for (let i = 1; i < 6; i++) l[ev].plan.objets['t' + i] = { id: 't' + i, k: 'table', f: 'rect', n: 4, x: 300 * i, y: 300, o: i, nom: 'Table ' + i }; localStorage.setItem('odc_demo_plans', JSON.stringify(l));
