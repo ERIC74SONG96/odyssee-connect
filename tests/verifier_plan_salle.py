@@ -208,6 +208,8 @@ with sync_playwright() as p:
     sol = f"#sol g[data-obj='{es}'] rect"; g.keyboard.press("Escape"); a0 = obj(); tirer(sol, -40, 60); a1 = obj(); d = (a1[es]["x"] - a0[es]["x"], a1[es]["y"] - a0[es]["y"])
     verifier("autre salle : glissée, son contenu la suit", d != (0, 0) and all((a1[k]["x"] - a0[k]["x"], a1[k]["y"] - a0[k]["y"]) == d for k in neufs + [issue]) and hors(a1[es]), [d, a1[es]])
     g.keyboard.press("Escape"); tirer(sol, -260, -40); a2 = obj(); verifier("autre salle : jamais sur la grande", hors(a2[es]) and all(dans(a2[k], a2[es]) for k in neufs + [issue]), a2[es])
+    g.keyboard.press("Escape"); tirer(sol, 700, 300); g.keyboard.press("Escape"); tirer(sol, 700, 300); g.click("#z-tout"); f = obj()[es]; b, v = g.locator(sol).first.bounding_box(), g.locator("#defile").bounding_box()
+    verifier("autre salle : jamais à plus de 10 m, « Tout voir » montre tout", f["x"] - f["w"] / 2 <= W + 1000 and f["y"] - f["h"] / 2 <= H + 1000 and b["x"] + b["width"] <= v["x"] + v["width"] and b["y"] + b["height"] <= v["y"] + v["height"], [f, b, v]); g.click("#annuler"); g.click("#annuler"); g.wait_for_timeout(1100); g.click("#z-tout")
     g.keyboard.press("Escape"); g.locator(sol).first.click(position={"x": 5, "y": 5}, force=True); tirer("#sol [data-coin]", -400, -400, True); a3 = obj()
     verifier("autre salle : rétrécie, contenu gardé dedans", a3[es]["w"] == 200 and a3[es]["h"] == 200 and all(dans(a3[k], a3[es]) for k in neufs), a3[es]); g.click("#annuler"); g.wait_for_timeout(1100)
     g.fill("#s-l", "60"); g.press("#s-l", "Tab"); g.wait_for_timeout(1100); a4 = obj(); W = 6000
