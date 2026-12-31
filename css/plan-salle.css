@@ -30,7 +30,7 @@ main{flex:1;min-height:0;display:flex}
 #barre button{border-color:transparent;padding:8px 2px;font-size:13px;line-height:1.15;display:grid;justify-items:center;gap:4px}#barre button:hover{background:var(--pale)}#barre button[aria-pressed=true]{background:var(--vert)}
 #barre svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .plan{flex:1;position:relative;min-height:0;background:#f4f7f5;display:flex;flex-direction:column}
-#defile{flex:1;min-height:0;overflow:auto;padding:16px}#sol{display:block;margin:auto;user-select:none;-webkit-user-select:none}
+#defile{flex:1;min-height:0;overflow:auto;padding:16px}#sol{display:block;margin:auto;overflow:visible;user-select:none;-webkit-user-select:none}
 #sol .prise{touch-action:none;cursor:grab}#sol.mur{touch-action:none;cursor:crosshair}
 .zoom button{padding:0 10px;font-size:14px}.pied{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:8px 12px;background:#fff;border-top:1px solid var(--trait);font-size:14px}
 .zoom{display:flex;gap:4px;margin-left:auto}.zoom button{min-width:44px}
