@@ -933,10 +933,10 @@ async function lireListe() {
 }
 /* Le plan reçu place une inscription que cet appareil ne connaît pas encore (table donnée au scan) : on relit la liste
  * avant de le reprendre, sinon sa place disparaîtrait au prochain enregistrement. */
-const inconnues = new Set();
+const inconnues = new Map();   // référence absente de la liste → heure du dernier essai (relu au plus une fois par minute)
 async function connaitre(plan) {
-  const l = [...new Set(Object.keys((plan && plan.places) || {}).filter((i) => i.includes('/')).map((i) => i.split('/')[0]))].filter((r) => !inconnues.has(r) && !liste.some((x) => x.reference === r));
-  if (!l.length) return; const neuve = await lireListe(); liste = neuve; for (const r of l) if (!neuve.some((x) => x.reference === r)) inconnues.add(r);   // annulées : inutile de relire à chaque fois
+  const l = [...new Set(Object.keys((plan && plan.places) || {}).filter((i) => i.includes('/')).map((i) => i.split('/')[0]))].filter((r) => Date.now() - (inconnues.get(r) || 0) > 60000 && !liste.some((x) => x.reference === r));
+  if (!l.length) return; const neuve = await lireListe(); liste = neuve; for (const r of l) if (!neuve.some((x) => x.reference === r)) inconnues.set(r, Date.now());
 }
 async function actualiser(dire) {
   const l = await lireListe(); if (drag) return; const av = new Set(liste.map((x) => x.reference)); liste = l; sim = null; simOuvert = false; E = depuisPlan(versPlan(E)); rendre();
