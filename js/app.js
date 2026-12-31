@@ -2062,6 +2062,7 @@
   }
   V.parametres = () => `${entete('Paramètres', 'profil')}
     <div class="pad pile">
+      ${S.staff ? `<button class="carte lien-carte" type="button" data-action="param-evenements" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span class="pile" style="gap:2px"><b>Activer ou désactiver mes événements</b><span class="note">Choisir les événements visibles dans l'appli</span></span><span class="chevron">›</span></button>` : ''}
       ${S.profil ? `<a class="carte lien-carte" href="#compte"><span class="pile" style="gap:2px"><b>Modifier mon compte</b><span class="note">${esc(S.profil.prenom)} ${esc(S.profil.nom)} · ${esc(S.profil.telephone)}</span></span><span>Modifier</span></a>` : '<div class="grille2"><a class="btn j" href="#compte">Créer mon compte</a><a class="btn contour" href="#connexion">Se connecter</a></div>'}
       ${S.cpt ? blocMonCompte() : ''}
       ${S.cpt ? `<div class="carte pile" style="gap:8px"><b>Supprimer mon compte</b><span class="note">Connecté avec ${esc(S.cpt.email)}. Supprimer le compte efface votre profil ; vos inscriptions restent valables mais ne sont plus rattachées à un compte.</span>
@@ -2085,7 +2086,7 @@
   // ---------------------------------------------------------------
   const ADM = window.ODC_ADMIN({ C, CAT, D, I, LIB_CAT, MISSIONS, S, STATUT, STATUT_BEN, STATUT_CAND, STATUT_PAR, TYPES, TYPES_POINT, V, attente, aujourdhui, boutonScan, compte, copier, dateFr, dateLimiteEffacement, delaiDepasse, distance, entete, esc, fcfa, nomArticle, passe, quand,
     rendre: (h) => rendre(h), route: () => route(), toast: (m) => toast(m), lienOubliMdp: () => lienOubliMdp() });
-  const { admCharger, admListe, admRetrait, admVerification, chargerEquipe, csv, lireQuiz, lireTemps, majAdm, urlAppli } = ADM;
+  const { basculerActif, admCharger, admListe, admRetrait, admVerification, chargerEquipe, csv, lireQuiz, lireTemps, majAdm, urlAppli } = ADM;
 
   // ---------------------------------------------------------------
   // Rendu et navigation
@@ -2426,6 +2427,7 @@
     if (r === 'admin' && !S.staff) { try { S.staff = await D.session(); } catch (e) { S.staff = false; } }
     rendre(true);
     if (r === 'profil') majCompteEquipe();
+    if (r === 'parametres') majRaccourciEquipe();
     if (r === 'admin' && S.staff) admCharger();
     if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'explorer', 'actions', 'evenement', 'organisation'].includes(r)) chargerEtat();
     if (r === 'impact') { S.impact = null; S.impactCharge = false; rendre(false); }
@@ -2435,6 +2437,12 @@
   });
 
   // Session d'équipe (super-admin, organisateur, accueil) visible dans le profil, pour pouvoir s'en déconnecter.
+  // Paramètres : raccourci réservé à l'équipe (le serveur revérifie chaque action).
+  async function majRaccourciEquipe() {
+    if (S.staff) return;
+    let ok = false; try { ok = await D.session(); } catch (e) { ok = false; }
+    if (ok) { S.staff = true; if (route() === 'parametres') rendre(false); }
+  }
   async function majCompteEquipe() {
     let c = null; try { c = await D.compteConnecte(); } catch (e) { c = null; }
     if (c !== S.compteEquipe) { S.compteEquipe = c; if (route() === 'profil') rendre(false); }
@@ -2613,6 +2621,9 @@
     }
     else if (a === 'ev-nouveau') { S.adm.evEdit = 'nouveau'; majAdm(); window.scrollTo(0, 0); }
     else if (a === 'ev-modifier') { S.adm.evEdit = b.dataset.id; majAdm(); window.scrollTo(0, 0); }
+    else if (a === 'ev-actif-demande') { S.adm.evActif = b.dataset.id; majAdm(); }
+    else if (a === 'ev-actif-non') { S.adm.evActif = null; majAdm(); }
+    else if (a === 'ev-actif') { await basculerActif(b.dataset.id, b.dataset.v === '1'); S.evs = null; chargerEtat(); }
     else if (a === 'ev-annuler') { S.adm.evEdit = null; majAdm(); }
     else if (a === 'ev-participants') { S.adm.parEv = b.dataset.id; S.adm.onglet = 'participations'; rendre(false); }
     else if (a === 'gr-nouveau') { S.adm.grEdit = 'nouveau'; majAdm(); }
@@ -2676,6 +2687,7 @@
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
+    else if (a === 'param-evenements') { S.adm.onglet = 'tous'; location.hash = '#admin'; }
     else if (a === 'adm-onglet') { if (scan) arreterScan(); S.adm.onglet = b.dataset.k; rendre(false); }
     else if (a === 'adm-equipe') { const id = b.dataset.id; S.adm.equipeConf = null; S.adm.equipeEv = S.adm.equipeEv === id ? null : id; if (S.adm.equipeEv) chargerEquipe(id); else majAdm(); }
     else if (a === 'adm-invitation-annuler') {
@@ -2738,6 +2750,7 @@
     const t = ev.target;
     if (t.dataset.cadre === 'zoom' && S.cadre) { S.cadre.zoom = parseFloat(t.value) || 1; dessinerCadre(); return; }
     if (t.dataset.cadre === 'prenom' && S.cadre) { S.cadre.prenom = t.value.slice(0, 40); dessinerCadre(); return; }
+    if (t.dataset.org) { if (ORG) ORG.saisie(t); return; }
     if (t.dataset.ex) S.exNb = 24;
     if (t.dataset.ex === 'exQ') { S.exQ = t.value.slice(0, 80); const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
     if (t.dataset.hub === 'q') {
@@ -3155,10 +3168,11 @@
     rendre(false);
     if (route() === 'admin' && S.staff) admCharger();
     if (route() === 'profil') majCompteEquipe();
+    if (route() === 'parametres') majRaccourciEquipe();
     if (D.surSession && !S.sessionSuivie) {
       S.sessionSuivie = true;
       D.surSession(async (ev, uid) => {
-        if (ev === 'SIGNED_OUT') { const avait = !!S.cpt; oublierCompteLocal(); if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
+        if (ev === 'SIGNED_OUT') { const avait = !!S.cpt || S.staff; oublierCompteLocal(); S.staff = false; if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
         // Identité de la session dès le démarrage : sert à reconnaître un changement de compte.
         if (ev === 'INITIAL_SESSION') {
           // Données du compte gardées sur l'appareil : propriétaire noté (odc_cpt_uid). Autre identité

@@ -1,5 +1,5 @@
 /* Odyssée Event-Connect · fonctionnement hors connexion (coquille de l'appli) */
-const CACHE = 'odc-v112';
+const CACHE = 'odc-v115';
 const FICHIERS = ['./', './index.html', './css/app.css', './css/polices.css', './css/polices/inter-latin.woff2',
   './js/config.js', './js/demarrage.js', './js/data.js', './js/parcours.js', './js/espaces.js', './js/organisateur.js', './js/admin.js', './js/course.js', './js/cartes.js', './js/communaute.js', './js/fil.js', './js/motdepasse.js', './js/creation.js', './js/rejoindre.js', './js/cadre.js', './js/app.js', './js/vendor/qrcode.min.js',
   './parcours/parcours-3km.gpx', './parcours/parcours-5km.gpx', './parcours/parcours-10km.gpx',

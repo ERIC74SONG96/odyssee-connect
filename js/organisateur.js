@@ -37,12 +37,15 @@ window.ODC_ORGANISATEUR = function (x) {
       </form>`;
   }
   function etat(e) {
-    if (!S.org || S.org.evId !== e.id) { S.org = { evId: e.id, role: undefined, tableau: null, inscrits: null, equipe: undefined, q: '', confirme: null, edit: null, erreur: null }; S.orgOnglet = 'tableau'; }
+    if (!S.org || S.org.evId !== e.id) { S.org = { evId: e.id, role: undefined, tableau: null, inscrits: null, equipe: undefined, q: '', qs: '', confirme: null, edit: null, erreur: null }; S.orgOnglet = 'tableau'; }
     if (!S.orgOnglet) S.orgOnglet = 'tableau';
     return S.org;
   }
 
   async function charger(o, quoi) {
+    // Réponse dépassée (autre événement, ou liste redemandée depuis) : elle ne touche ni la liste ni le message d'erreur.
+    // Le numéro est relevé dès l'entrée : une recherche lancée pendant la lecture du tableau suffit à la dépasser.
+    let demande = o.reqInscrits || 0; const depassee = () => S.org !== o || (o.reqInscrits || 0) !== demande;
     try {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
       if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
@@ -59,13 +62,24 @@ window.ODC_ORGANISATEUR = function (x) {
       if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) {
         // Numéro de requête : seule la DERNIÈRE demande de liste peut s'afficher, même si deux recherches
         // identiques se suivent et répondent dans le désordre.
-        const n = o.reqInscrits = (o.reqInscrits || 0) + 1; const q = o.q;
-        const r = await D.orgInscrits(o.evId, q);
-        if (S.org === o && o.reqInscrits === n) o.inscrits = r;
+        demande = o.reqInscrits = (o.reqInscrits || 0) + 1;
+        let r = await D.orgInscrits(o.evId, o.qs);
+        // Très grande liste (plus d'une page) avec un mot déjà saisi : c'est la base qui cherche.
+        if (!depassee() && !o.qs && o.q && r.lignes.length < r.total) { o.qs = o.q; r = await D.orgInscrits(o.evId, o.qs); }
+        if (!depassee()) o.inscrits = r;
       }
-      o.erreur = null;
-    } catch (err) { o.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
-    if (S.evOnglet === 'organisateur') rendre(false);
+      if (!depassee()) o.erreur = null;
+    } catch (err) {
+      if (!depassee()) {
+        const m = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.';
+        // Actualisation ratée alors que la liste est déjà là (réseau coupé à l'entrée) : on la garde, on prévient.
+        if (quoi === 'inscrits' && o.inscrits) toast('Liste non actualisée. ' + m); else o.erreur = m;
+      }
+    }
+    if (S.evOnglet !== 'organisateur') return;
+    // Pendant une recherche, seule la liste change : le champ garde le curseur et le clavier reste ouvert.
+    const champ = document.querySelector('[data-org=q]');
+    if (quoi === 'inscrits' && !o.erreur && champ && document.activeElement === champ && S.org === o) majResultats(o); else rendre(false);
   }
 
   // ---------- Équipe (lecture seule ; ajouts et retraits : super-admin, console) ----------
@@ -229,6 +243,7 @@ window.ODC_ORGANISATEUR = function (x) {
       </div>` : ''}
       <div class="pile" style="gap:8px">
         <a class="btn" href="${lienOnglet(e, 'pointage')}">Accueil des invités (scanner les pass)</a>
+        ${enLigne(t) ? '' : `<a class="btn contour" href="plan-salle.html#${encodeURIComponent(e.id)}">Plan de salle (tables, chaises, placement)</a>`}
         ${peutEcrire() ? `<a class="btn contour" href="https://odyris.odyssee-env.com/" target="_blank" rel="noopener">Ouvrir Odyris (accueil en direct, équipe, inscrits)</a>
         <span class="note">Odyris s'ouvre dans un nouvel onglet ; connectez-vous avec le même e-mail et le même mot de passe.</span>` : ''}
         <a class="btn contour" href="${lienOnglet(e)}">Voir la page publique</a>
@@ -351,17 +366,48 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
   }
 
   // ---------- Inscrits ----------
+  // Recherche au fil de la saisie : la liste complète est déjà sur l'appareil, on la filtre ici, sans réseau.
+  // Au-delà d'une page (1 000 inscriptions), la recherche se fait dans la base avec le bouton « Chercher ».
+  const simple = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/’/g, "'");
+  const chiffres = (t) => String(t || '').replace(/\D/g, '');
+  const listeEntiere = (o) => !!o.inscrits && !o.qs && o.inscrits.lignes.length >= o.inscrits.total;
+  function filtrer(lignes, saisie) {
+    const q = simple(saisie).trim(); if (!q) return lignes;
+    const mots = q.split(/\s+/);
+    const tel = /^[\d\s+().\/-]+$/.test(q) ? chiffres(q).replace(/^0+/, '') : '';   // 0465… trouve aussi +32 465…
+    const trouve = lignes.filter((p) => {
+      const numero = chiffres(p.telephone);
+      if (tel && numero.includes(tel)) return true;
+      const t = simple([p.prenom, p.nom, p.email, p.reference].join(' ')); const colle = t.replace(/['-]/g, '');
+      return mots.every((m) => t.includes(m) || colle.includes(m) || (/^\d{3,}$/.test(m) && numero.includes(m.replace(/^0+/, '') || m)));
+    });
+    // D'abord les personnes dont le prénom ou le nom commence par la saisie
+    const debut = (p) => (simple(p.prenom).startsWith(mots[0]) || simple(p.nom).startsWith(mots[0]) ? 0 : 1);
+    return trouve.sort((a, b) => debut(a) - debut(b));
+  }
+  function majResultats(o) { const z = document.getElementById('org-resultats'); if (z) z.innerHTML = resultats(o); }
+  function saisie(t) {
+    const o = S.org; if (!o || t.dataset.org !== 'q') return false;
+    o.q = t.value.slice(0, 80);
+    if (listeEntiere(o)) majResultats(o);
+    return true;
+  }
   function inscrits(o) {
-    const l = o.inscrits;
     const recherche = `<form data-form="org-recherche" class="org-recherche" role="search">
-        <input name="q" type="search" placeholder="Nom, téléphone, e-mail ou référence" value="${esc(o.q)}" maxlength="80" aria-label="Rechercher un inscrit">
+        <input name="q" data-org="q" type="search" autocomplete="off" placeholder="Nom, téléphone, e-mail ou référence" value="${esc(o.q)}" maxlength="80" aria-label="Rechercher un inscrit">
         <button class="btn" type="submit">Chercher</button>
       </form>`;
-    if (!l) { if (!o.chargeInscrits) { o.chargeInscrits = true; charger(o, 'inscrits').finally(() => { o.chargeInscrits = false; }); } return recherche + '<p class="vide">Chargement…</p>'; }
-    const lignes = l.lignes || [];
-    return `${recherche}
+    if (!o.inscrits && !o.chargeInscrits) { o.chargeInscrits = true; charger(o, 'inscrits').finally(() => { o.chargeInscrits = false; }); }
+    return `${recherche}<div id="org-resultats" class="pile">${resultats(o)}</div>`;
+  }
+  function resultats(o) {
+    if (!o.inscrits) return '<p class="vide">Chargement…</p>';
+    const entiere = listeEntiere(o); const cherche = entiere ? o.q.trim() : o.qs;
+    const lignes = entiere ? filtrer(o.inscrits.lignes, o.q) : (o.inscrits.lignes || []);
+    const l = { total: entiere ? lignes.length : o.inscrits.total };
+    return `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="note">${esc(l.total)} inscription${l.total > 1 ? 's' : ''}${o.q ? ' trouvée' + (l.total > 1 ? 's' : '') : ''}</span>
+        <span class="note" role="status">${esc(l.total)} inscription${l.total > 1 ? 's' : ''}${cherche ? ' trouvée' + (l.total > 1 ? 's' : '') : ''}</span>
         ${lignes.length ? `<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn contour petit" type="button" data-action="org-export"${o.exportEnCours ? ' disabled' : ''}>${o.exportEnCours ? 'Export en cours…' : 'Exporter (Excel / CSV)'}</button>
           <button class="btn contour petit" type="button" data-action="org-imprimer"${o.exportEnCours ? ' disabled' : ''}>Imprimer la liste d'entrée</button></span>` : ''}
       </div>
@@ -390,7 +436,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
             : `<button class="lien-btn" type="button" data-action="org-annuler-demande" data-ref="${esc(p.reference)}">Annuler cette inscription</button>`) : ''}
           ${peutEcrire() && p.statut !== 'annule' ? renvoi(o, p) : ''}
         </article>`;
-      }).join('') : '<p class="vide">Aucune inscription pour le moment.</p>'}
+      }).join('') : `<p class="vide">${cherche ? `Aucun invité trouvé pour « ${esc(cherche)} ». Essayez une partie du nom, le téléphone ou l'e-mail. Si la personne vient de s'inscrire, touchez « Chercher » pour actualiser la liste.` : 'Aucune inscription pour le moment.'}</p>`}
       ${lignes.length && lignes.length < l.total ? `<button class="btn contour" type="button" data-action="org-plus"${o.plusEnCours ? ' disabled' : ''}>${o.plusEnCours ? 'Chargement…' : 'Afficher les suivantes'}</button>` : ''}
       <p class="note">Ces données ne servent qu'à l'organisation de l'événement. Chaque consultation est enregistrée.</p>`;
   }
@@ -650,8 +696,8 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
   async function chargerSuite(o) {
     const l = o.inscrits; if (!l) return 'change';
     if (l.lignes.length >= l.total) return 'fini';
-    const q = o.q; const n = o.reqInscrits; const r = await D.orgInscrits(o.evId, q, l.lignes.length);
-    if (S.org !== o || o.q !== q || o.inscrits !== l || o.reqInscrits !== n) return 'change';
+    const q = o.qs; const n = o.reqInscrits; const r = await D.orgInscrits(o.evId, q, l.lignes.length);
+    if (S.org !== o || o.qs !== q || o.inscrits !== l || o.reqInscrits !== n) return 'change';
     const nouvelles = r.lignes || [];
     l.lignes = l.lignes.concat(nouvelles); l.total = r.total;
     if (l.lignes.length >= l.total) return 'fini';
@@ -667,7 +713,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     o.exportEnCours = false;
     const complet = o.inscrits && o.inscrits.lignes.length >= o.inscrits.total;
     if (etatExport !== 'fini' || !complet) { toast("Export annulé : la liste a changé pendant le téléchargement. Relancez l'export."); rendre(false); return; }
-    const l = (o.inscrits && o.inscrits.lignes) || [];
+    const l = listeEntiere(o) ? filtrer(o.inscrits.lignes, o.q) : o.inscrits.lignes;   // seulement ce qui est affiché
     if (imprimer) { imprimerListe(l); rendre(false); return; }
     // Protection contre l'injection de formules dans Excel : préfixer = + - @
     const cel = (v) => { let s = v == null ? '' : String(v); if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
@@ -847,7 +893,13 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       return true;
     }
     if (!o) return false;
-    if (type === 'org-recherche') { o.q = String(v.q || '').trim(); o.inscrits = null; await charger(o, 'inscrits'); return true; }
+    if (type === 'org-recherche') {
+      o.q = String(v.q || '').trim();
+      // Liste entière : elle reste affichée et filtrée pendant que la base envoie les dernières inscriptions.
+      const grande = !!o.inscrits && !listeEntiere(o);
+      o.qs = grande ? o.q : ''; if (grande) o.inscrits = null;
+      majResultats(o); await charger(o, 'inscrits'); return true;
+    }
     if (type === 'org-activite') {
       if (v.mode_inscription === 'externe' && !/^https:\/\//.test(String(v.lien_inscription || '').trim())) { echec("Indiquez le lien d'inscription (https://)."); return true; }
       await D.enregistrerActivite({ id: v.id || null, evenement_id: o.evId, type: v.type, titre: v.titre, resume: v.resume, description: v.description,
@@ -943,5 +995,5 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     return false;
   }
 
-  return { vue, clic, soumettre };
+  return { vue, clic, soumettre, saisie };
 };
