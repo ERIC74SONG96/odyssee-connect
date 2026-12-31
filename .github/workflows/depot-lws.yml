@@ -33,7 +33,7 @@ jobs:
       - name: Préparer les fichiers publics
         run: |
           mkdir -p site
-          cp -r index.html manifest.webmanifest sw.js robots.txt sitemap.xml css js images icons fonts site/
+          cp -r index.html plan-salle.html manifest.webmanifest sw.js robots.txt sitemap.xml css js images icons fonts site/
           [ -d parcours ] && cp -r parcours site/ || true
           # outils/latence.html n'est plus publié (audit S8) : outil interne, à ouvrir en local.
           cp deploiement/lws.htaccess site/.htaccess

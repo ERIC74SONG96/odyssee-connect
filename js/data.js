@@ -321,6 +321,9 @@
       // Chiffres agrégés seulement (aucune donnée personnelle) ; jours et heures dans le fuseau de l'organisateur.
       orgStatistiques: (evenement) => rpc('org_statistiques', { p_evenement: evenement, p_fuseau: fuseauLocal() }),
       // Par pages de 1 000 (plafond serveur) : l'espace organisateur demande les pages suivantes au besoin.
+      // Plan de salle (062) : version lue → version enregistrée ; « conflit » si un autre appareil a enregistré.
+      planSalle: (evenement) => rpc('org_plan_salle', { p_evenement: evenement }),
+      enregistrerPlanSalle: (evenement, plan, version) => rpc('org_enregistrer_plan_salle', { p_evenement: evenement, p_plan: plan, p_version: version || 0 }),
       orgMarquerEntree: (evenement, ref, entree) => rpc('org_marquer_entree', { p_evenement: evenement, p_reference: ref, p_entree: !!entree }),
       orgBloquerBillet: (evenement, ref, bloque) => rpc('org_bloquer_billet', { p_evenement: evenement, p_reference: ref, p_bloque: !!bloque }),
       orgInscrits: (evenement, recherche, decalage) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: Math.max(0, decalage || 0) }),
@@ -544,6 +547,7 @@
       return memoire;
     }
     function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* mémoire seule */ } }
+    function plansDemo() { try { return JSON.parse(localStorage.getItem('odc_demo_plans')) || {}; } catch (e) { return {}; } }
     const attendre = (v) => new Promise((r) => setTimeout(() => r(v), 250));
     const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
     function reference(prefixe, liste) {
@@ -1184,6 +1188,18 @@
         const page = l.slice(Math.max(0, decalage || 0), Math.max(0, decalage || 0) + (window.ODC_PAGE_DEMO || 1000));
         return attendre({ total: l.length, lignes: page.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
           email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null, bloque: !!p.bloque, categorie: nomCat(p.categorie) })) });
+      },
+      // Relu à chaque appel (et non gardé en mémoire) : deux onglets de démonstration se voient, comme deux appareils.
+      planSalle: async (evenement) => {
+        if (!lire().staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const p = plansDemo()[evenement]; return attendre({ role: 'owner', plan: p ? p.plan : null, version: p ? p.version : 0 });
+      },
+      enregistrerPlanSalle: async (evenement, plan, version) => {
+        if (!lire().staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const l = plansDemo(); const p = l[evenement]; const v = version || 0;
+        if ((p ? p.version : 0) !== v) return attendre({ conflit: true, version: p ? p.version : 0, plan: p ? p.plan : null });
+        l[evenement] = { plan, version: v + 1 }; try { localStorage.setItem('odc_demo_plans', JSON.stringify(l)); } catch (e) { /* mémoire seule */ }
+        return attendre({ conflit: false, version: v + 1 });
       },
       orgMarquerEntree: async (evenement, ref, entree) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
