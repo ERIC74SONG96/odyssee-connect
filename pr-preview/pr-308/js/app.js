@@ -1007,14 +1007,27 @@
     pointerCode(code, tel4);
     return 'envoye';
   }
+  // Relance de la caméra après un résultat : elle attend un peu si la table est encore cherchée (5 s au plus), et ne
+  // repart pas seule quand une table est à choisir. Le bouton « Scanner » marche toujours tout de suite.
+  function relancerScan(ms, essai = 0) {
+    clearTimeout(S.ptRelance); if (S.ptAuto === false) return;
+    S.ptRelance = setTimeout(() => {
+      const t = S.ptTable; if (t && t.occupe && essai < 6) return relancerScan(500, essai + 1); if (t && t.choix && !t.occupe) return;
+      if (document.getElementById('scan-zone') && ongletEv() === 'pointage' && !scan) demarrerScan(surPointage);
+    }, ms);
+  }
+  let numeroScan = 0;
   async function pointerCode(texte, tel4) {
     arreterScan();
     const ev = S.evContext; if (!ev) return;
-    S.ptTable = null; majTable();
+    S.ptTable = null; majTable(); clearTimeout(S.ptRelance);
+    // Un scan plus récent a pris l'écran : sa réponse et sa table restent affichées. Un refus de l'ancien est tout de même signalé.
+    const numero = ++numeroScan; let dernier = null; const depasse = () => numero !== numeroScan;
     try {
       const r = await D.pointerBillet(String(texte || ''), ev.id, tel4);
       if (S.ptEv !== ev.id) return;   // on a changé d'événement pendant la vérification
-      S.ptDernier = r;
+      if (depasse()) { if (r.resultat !== 'accepte') toast(`Billet précédent : ${(RES_PT[r.resultat] || RES_PT.invalide)[1]}${r.prenom ? ' · ' + r.prenom + ' ' + (r.initiale || '') + '.' : ''}`); return; }
+      dernier = r; S.ptDernier = r; const zr = document.getElementById('pt-res'); if (zr) zr.innerHTML = resultatPointage(); montrerTable(ev, r);
       if (navigator.vibrate) { try { navigator.vibrate(r.resultat === 'accepte' ? 150 : [90, 60, 90, 60, 250]); } catch (e) { /* sans vibreur */ } }
       try { const res = await D.pointageResume(ev.id); if (S.ptEv === ev.id) S.ptResume = res; } catch (e) { /* compteurs plus tard */ }
     } catch (e) {
@@ -1023,34 +1036,32 @@
       if (!tel4 && reseauKo(e) && RX_BILLET.test(code)) {
         const f = fileLire(); const deja = f.some((x) => x.code === code && x.ev === ev.id);
         if (!deja) { f.push({ code, ev: ev.id, le: new Date().toISOString() }); stockage.ecrire(FILE_PT, f.slice(-500)); }
-        S.ptDernier = { resultat: deja ? 'hors_ligne_deja' : 'hors_ligne' };
+        dernier = { resultat: deja ? 'hors_ligne_deja' : 'hors_ligne' };
         if (navigator.vibrate) { try { navigator.vibrate(deja ? [90, 60, 90] : 150); } catch (x) { /* sans vibreur */ } }
         const zf = document.getElementById('pt-file'); if (zf) zf.innerHTML = htmlFile();
-      } else S.ptDernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' };
+      } else dernier = { resultat: 'erreur', message: e.message || 'Erreur réseau : réessayez.' };
+      if (depasse()) { toast('Billet précédent : ' + (dernier.resultat === 'erreur' ? 'non vérifié, scannez-le à nouveau.' : 'gardé, vérifié au retour du réseau.')); if (fileLire().length) envoyerFile(); return; }
+      S.ptDernier = dernier;
     }
     if (fileLire().length) envoyerFile();
-    if (S.ptEv !== ev.id) return;
+    if (S.ptEv !== ev.id || depasse()) return;
     const z = document.getElementById('pt-res'); if (z) z.innerHTML = resultatPointage();
     const c = document.getElementById('pt-compteurs'); if (c) c.innerHTML = compteursPointage();
-    clearTimeout(S.ptRelance);
-    if (S.ptAuto !== false && S.ptDernier.resultat !== 'erreur') S.ptRelance = setTimeout(() => { if (document.getElementById('scan-zone') && ongletEv() === 'pointage' && !scan) demarrerScan(surPointage); }, 2200);
-    montrerTable(ev, S.ptDernier);
+    if (dernier.resultat !== 'erreur') relancerScan(2200);
   }
   // ---------- Table de l'invité (plan de salle) ----------
   // Affichée après la réponse du billet, sans jamais la retarder. Le plan n'est lisible que par un responsable
   // ou un administrateur : pour un compte « scanner », le serveur refuse et l'écran reste comme avant.
   const majTable = () => { const z = document.getElementById('pt-table'); if (z) z.innerHTML = htmlTable(); };
-  const suiteScan = () => { clearTimeout(S.ptRelance); if (S.ptAuto !== false) S.ptRelance = setTimeout(() => { if (document.getElementById('scan-zone') && ongletEv() === 'pointage' && !scan) demarrerScan(surPointage); }, 3500); };
   async function montrerTable(ev, r) {
     const P = window.ODC_PLACEMENT; if (!P || !D.planSalle || !r || !r.reference || !['accepte', 'deja'].includes(r.resultat) || S.ptSansPlan === ev.id) return;
-    const t = S.ptTable = { ev: ev.id, ref: r.reference, nb: Math.max(1, r.personnes || 1), occupe: true };
+    const t = S.ptTable = { ev: ev.id, ref: r.reference, nb: Math.max(1, r.personnes || 1), occupe: true }; majTable();
     try {
       const x = await D.planSalle(ev.id); if (S.ptTable !== t) return;
       t.plan = x.plan; t.ecrit = x.role !== 'lecteur'; t.occupe = false;
       if (!P.tables(t.plan).length) S.ptTable = null;
       else if (P.places(t.plan, t.ref, t.nb).manque.length && t.ecrit) {
-        if (stockage.lire('odc_pt_hasard') === true) { await placerTable(null); return; }
-        if (!scan) clearTimeout(S.ptRelance);   // on laisse le temps de choisir ; le bouton « Scanner » reste disponible
+        t.choix = true; if (stockage.lire('odc_pt_hasard') === true) { await placerTable(''); return; }
       }
     } catch (e) {
       if (S.ptTable !== t) return;
@@ -1059,8 +1070,8 @@
     majTable();
   }
   async function placerTable(idTable) {
-    const t = S.ptTable, P = window.ODC_PLACEMENT; if (!t || (t.occupe && idTable !== null)) return; t.occupe = true; t.erreur = null; majTable();
-    try { const plan = await P.placer(D, t.ev, t.ref, t.nb, idTable); if (S.ptTable !== t) return; t.plan = plan; t.neuf = true; suiteScan(); }
+    const t = S.ptTable, P = window.ODC_PLACEMENT; if (!t || t.occupe) return; t.occupe = true; t.erreur = null; majTable();
+    try { const plan = await P.placer(D, t.ev, t.ref, t.nb, idTable); if (S.ptTable !== t) return; t.plan = plan; t.choix = false; if (!scan) relancerScan(3500); }
     catch (e) { if (S.ptTable !== t) return; t.erreur = e.utilisateur ? e.message : 'Table non enregistrée. Vérifiez le réseau et réessayez.'; try { t.plan = (await D.planSalle(t.ev)).plan || t.plan; } catch (x) { /* plan précédent gardé */ } }
     t.occupe = false; majTable();
   }
