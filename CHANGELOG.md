@@ -6,6 +6,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Plan de salle : autres salles à côté (31/12, odc-v118, aucune migration)
+- « Autre salle » : une annexe, une terrasse ou une salle des enfants posée hors du grand plan. On la glisse, on la renomme, on choisit sa taille ; ses tables et ses éléments la suivent. Les salles ne se recouvrent jamais.
+- Ses tables sont dans les mêmes listes, le même jour J et le même PDF. Les modèles et les ajouts vont dans la salle choisie.
+
 ### Plan de salle : listes par table et table en grand (31/12, odc-v117, aucune migration)
 - « Listes » : tous les noms par table, trois tables par ligne. On glisse un nom vers une autre place ou une autre table, on change l'ordre, et la chaise suit sur le plan. PDF en paysage avec la même grille.
 - Toucher une table l'ouvre en grand dans une petite fenêtre : dessin agrandi avec les noms, liste, ajout, envoi vers une autre table, table suivante.
