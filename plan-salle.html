@@ -13,7 +13,7 @@
 <header>
   <a id="retour" href="./">Retour</a><div><h1>Plan de salle</h1><p id="ev-titre"></p></div>
   <div class="modes" role="group" aria-label="Mode">
-    <button id="m-salle" aria-pressed="true">Dessiner</button><button id="m-invites" aria-pressed="false">Placer</button><button id="m-jour" aria-pressed="false">Jour J</button><button id="m-export" aria-pressed="false">Exporter</button>
+    <button id="m-salle" aria-pressed="true">Dessiner</button><button id="m-invites" aria-pressed="false">Placer</button><button id="m-listes" aria-pressed="false">Listes</button><button id="m-jour" aria-pressed="false">Jour J</button><button id="m-export" aria-pressed="false">Exporter</button>
   </div>
   <div class="outils"><span id="etat" role="status">Chargement…</span><button id="annuler" disabled>Annuler</button><button id="refaire" disabled>Refaire</button></div>
 </header>
@@ -28,6 +28,11 @@
     <div id="flot" hidden></div><svg id="mini" role="img" aria-label="Partie visible du plan" hidden></svg>
     <div class="pied"><div class="cles"><span><i style="background:#0f6b43"></i>Complète</span><span><i style="background:#f2a024"></i>Places libres</span><span><i style="background:#2563c9"></i>Réservée</span></div><div class="zoom"><button id="z-grille" aria-pressed="true">Grille</button><button id="z-3d" aria-pressed="false">Vue 3D</button><button id="z-tour" hidden>Tourner</button><button id="z-moins" aria-label="Réduire">−</button><button id="z-tout">Tout voir</button><button id="z-plus" aria-label="Agrandir">+</button></div></div>
   </div>
+  <section id="p-listes" hidden>
+    <div class="ls-outils"><input id="ls-q" type="search" aria-label="Chercher un invité" placeholder="Chercher un invité" autocomplete="off"><button id="x-listes">Télécharger en paysage (PDF)</button><p class="note" id="ls-aide" role="status"></p></div>
+    <div class="ls-hors" data-hors><b id="ls-hors-t"></b><div id="ls-hors"></div></div>
+    <div id="ls-tables"></div>
+  </section>
   <aside>
     <section id="deplacer" hidden><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><h2 id="d-nom"></h2><p class="note" id="d-ou"></p></div><button id="d-non">Fermer</button></div>
       <b id="d-titre">Déplacer vers</b><div id="d-tables"></div>
@@ -84,6 +89,11 @@
     </div>
   </aside>
 </main>
+<dialog id="d-table" aria-labelledby="gt-titre">
+  <div class="gt-tete"><button id="gt-prec" aria-label="Table précédente">‹</button><h2 id="gt-titre"></h2><button id="gt-suiv" aria-label="Table suivante">›</button><button id="gt-fermer">Fermer</button></div>
+  <div class="gt-corps"><svg id="gt-dessin" role="img" aria-label="Table vue de dessus, en grand"></svg><div id="gt-liste"></div></div>
+  <div id="gt-actions"></div>
+</dialog>
 <dialog id="d-import"><form method="dialog">
   <h2>Reprendre un plan existant</h2>
   <p class="note">Colle ici un plan copié avec « Copier le plan ». La salle, les tables et les éléments actuels seront remplacés ; « Annuler » revient en arrière.</p>
