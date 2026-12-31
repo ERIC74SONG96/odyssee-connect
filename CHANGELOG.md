@@ -6,6 +6,10 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Plan de salle : listes par table et table en grand (31/12, odc-v117, aucune migration)
+- « Listes » : tous les noms par table, trois tables par ligne. On glisse un nom vers une autre place ou une autre table, on change l'ordre, et la chaise suit sur le plan. PDF en paysage avec la même grille.
+- Toucher une table l'ouvre en grand dans une petite fenêtre : dessin agrandi avec les noms, liste, ajout, envoi vers une autre table, table suivante.
+
 ### Plan de salle : placement entièrement libre (31/12, odc-v116, aucune migration)
 - Chaque chaise se glisse où l'on veut autour de sa table, et on peut enlever une chaise précise. « Remettre en ordre » les range à nouveau.
 - Tables : longueur, largeur ou diamètre au choix, angle libre, jusqu'à 60 chaises. Salle de 2 à 200 m.

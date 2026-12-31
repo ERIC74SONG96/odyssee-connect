@@ -168,13 +168,18 @@ function decor(o) {
   if (/^(entree|sortie)/.test(n)) return cadre('#f3e2cb', '#9a6a3c');
   return cadre('#e9eeeb', '#a9b8b0');
 }
+const coupe = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+function nomEntier(p, x, y, cx, cy, cote) {   // table en grand : prénom, puis le reste du nom
+  const m = p.nom.split(' '), l = [coupe(m[0], 9), coupe(m.slice(1).join(' '), 10)], lat = cote && Math.abs(cx) > Math.abs(cy) * 1.3, y0 = lat ? y - 2 : cy < -10 ? y - 58 : y + 51, x0 = lat ? x + Math.sign(cx) * 44 : x;
+  return l.map((t, i) => `<text font-family="Inter,system-ui,sans-serif" text-anchor="${lat ? (cx > 0 ? 'start' : 'end') : 'middle'}" x="${x0}" y="${y0 + i * 17}" font-size="${i ? 13 : 16}" font-weight="${i ? 500 : 700}" fill="#14251d" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(t)}</text>`).join('');
+}
 function dessin(z, op = {}) {
-  const { w, h } = E.salle, lc = categories(), choisi = selInv && E.invites[selInv];
-  let s = `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" fill="#fff" stroke="#8fa198" stroke-width="12"/>`;
-  if (grille) for (let x = 100; x < w; x += 100) s += `<path d="M${x} 12V${h - 12}" stroke="#e6ece8" stroke-width="1.5"/>`;
-  if (grille) for (let y = 100; y < h; y += 100) s += `<path d="M12 ${y}H${w - 12}" stroke="#e6ece8" stroke-width="1.5"/>`;
+  const { w, h } = E.salle, lc = categories(), choisi = op.seul ? E.invites[selL] : selInv && E.invites[selInv];
+  let s = op.seul ? '' : `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" fill="#fff" stroke="#8fa198" stroke-width="12"/>`;
+  if (grille && !op.seul) for (let x = 100; x < w; x += 100) s += `<path d="M${x} 12V${h - 12}" stroke="#e6ece8" stroke-width="1.5"/>`;
+  if (grille && !op.seul) for (let y = 100; y < h; y += 100) s += `<path d="M12 ${y}H${w - 12}" stroke="#e6ece8" stroke-width="1.5"/>`;
   const prise = mode === 'salle' && !tracer ? 'class="prise"' : '';
-  for (const o of objets().filter((x) => x.k !== 'table')) {
+  for (const o of op.seul ? [] : objets().filter((x) => x.k !== 'table')) {
     const sel = o.id === selObj && mode === 'salle';
     if (o.k === 'mur') {
       s += `<g ${prise} data-obj="${esc(o.id)}"><path d="M${+o.x} ${+o.y}L${+o.x2} ${+o.y2}" stroke="transparent" stroke-width="50"/><path d="M${+o.x} ${+o.y}L${+o.x2} ${+o.y2}" stroke="${sel ? '#f2a024' : '#8fa198'}" stroke-width="12" stroke-linecap="round"/></g>`;
@@ -187,12 +192,12 @@ function dessin(z, op = {}) {
     }
   }
   // Pendant un déplacement : les places libres ressortent, les tables pleines s'effacent.
-  const enMain = actif() && !op.papier && (drag && drag.type === 'inv' && drag.bouge ? E.invites[drag.id] : multi && lot.size ? { t: null } : choisi);
+  const enMain = actif() && !op.papier && !op.seul && (drag && drag.type === 'inv' && drag.bouge ? E.invites[drag.id] : multi && lot.size ? { t: null } : choisi);
   if (enMain) for (const t of tables()) {   // halos d'abord, pour ne jamais couvrir une table voisine
     if (t.id === enMain.t || !libres(t).length) continue; const g = chaises(t), st = 'fill="#e4f3ea" stroke="#0f6b43" stroke-width="3" stroke-dasharray="10 8"', dw = t.f === 'carree' ? 65 : 10;
     s += `<g data-table="${esc(t.id)}">` + (rond(t) ? `<circle cx="${+t.x}" cy="${+t.y}" r="${g.ray + 8}" ${st}/>` : `<rect x="${t.x - g.L / 2 - dw}" y="${t.y - g.H / 2 - 65}" width="${g.L + 2 * dw}" height="${g.H + 130}" rx="24" transform="rotate(${+t.a || 0} ${+t.x} ${+t.y})" ${st}/>`) + '</g>';
   }
-  for (const t of tables()) {
+  for (const t of op.seul ? [op.seul] : tables()) {
     const g = chaises(t), qui = assis(t), sel = t.id === selObj && mode === 'salle', nb = qui.filter(Boolean).length, [fond, enc] = op.public ? ['#0f6b43', '#fff'] : TEINTE[etatTable(t, nb)], cpt = op.public ? '' : `${nb}/${+t.n}`;
     const trait = `fill="${fond}" stroke="${sel ? '#14251d' : fond === '#fff' ? '#8fa198' : fond}" stroke-width="${sel ? 8 : 3}"`, ici = enMain && enMain.t === t.id;
     s += `<g${enMain && nb >= t.n && !ici ? ' opacity=".45"' : mode === 'jour' && etatVu && !enMain && etatTable(t, nb) !== etatVu ? ' opacity=".22"' : ''}><g ${prise} data-obj="${esc(t.id)}" data-table="${esc(t.id)}">`;
@@ -205,12 +210,13 @@ function dessin(z, op = {}) {
       const p = op.public ? null : qui[i], x = t.x + cx, y = t.y + cy, or = p && (multi ? lot.has(p.id) : choisi && (p.id === choisi.id || (choisi.g && p.g === choisi.g))), trouve = p && q && norme(p.nom).includes(q);
       const plein = or || trouve, cf = parCat && p && mode !== 'export' ? (p.cat ? CATS[lc.indexOf(p.cat) % 6] : '#6d7b73') : fond === '#fff' ? '#0f6b43' : fond, ce = parCat && mode !== 'export' ? '#fff' : enc;
       s += `<g ${actif() && p ? 'class="prise"' : prise} data-obj="${esc(t.id)}" data-table="${esc(t.id)}" data-chaise="${i}"${p ? ` data-inv="${esc(p.id)}"` : ''}><title>${p ? esc(p.nom) : 'Chaise libre'}</title><rect x="${x + 25}" y="${y - 19}" width="9" height="38" rx="4" fill="${op.public || !p ? '#a9b8b0' : plein ? '#14251d' : cf}" transform="rotate(${g.d[i] * 180 / Math.PI} ${x} ${y})"/><circle cx="${x}" cy="${y}" r="25" fill="${plein ? '#ffd84d' : p ? cf : enMain ? '#bfe6cf' : '#eef2f0'}" stroke="${libreCh && t.id === selObj && i === selCh ? '#d6336c' : plein ? '#14251d' : p ? '#fff' : enMain ? '#0f6b43' : '#a9b8b0'}" stroke-width="3"/>`;
-      if (p) s += `<text ${F} x="${x}" y="${y + 7.5}" font-size="21" font-weight="600" fill="${plein ? '#14251d' : fond === '#fff' ? '#fff' : ce}">${op.nums ? i + 1 : op.papier && !op.noms ? '' : esc(initiales(p.nom))}</text>${(op.papier ? op.arr : mode === 'jour') && p.a ? `<circle cx="${x + 19}" cy="${y - 19}" r="12" fill="#fff" stroke="#0f6b43" stroke-width="3"/><path d="M${x + 13} ${y - 19}l4 5 8-9" fill="none" stroke="#0f6b43" stroke-width="3.5"/>` : ''}${(op.papier ? op.noms : z >= .7) ? `<text ${F} x="${x}" y="${cy < -10 ? y - 42 : y + 52}" font-size="16" font-weight="500" fill="#14251d" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(court(p.nom))}</text>` : ''}`;
+      if (p) s += `<text ${F} x="${x}" y="${y + 7.5}" font-size="21" font-weight="600" fill="${plein ? '#14251d' : fond === '#fff' ? '#fff' : ce}">${op.nums ? i + 1 : op.papier && !op.noms ? '' : esc(initiales(p.nom))}</text>${(op.papier ? op.arr : mode === 'jour') && p.a ? `<circle cx="${x + 19}" cy="${y - 19}" r="12" fill="#fff" stroke="#0f6b43" stroke-width="3"/><path d="M${x + 13} ${y - 19}l4 5 8-9" fill="none" stroke="#0f6b43" stroke-width="3.5"/>` : ''}${op.seul ? nomEntier(p, x, y, cx, cy, rond(t) || t.f === 'carree') : (op.papier ? op.noms : z >= .7) ? `<text ${F} x="${x}" y="${cy < -10 ? y - 42 : y + 52}" font-size="16" font-weight="500" fill="#14251d" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(court(p.nom))}</text>` : ''}`;
       else if (op.nums) s += `<text ${F} x="${x}" y="${y + 7.5}" font-size="21" fill="#55645c">${i + 1}</text>`;
       s += '</g>';
     });
     s += '</g>';
   }
+  if (op.seul) return s;
   for (const g of guides) s += `<path d="${g}" stroke="#d6336c" stroke-width="${2 / z}" stroke-dasharray="${8 / z} ${6 / z}"/>`;
   if (apercu) s += `<path d="M${apercu.x} ${apercu.y}L${apercu.x2} ${apercu.y2}" stroke="#f2a024" stroke-width="12" stroke-linecap="round"/>`;
   return s;
@@ -273,7 +279,7 @@ function autour() {
   const d = $('defile'), f = $('flot'), m = $('mini'), o = mode === 'salle' && !en3d() && !drag && selObj && E.objets[selObj], sv = $('sol').getBoundingClientRect(), pr = d.parentElement.getBoundingClientRect(), dr = d.getBoundingClientRect(), k = sv.width / dims()[0];
   f.hidden = !o;
   if (o) {
-    f.innerHTML = (o.k === 'table' ? '<button data-sel="moins" aria-label="Une chaise de moins">−</button><button data-sel="plus" aria-label="Une chaise de plus">+</button>' : '') + (o.k === 'mur' || (o.k === 'table' && rond(o)) ? '' : '<button data-sel="tourner">Tourner</button>') + '<button data-sel="copier">Copier</button><button data-sel="suppr">Supprimer</button>';
+    f.innerHTML = (o.k === 'table' ? '<button data-sel="moins" aria-label="Une chaise de moins">−</button><button data-sel="plus" aria-label="Une chaise de plus">+</button>' : '') + (o.k === 'mur' || (o.k === 'table' && rond(o)) ? '' : '<button data-sel="tourner">Tourner</button>') + `<button data-sel="copier">Copier</button><button data-sel="suppr">Supprimer</button>${o.k === 'table' ? '<button data-sel="grand">Voir en grand</button>' : ''}`;
     const g = o.k === 'table' ? chaises(o) : null, bas = g ? Math.max(...g.c.map((c) => c[1]), (g.r || g.H / 2)) + 40 : o.k === 'zone' ? o.h / 2 + 14 : 20, L = f.offsetWidth / 2 + 6, y = sv.top + (o.y + bas) * k - pr.top, vu = sv.top + o.y * k;
     f.style.left = borne(sv.left + (o.k === 'mur' ? (o.x + o.x2) / 2 : o.x) * k - pr.left, L, Math.max(L, pr.width - L)) + 'px'; f.style.top = Math.min(y, dr.bottom - pr.top - f.offsetHeight - 4) + 'px'; f.hidden = vu < dr.top || vu > dr.bottom;
   }
@@ -292,7 +298,7 @@ function aligner(o) {
 }
 
 /* ---------- Panneaux ---------- */
-const MODES = ['salle', 'invites', 'jour', 'export'];
+const MODES = ['salle', 'invites', 'listes', 'jour', 'export'];
 let q = '';
 const norme = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const FILTRES = [['tous', 'Tous'], ['non', 'Non placés'], ['oui', 'Placés'], ['table', 'Par table']];
@@ -307,7 +313,8 @@ function rendre() {
   if (selInv && !E.invites[selInv]) selInv = null;
   for (const i of lot) if (!E.invites[i]) lot.delete(i);
   if (!actif()) { multi = false; lot.clear(); }
-  rendrePlan();
+  document.querySelector('.plan').hidden = document.querySelector('aside').hidden = mode === 'listes';
+  if (mode !== 'listes') rendrePlan();
   $('mo-places').placeholder = invites().length || 40;
   const ti = tables(), inv = invites(), places = ti.reduce((n, t) => n + t.n, 0), att = inv.filter((p) => !estPlace(p)), manque = inv.length - places;
   const genees = objets().filter((o) => o.e && genee(o)).length;
@@ -339,7 +346,7 @@ function rendre() {
   }
   const c = $('consigne'), texte = tracer ? 'Trace un trait sur le plan pour dessiner un mur.' : '';
   c.hidden = !texte; c.firstElementChild.textContent = texte;
-  rendreSelection();
+  rendreSelection(); rendreListes(); rendreTable();
 }
 const barreH = (n, a, b) => `<div><span><b style="font-weight:500">${esc(n)}</b><span>${a}/${b}</span></span><div class="barre"><i style="width:${b ? 100 * a / b : 0}%"></i></div></div>`;
 function rendreVues(ti, inv, vu) {
@@ -477,7 +484,7 @@ function supprObj() { const id = selObj; if (!id) return; changer(() => { delete
 $('selection').oninput = (e) => { if (e.target.id === 'o-r') $('o-n').value = e.target.value; };
 $('selection').onclick = (e) => {
   const a = e.target.closest('[data-sel]')?.dataset.sel; if (!a) return;
-  if (a === 'suppr') return supprObj();
+  if (a === 'suppr') return supprObj(); if (a === 'grand') return ouvrirTable(selObj);
   if (a === 'chaises') { libreCh = !libreCh; selCh = null; rendre(); return; }
   changer(() => {
     const o = E.objets[selObj];
@@ -549,7 +556,7 @@ $('i-auto').onclick = () => {
 $('i-vider').onclick = () => { changer(() => { for (const p of Object.values(E.invites)) { p.t = null; p.s = 0; } }); toast('Tables vidées. « Annuler » remet tout en place.'); };
 $('i-retirer').onclick = () => { const p = E.invites[selInv]; if (p) changer(() => { p.t = null; p.s = 0; }); };
 $('i-suppr').onclick = () => { const p = E.invites[selInv]; if (!p) return; changer(() => { delete E.invites[p.id]; selInv = null; }); toast(`${p.nom} est supprimé du plan.`); };
-$('i-q').oninput = $('j-q').oninput = (e) => { q = norme(e.target.value.trim()); rendre(); };
+$('i-q').oninput = $('j-q').oninput = $('ls-q').oninput = (e) => { q = norme(e.target.value.trim()); rendre(); };
 $('i-liste').addEventListener('click', (e) => {
   if (multi) return; const b = e.target.closest('[data-vite]'), p = b && E.invites[b.dataset.vite]; if (!p) return; if (sim) return toast('Applique ou annule d\'abord la simulation.');
   if (estPlace(p)) { const n = E.objets[p.t].nom; changer(() => { p.t = null; p.s = 0; }); return toast(`${p.nom} n'est plus à ${n}.`); }
@@ -618,7 +625,7 @@ addEventListener('pointermove', (e) => {
   else {
     if (!drag.bouge && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
     if (!drag.bouge) { drag.bouge = true; if (drag.sol) { try { $('sol').setPointerCapture(e.pointerId); } catch { /* sans capture */ } } if (drag.type === 'inv') rendrePlan(); }
-    if (drag.type === 'inv') { const f = $('fantome'), p = E.invites[drag.id]; if (!p) return; f.hidden = false; f.textContent = p.nom; f.style.left = e.clientX + 'px'; f.style.top = e.clientY + 'px'; e.preventDefault(); return; }
+    if (drag.type === 'inv' || drag.type === 'liste') { if (drag.type === 'liste') viser(e.clientX, e.clientY); const f = $('fantome'), p = E.invites[drag.id]; if (!p) return; f.hidden = false; f.textContent = p.nom; f.style.left = e.clientX + 'px'; f.style.top = e.clientY + 'px'; e.preventDefault(); return; }
     const m = auSol(e), o = E.objets[drag.id], d = drag.dep; if (!o) return; const dx = m.x - drag.m.x, dy = m.y - drag.m.y;
     if (drag.type === 'obj') { const vx = borne(pas(d.x + dx), 0, E.salle.w) - d.x, vy = borne(pas(d.y + dy), 0, E.salle.h) - d.y; o.x = d.x + vx; o.y = d.y + vy; if (o.e) { o.w = d.w; o.h = d.h; auMur(o, borne(d.x + dx, 0, E.salle.w), borne(d.y + dy, 0, E.salle.h)); } if (o.k === 'mur') { o.x2 = d.x2 + vx; o.y2 = d.y2 + vy; } aligner(o); }
     if (drag.type === 'chaise') { const an = rond(o) ? 0 : -(o.a || 0) * Math.PI / 180, x = m.x - o.x, y = m.y - o.y; if (!o.pos) o.pos = chaises(o).auto.map((q) => q.map(Math.round)); o.pos[drag.i] = [x * Math.cos(an) - y * Math.sin(an), x * Math.sin(an) + y * Math.cos(an)].map((v) => borne(Math.round(v / 5) * 5, -3000, 3000)); selCh = drag.i; }
@@ -638,6 +645,7 @@ function deposer(p, cible) {
 function finir(e, annule) {
   if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null; guides = []; $('fantome').hidden = true;
   if (d.type === 'trace') { const a = apercu; apercu = null; if (!annule && Math.hypot(a.x2 - a.x, a.y2 - a.y) >= 40) { const id = nid(); changer(() => { E.objets[id] = { id, k: 'mur', x: a.x, y: a.y, x2: a.x2, y2: a.y2, o: nouvO() }; }); } else rendrePlan(); return; }
+  if (d.type === 'liste') { viser(); if (!d.bouge) return; ignorerClic = Date.now(); if (!annule && E.invites[d.id]) deposerListe(E.invites[d.id], document.elementFromPoint(e.clientX, e.clientY)); return; }
   if (d.type === 'inv') { if (!d.bouge) return; ignorerClic = Date.now(); if (!annule && E.invites[d.id]) deposer(E.invites[d.id], document.elementFromPoint(e.clientX, e.clientY)); rendrePlan(); return; }
   if (d.bouge) { ignorerClic = Date.now(); if (annule) { E = depuisPlan(d.avant); } else { passe.push(d.avant); futur = []; enregistrer(); } rendre(); }
 }
@@ -649,15 +657,17 @@ $('sol').addEventListener('click', (e) => {
   if (!actif()) return; if (multi) { const i = c.closest('[data-inv]'), t = c.closest('[data-table]'); if (i) basculer(i.dataset.inv); else if (t && lot.size) versLot(t.dataset.table); return; }
   const i = c.closest('[data-inv]'), p = selInv && E.invites[selInv];
   if (p && c.closest('[data-table]') && (!i || i.dataset.inv !== p.id)) { const plein = c.closest('[data-chaise]') || libres(E.objets[c.closest('[data-table]').dataset.table]).length; deposer(p, c); if (plein) { selInv = null; rendre(); } return; }
+  if (!i && !p && c.closest('[data-table]')) return ouvrirTable(c.closest('[data-table]').dataset.table);
   selInv = i && (!p || i.dataset.inv !== p.id) ? i.dataset.inv : null; rendre();
 });
+$('sol').addEventListener('dblclick', (e) => { const t = e.target.closest('[data-table]'); if (t && mode === 'salle' && !tracer && !libreCh) ouvrirTable(t.dataset.table); });
 document.querySelector('aside').addEventListener('click', (e) => {
   if (Date.now() - ignorerClic < 250) return;
   const i = e.target.closest('[data-inv]'), v = e.target.closest('[data-vers]');
   if (sim && (i || v)) return toast('Applique ou annule d\'abord la simulation.');
   if (i && multi) { basculer(i.dataset.inv); return; }
   if (i) { selInv = selInv === i.dataset.inv ? null : i.dataset.inv; const id = i.dataset.inv; rendre(); for (const b of document.querySelectorAll('aside [data-inv]')) if (b.dataset.inv === id) b.focus({ preventScroll: true }); }
-  else if (v) { const p = selInv && E.invites[selInv]; if (!p) return toast('Choisis d\'abord une personne, puis touche la table.'); if (versTable(p, E.objets[v.dataset.vers])) { selInv = null; rendre(); } }
+  else if (v) { const p = selInv && E.invites[selInv]; if (!p) return ouvrirTable(v.dataset.vers); if (versTable(p, E.objets[v.dataset.vers])) { selInv = null; rendre(); } }
 });
 function basculer(id) { if (lot.has(id)) lot.delete(id); else lot.add(id); rendre(); }
 function versLot(id) {   // seules les personnes qui ont une chaise bougent ; les autres gardent leur place et restent choisies
@@ -672,10 +682,10 @@ $('l-enlever').onclick = () => { const g = [...lot]; changer(() => g.forEach((i)
 $('l-tables').onclick = (e) => { const b = e.target.closest('[data-lot]'); if (b) versLot(b.dataset.lot); };
 $('d-non').onclick = () => { selInv = null; rendre(); }; $('i-famille').onchange = () => rendre();
 $('lacher').onclick = () => { tracer = false; selInv = null; rendre(); };
-for (const m of MODES) $('m-' + m).onclick = () => { mode = m; tracer = false; selObj = selInv = sim = null; q = ''; $('i-q').value = $('j-q').value = ''; zoom = 0; rendre(); };
+for (const m of MODES) $('m-' + m).onclick = () => { mode = m; tracer = false; selObj = selInv = sim = selL = tableVue = null; q = ''; $('i-q').value = $('j-q').value = $('ls-q').value = ''; zoom = 0; rendre(); };
 addEventListener('keydown', (e) => {
   const champ = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
-  if (e.key === 'Escape') { if (drag && drag.pid !== undefined) finir({ pointerId: drag.pid }, true); tracer = false; selInv = selObj = null; rendre(); }
+  if (e.key === 'Escape') { if (drag && drag.pid !== undefined) finir({ pointerId: drag.pid }, true); tracer = false; if (selL) selL = null; else if (tableVue) tableVue = null; else selInv = selObj = null; rendre(); }
   if (champ) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? 'refaire' : 'annuler').click(); }
   if ((e.key === 'Delete' || e.key === 'Backspace') && mode === 'salle' && selObj) { e.preventDefault(); supprObj(); }
@@ -689,6 +699,82 @@ $('z-3d').onclick = () => { v3 = !v3; zoom = 0; tracer = false; rendre(); }; $('
 $('flot').onclick = $('selection').onclick; $('defile').addEventListener('scroll', () => autour(), { passive: true });
 $('mini').addEventListener('pointerdown', (e) => { const r = $('mini').getBoundingClientRect(), d = $('defile'), k = $('sol').getBoundingClientRect().width / E.salle.w; d.scrollLeft = (e.clientX - r.left) / r.width * E.salle.w * k - d.clientWidth / 2; d.scrollTop = (e.clientY - r.top) / r.height * E.salle.h * k - d.clientHeight / 2; });
 const ro = new ResizeObserver(() => { if (!zoom && !drag) rendrePlan(); }); ro.observe($('defile'));
+
+/* ---------- Listes par table et table en grand ----------
+ * L'ordre des noms est l'ordre des chaises : changer l'ordre dans la liste change aussi la chaise sur le plan. */
+let selL = null, tableVue = null;
+const ligne = (p) => `<button class="lt-nom" data-li="${esc(p.id)}" aria-pressed="${p.id === selL}">${esc(p.nom)}</button>${p.a ? '<span class="la" title="Arrivé">✓</span>' : ''}<span class="poignee" data-li="${esc(p.id)}" aria-hidden="true">⠿</span>`;
+function carte(t) {
+  const a = assis(t), nb = a.filter(Boolean).length;
+  return `<div class="lt" data-lt="${esc(t.id)}"><button class="lt-tete ${etatTable(t, nb)}">${esc(t.nom)}<span>${nb}/${+t.n}</span></button><ol>${Array.from({ length: t.n }, (_, i) => {
+    const p = a[i]; return `<li data-ls="${i}" class="${!p ? 'libre' : p.id === selL ? 'choisi' : q && norme(p.nom).includes(q) ? 'trouve' : ''}"><i>${i + 1}</i>${p ? ligne(p) : '<button class="lt-nom">Place libre</button>'}</li>`;
+  }).join('')}</ol></div>`;
+}
+/* Réécrit seulement si le contenu change, et rend le focus au même nom. */
+function poser(b, h) {
+  if (b.vu === h) return; b.vu = h; const f = document.activeElement, id = f && b.contains(f) && f.dataset.li; b.innerHTML = h;
+  if (id) [...b.querySelectorAll('button[data-li]')].find((x) => x.dataset.li === id)?.focus({ preventScroll: true });
+}
+function rendreListes() {
+  if (selL && !E.invites[selL]) selL = null; if (mode !== 'listes') return;
+  const ti = tables(), hors = invites().filter((p) => !estPlace(p)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true })), p = E.invites[selL];
+  $('ls-aide').textContent = p ? `${p.nom} : touche une place, le titre d'une table ou la zone « À placer ».` : 'Glisse un nom vers une autre place ou une autre table. Au doigt, tiens les points à droite du nom, ou touche le nom puis sa nouvelle place. L\'ordre de la liste est l\'ordre des chaises.';
+  $('ls-hors-t').textContent = hors.length ? `À placer (${hors.length})` : invites().length ? 'Tout le monde est placé. Dépose un nom ici pour l\'enlever de sa table.' : 'Aucun inscrit pour le moment.'; $('ls-hors').parentElement.classList.toggle('fini', !hors.length);
+  poser($('ls-hors'), hors.map((x) => `<span class="${x.id === selL ? 'choisi' : q && norme(x.nom).includes(q) ? 'trouve' : ''}">${ligne(x)}</span>`).join(''));
+  poser($('ls-tables'), ti.map(carte).join('') || '<p class="note">Aucune table. Ajoute des tables dans « Dessiner ».</p>');
+}
+function ouvrirTable(id) { tableVue = id; selL = null; rendre(); $('gt-fermer').focus({ preventScroll: true }); }
+function rendreTable() {
+  const d = $('d-table'), t = tableVue && mode !== 'export' && E.objets[tableVue]; if (!t || t.k !== 'table') { tableVue = null; if (d.open) d.close(); return; }
+  const a = assis(t).filter(Boolean), g = chaises(t), xs = g.c.map((c) => c[0]), ys = g.c.map((c) => c[1]), dx = Math.max(...xs.map(Math.abs), (g.r || 60)) + (rond(t) || t.f === 'carree' ? 125 : 62), dy = Math.max(...ys.map(Math.abs), (g.r || 40)) + 80, p = E.invites[selL];
+  $('gt-titre').textContent = `${t.nom} · ${pl(a.length, 'personne')} sur ${t.n}`; $('gt-prec').disabled = $('gt-suiv').disabled = tables().length < 2;
+  $('gt-dessin').setAttribute('viewBox', `${t.x - dx} ${t.y - dy} ${2 * dx} ${2 * dy}`); poser($('gt-dessin'), dessin(1, { seul: t })); poser($('gt-liste'), carte(t));
+  const att = invites().filter((x) => !estPlace(x)).sort((x, y) => x.nom.localeCompare(y.nom, 'fr', { numeric: true })), autres = tables().filter((x) => x.id !== t.id && libres(x).length);
+  poser($('gt-actions'), !peutEcrire() ? '' : p ? `<label>${esc(p.nom)} : envoyer à<select id="gt-vers"><option value="">Choisir une table</option>${autres.map((x) => `<option value="${esc(x.id)}">${esc(x.nom)} (${pl(libres(x).length, 'place')})</option>`).join('')}</select></label>${estPlace(p) ? '<button data-gt="enlever">Enlever de la table</button>' : ''}<button data-gt="non">Annuler le choix</button>`
+    : `${att.length && a.length < t.n ? `<label>Ajouter à cette table<select id="gt-ajout"><option value="">Choisir une personne à placer</option>${att.map((x) => `<option value="${esc(x.id)}">${esc(x.nom)}</option>`).join('')}</select></label>` : ''}<p class="note">Touche un nom pour l'envoyer à une autre table. Glisse-le pour changer de chaise.</p>`);
+  if (!d.open) d.show();
+}
+function sortir(p) { if (!estPlace(p)) return; const n = E.objets[p.t].nom; changer(() => { p.t = null; p.s = 0; }); toast(`${p.nom} n'est plus à ${n}.`); }
+function aTable(p, t) {   // une seule personne, première place libre
+  if (p.t === t.id && estPlace(p)) return; const l = libres(t); if (!l.length) return toast(`${t.nom} est pleine. Dépose le nom sur une personne pour échanger.`);
+  changer(() => { p.t = t.id; p.s = l[0]; }); toast(`${p.nom} est à ${t.nom}.`);
+}
+/* Pose une personne à ce rang de la liste : les suivants se décalent jusqu'à la première place libre. Table pleine : échange. */
+function inserer(p, t, s) {
+  const a = assis(t); if (a[s] && a[s].id === p.id) return; if (!a[s]) { changer(() => { p.t = t.id; p.s = s; }); return toast(`${p.nom} est à ${t.nom}, chaise ${s + 1}.`); }
+  let f = p.t === t.id && estPlace(p) ? p.s : -1;
+  if (f < 0) { for (let i = s + 1; i < t.n && f < 0; i++) if (!a[i]) f = i; for (let i = s - 1; i >= 0 && f < 0; i--) if (!a[i]) f = i; }
+  if (f < 0) return versChaise(p, t, s);
+  changer(() => { const d = f > s ? 1 : -1; for (let i = f; i !== s; i -= d) if (a[i - d]) a[i - d].s = i; p.t = t.id; p.s = s; }); toast(`${p.nom} est à ${t.nom}, chaise ${s + 1}.`);
+}
+const cibleListe = (c) => c && (c.closest('[data-ls]') || c.closest('[data-chaise]') || c.closest('.lt-tete') || c.closest('[data-lt],[data-table]') || c.closest('[data-hors]'));
+function deposerListe(p, el) {
+  const c = cibleListe(el); if (!c) return; const li = c.dataset.ls !== undefined, t = E.objets[(li ? c.closest('[data-lt]').dataset.lt : c.dataset.table || c.closest('[data-lt]')?.dataset.lt) || ''];
+  if (c.dataset.hors !== undefined) return sortir(p); if (!t) return;
+  if (li) inserer(p, t, +c.dataset.ls); else if (c.dataset.chaise !== undefined) versChaise(p, t, +c.dataset.chaise); else aTable(p, t);
+}
+let vise = null, glisse = 0;
+function viser(x, y) {   // montre où le nom va tomber, et fait défiler près des bords
+  const c = x === undefined ? null : cibleListe(document.elementFromPoint(x, y)); if (c !== vise) { vise?.classList.remove('cible'); c?.classList.add('cible'); vise = c; }
+  clearInterval(glisse); glisse = 0; if (x === undefined) return; const b = tableVue ? $('d-table') : $('p-listes'), r = b.getBoundingClientRect(), haut = Math.max(r.top, 0), bas = Math.min(r.bottom, innerHeight), v = y > bas - 50 ? 14 : y < haut + 50 ? -14 : 0;
+  if (v) glisse = setInterval(() => { b.scrollTop += v; if (!tableVue) document.scrollingElement.scrollTop += v; }, 16);
+}
+for (const z of [$('p-listes'), $('d-table')]) {
+  z.addEventListener('pointerdown', (e) => {
+    const c = e.target.closest('[data-li],[data-inv]'); if (!c || e.button || drag || !pret || !peutEcrire() || (e.pointerType !== 'mouse' && !e.target.closest('.poignee'))) return;
+    if (e.pointerType === 'mouse') e.preventDefault(); drag = { type: 'liste', id: c.dataset.li || c.dataset.inv, x: e.clientX, y: e.clientY, pid: e.pointerId, bouge: false };
+  });
+  z.addEventListener('click', (e) => {
+    if (Date.now() - ignorerClic < 250 || !pret) return; const c = e.target.closest('[data-li],[data-inv]'), id = c && (c.dataset.li || c.dataset.inv), p = E.invites[selL], ou = cibleListe(e.target);
+    if (p && id !== p.id && ou) { selL = null; if (peutEcrire()) deposerListe(p, e.target); else changer(() => {}); return rendre(); }
+    if (id) { selL = id === selL ? null : id; return rendre(); }
+    if (ou && z.id === 'p-listes' && ou.dataset.hors === undefined) ouvrirTable(ou.closest('[data-lt]').dataset.lt);
+  });
+}
+$('gt-fermer').onclick = () => { tableVue = selL = null; rendre(); };
+for (const [i, d] of [['prec', -1], ['suiv', 1]]) $('gt-' + i).onclick = () => { const l = tables(), k = l.findIndex((t) => t.id === tableVue); tableVue = l[(k + d + l.length) % l.length].id; rendre(); };
+$('gt-actions').onchange = (e) => { const v = e.target.value; if (!v) return; if (e.target.id === 'gt-vers') { const p = E.invites[selL]; selL = null; if (p && E.objets[v]) aTable(p, E.objets[v]); } else if (E.invites[v] && E.objets[tableVue]) aTable(E.invites[v], E.objets[tableVue]); rendre(); };
+$('gt-actions').onclick = (e) => { const a = e.target.closest('[data-gt]')?.dataset.gt; if (!a) return; const p = E.invites[selL]; selL = null; if (a === 'enlever' && p) sortir(p); rendre(); };
 
 /* ---------- Sorties ---------- */
 async function copier(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch { toast('La copie a été refusée par le navigateur.'); } }
@@ -710,19 +796,21 @@ function feuille() {   // page 1, en dixièmes de millimètre (A4 paysage) ; l'A
     const m = Math.min(5, Math.floor(w / 100)); s += `<path d="M${2870 - m * 100 * k} 1975v30h${m * 100 * k}v-30" fill="none" stroke="#14251d" stroke-width="5"/><text ${B} x="2870" y="1955" text-anchor="end" font-size="38" fill="#14251d">${m} mètres</text>`; }
   return s;
 }
-function feuillesListes() {   // une liste par table, sur trois colonnes, avec autant de pages que nécessaire
-  const lignes = [], ran = (p, n) => ({ n, t: p.nom, a: p.a });
-  for (const t of tables()) { lignes.push({ tete: t.nom, d: `${assis(t).filter(Boolean).length}/${t.n}` }); assis(t).forEach((p, i) => { if (p) lignes.push(ran(p, i + 1)); }); }
-  const att = invites().filter((p) => !estPlace(p)); if (att.length) { lignes.push({ tete: 'À placer', d: String(att.length) }); att.forEach((p) => lignes.push(ran(p, ''))); }
-  const pages = []; let s = '', col = 0, y = 260, tete = ''; const debut = () => { s = `<rect width="2970" height="2100" fill="#fff"/><text ${B} x="100" y="150" font-size="70" font-weight="700" fill="#0f6b43">Liste par table</text>`; col = 0; y = 260; };
-  const suivante = () => { if (++col > 2) { pages.push(s); debut(); } y = 260; };
-  const titre = (t, d) => { const x = 100 + col * 940; s += `<rect x="${x}" y="${y}" width="880" height="64" rx="10" fill="#e4f3ea"/><text ${B} x="${x + 20}" y="${y + 46}" font-size="42" font-weight="700" fill="#0f6b43">${esc(t)}</text><text ${B} x="${x + 860}" y="${y + 46}" text-anchor="end" font-size="40" fill="#0f6b43">${esc(d)}</text>`; y += 74; };
-  debut();
-  for (const l of lignes) {
-    if (l.tete) { tete = l.tete; if (y > 260) y += 24; if (y > 1840) suivante(); titre(l.tete, l.d); continue; }
-    if (y > 1980) { suivante(); titre(tete + ' (suite)', ''); }
-    const x = 100 + col * 940, t = l.t.length > 38 ? l.t.slice(0, 37) + '…' : l.t;
-    s += `<rect x="${x + 10}" y="${y + 8}" width="36" height="36" fill="${opt('arr') && l.a ? '#0f6b43' : '#fff'}" stroke="#8fa198" stroke-width="4"/><text ${B} x="${x + 64}" y="${y + 40}" font-size="36" fill="#55645c">${l.n}</text><text ${B} x="${x + 116}" y="${y + 40}" font-size="38" fill="#14251d">${esc(t)}</text>`; y += 56;
+function feuillesListes() {   // paysage, trois tables par ligne, une ligne par chaise, autant de pages que nécessaire
+  const cartes = [], MAX = 30, L = 923, RH = 56, TH = 72;
+  const ajoute = (nom, d, l) => { for (let i = 0; i < Math.max(1, l.length); i += MAX) cartes.push({ nom: i ? nom + ' (suite)' : nom, d, l: l.slice(i, i + MAX), i }); };
+  for (const t of tables()) { const a = assis(t); ajoute(t.nom, `${a.filter(Boolean).length}/${t.n}`, Array.from({ length: t.n }, (_, i) => a[i] || null)); }
+  const att = invites().filter((p) => !estPlace(p)); if (att.length) ajoute('À placer', String(att.length), att);
+  const tete = `<rect width="2970" height="2100" fill="#fff"/><text ${B} x="100" y="130" font-size="62" font-weight="700" fill="#0f6b43">Liste par table</text><text ${B} x="2869" y="130" text-anchor="end" font-size="38" fill="#55645c">${esc([infos.titre, infos.date].filter(Boolean).join(' · ').slice(0, 90))}</text>`;
+  const pages = []; let s = tete, y = 180;
+  for (let k = 0; k < cartes.length; k += 3) {
+    const r = cartes.slice(k, k + 3), n = Math.max(...r.map((c) => c.l.length), 1), h = TH + n * RH; if (y + h > 2060 && y > 180) { pages.push(s); s = tete; y = 180; }
+    r.forEach((c, j2) => {
+      const x = 100 + j2 * L; s += `<rect x="${x}" y="${y}" width="${L}" height="${h}" fill="#fff" stroke="#14251d" stroke-width="6"/><rect x="${x + 3}" y="${y + 3}" width="${L - 6}" height="${TH - 6}" fill="#e4f3ea"/><path d="M${x} ${y + TH}h${L}" stroke="#14251d" stroke-width="6"/><text ${B} x="${x + 24}" y="${y + 50}" font-size="42" font-weight="700" fill="#0f6b43">${esc(c.nom)}</text><text ${B} x="${x + L - 24}" y="${y + 50}" text-anchor="end" font-size="38" fill="#0f6b43">${esc(c.d)}</text>`;
+      c.l.forEach((p, i) => { const v = y + TH + i * RH; if (i) s += `<path d="M${x} ${v}h${L}" stroke="#87958d" stroke-width="3"/>`; s += `<text ${B} x="${x + 70}" y="${v + 40}" text-anchor="end" font-size="32" fill="#55645c">${c.i + i + 1}</text>`; if (p) s += `<text ${B} x="${x + 94}" y="${v + 41}" font-size="37" fill="#14251d">${esc(coupe(p.nom, 38))}</text>${opt('arr') && p.a ? `<path d="M${x + L - 60} ${v + 28}l12 13 22-25" fill="none" stroke="#0f6b43" stroke-width="7"/>` : ''}`; });
+      if (c.l.length < n) s += `<path d="M${x} ${y + TH + c.l.length * RH}h${L}" stroke="#87958d" stroke-width="3"/>`;
+    });
+    y += h + 30;
   }
   pages.push(s); return pages;
 }
@@ -748,9 +836,9 @@ function csv() {
   const l = invites().map((p) => { const ok = estPlace(p); return [p.nom, ok ? E.objets[p.t].nom : 'Non placé', ok ? p.s + 1 : '', p.cat, p.a ? 'Arrivé' : '']; }).sort((a, b) => String(a[1]).localeCompare(b[1], 'fr', { numeric: true }) || a[2] - b[2]);
   return '\ufeff' + [['Nom', 'Table', 'Chaise', 'Catégorie', 'Arrivée'], ...l].map((r) => r.map(cel).join(';')).join('\r\n');
 }
-const fichiers = { pdf: async () => ['plan-de-salle.pdf', await pdf([feuille(), ...(opt('noms') && !pub() ? feuillesListes() : [])], $('e-format').value === 'A3')], image: async () => ['plan-de-salle.png', await enBlob(await peindre(feuille(), 2700), 'image/png')], csv: async () => ['liste-par-table.csv', csv()] };
+const fichiers = { listes: async () => ['listes-par-table.pdf', await pdf(feuillesListes(), $('e-format').value === 'A3')], pdf: async () => ['plan-de-salle.pdf', await pdf([feuille(), ...(opt('noms') && !pub() ? feuillesListes() : [])], $('e-format').value === 'A3')], image: async () => ['plan-de-salle.png', await enBlob(await peindre(feuille(), 2700), 'image/png')], csv: async () => ['liste-par-table.csv', csv()] };
 $('p-export').addEventListener('input', () => { for (const k of ['noms', 'nums', 'arr']) $('e-' + k).disabled = pub(); $('x-pdf').textContent = pub() ? 'PDF : plan à afficher' : 'PDF : plan et liste par table'; rendrePlan(); });
-for (const k of ['pdf', 'image', 'csv']) $('x-' + k).onclick = async (e) => {
+for (const k of ['pdf', 'image', 'csv', 'listes']) $('x-' + k).onclick = async (e) => {
   const b = e.currentTarget; b.disabled = true;
   try { const [nom, data] = await fichiers[k](), u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast('Fichier prêt.'); }
   catch { toast('Le fichier n\'a pas pu être créé sur cet appareil. Essaie sur un ordinateur.'); }

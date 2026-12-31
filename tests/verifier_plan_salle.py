@@ -160,6 +160,41 @@ with sync_playwright() as p:
     g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(2500); t = plan()["plan"]["objets"][tid]
     verifier("même table sur deux appareils : tout est gardé", t["x"] == 777 and t["nom"] == "Bar" and t.get("pos") == [[90, 10], [-80, 20]] and t.get("L") == 65, t)
 
+    # Listes par table : glisser, changer l'ordre, échanger, enlever ; table en grand
+    lieu = lambda: plan()["plan"]["places"]
+    g.click("#m-salle"); g.select_option("#mo-type", "rect"); g.fill("#mo-places", "24"); g.click("#mo-creer"); g.click("#m-invites"); g.click("#i-vider"); g.wait_for_timeout(1200); g.click("#m-listes")
+    ts = g.evaluate("[...document.querySelectorAll('#ls-tables .lt')].map(x => x.dataset.lt)"); ordre = lambda t: [k for k, v in sorted(lieu().items(), key=lambda x: x[1][1]) if v[0] == t]
+    verifier("listes : trois tables par ligne", len(ts) == 3 and len({round(g.locator(f"#ls-tables [data-lt='{t}']").bounding_box()["y"]) for t in ts}) == 1 and not g.is_visible("#sol"), ts)
+
+    def glisser(nom, cible, doigt=False):
+        a, b = g.locator(nom).first.bounding_box(), g.locator(cible).first.bounding_box(); g.mouse.move(a["x"] + 20, a["y"] + a["height"] / 2); g.mouse.down(); g.mouse.move(b["x"] + 60, b["y"] + b["height"] / 2, steps=8); g.mouse.up(); g.wait_for_timeout(1000)
+    nom = lambda k: f"#p-listes button[data-li='{k}']"; rg = lambda t, i: f"#ls-tables [data-lt='{t}'] [data-ls='{i}']"
+    A = [f"PAR-AAAA01/{i}" for i in range(4)]
+    for i in range(4):
+        glisser(nom(A[i]), f"#ls-tables [data-lt='{ts[0]}'] .lt-tete")
+    verifier("listes : noms glissés sur une table, un par un", ordre(ts[0]) == A, lieu())
+    glisser(nom(A[3]), rg(ts[0], 0))
+    verifier("listes : ordre changé, les autres se décalent", ordre(ts[0]) == [A[3], A[0], A[1], A[2]] and [lieu()[k][1] for k in ordre(ts[0])] == [0, 1, 2, 3], lieu())
+    glisser(nom("PAR-AAAA02/0"), rg(ts[0], 1))
+    verifier("listes : venu d'ailleurs, personne n'est perdu", ordre(ts[0]) == [A[3], "PAR-AAAA02/0", A[0], A[1], A[2]], lieu())
+    glisser(nom(A[0]), rg(ts[1], 5)); verifier("listes : place libre précise", lieu()[A[0]] == [ts[1], 5], lieu())
+    glisser(nom(A[1]), "#ls-hors-t"); verifier("listes : enlevé de sa table", A[1] not in lieu(), lieu())
+    g.click(nom(A[1])); g.click(rg(ts[2], 2) + " button"); g.wait_for_timeout(1000); verifier("listes : toucher le nom puis la place", lieu().get(A[1]) == [ts[2], 2], lieu())
+    g.click("#annuler"); g.wait_for_timeout(1000); verifier("listes : annuler", A[1] not in lieu(), lieu())
+    # Table pleine : échange, jamais de perte
+    g.click("#m-salle"); g.locator(f"#sol g[data-table='{ts[1]}']:not([data-chaise]) text").first.click(); g.fill("#o-n", "1"); g.press("#o-n", "Tab"); g.wait_for_timeout(1000); g.click("#m-listes"); av = lieu(); glisser(nom(A[2]), rg(ts[1], 0)); ap = lieu()
+    verifier("listes : table pleine, échange", av[A[0]] == [ts[1], 0] and ap[A[2]] == av[A[0]] and ap[A[0]] == av[A[2]] and len(ap) == len(av), [av, ap])
+    # Table en grand
+    g.click("#m-invites"); g.locator(f"#sol g[data-table='{ts[0]}']:not([data-chaise]) text").first.click(); g.wait_for_timeout(200); n0 = len(ordre(ts[0]))
+    verifier("table en grand au toucher", g.is_visible("#d-table") and f"{n0} personnes sur 8" in g.inner_text("#gt-titre") and "Awa" in g.inner_html("#gt-dessin") and g.evaluate("window.PIEGE") is None, g.inner_text("#gt-titre"))
+    g.select_option("#gt-ajout", A[1]); g.wait_for_timeout(1000); verifier("table en grand : ajouter une personne", lieu().get(A[1], [0])[0] == ts[0], lieu())
+    g.click(f"#gt-liste button[data-li='{A[1]}']"); g.select_option("#gt-vers", ts[2]); g.wait_for_timeout(1000); verifier("table en grand : envoyer à une autre table", lieu()[A[1]][0] == ts[2], lieu())
+    g.click("#gt-suiv"); verifier("table en grand : table suivante", "1 personne sur 1" in g.inner_text("#gt-titre"), g.inner_text("#gt-titre")); g.keyboard.press("Escape"); verifier("table en grand : fermée", not g.is_visible("#d-table"))
+    g.click("#m-listes")
+    with g.expect_download() as t:
+        g.click("#x-listes")
+    verifier("PDF des listes", t.value.suggested_filename == "listes-par-table.pdf")
+
     # Plan abîmé ou piégé dans la base : nettoyé avant affichage
     g.evaluate("""(ev) => { const d = {}; d[ev] = { version: 50, plan: { salle: { w: '"><script>', h: null }, objets: { t1: { k: 'table', n: '9e9', x: '"/><image href=x onerror=window.PIEGE=1>', y: 5, f: 'zz', nom: '<b>T</b>' }, 'a"b': { k: 'zone' }, z: 5, m: { k: 'autre' } }, places: { 'PAR-AAAA01/0': ['t1', 0], 'PAR-AAAA01/1': ['t1', 0], 'X/0': ['t1', 1] }, ajouts: null, cats: 4 } }; localStorage.setItem('odc_demo_plans', JSON.stringify(d)); }""", ev)
     g.close(); g = ouvrir("plan-salle.html#" + ev)
@@ -168,7 +203,7 @@ with sync_playwright() as p:
         g.click("#m-export"); g.click("#x-pdf")
     verifier("PDF téléchargé", t.value.suggested_filename == "plan-de-salle.pdf")
     g.set_viewport_size({"width": 390, "height": 780})
-    for m in ("salle", "invites", "jour", "export"):
+    for m in ("salle", "invites", "listes", "jour", "export"):
         g.click("#m-" + m); g.wait_for_timeout(100)
         verifier(f"téléphone, {m} : pas de débordement", g.evaluate("document.documentElement.scrollWidth") <= 390)
     verifier("aucune erreur JavaScript", not erreurs, erreurs[:2])
