@@ -1,0 +1,124 @@
+"""Plan de salle (plan-salle.html) en mode démonstration : placement, enregistrement, conflit, arrivées, droits.
+
+Usage : python -m http.server 8765 &  puis  python tests/verifier_plan_salle.py
+"""
+import json
+import re
+import sys
+from playwright.sync_api import sync_playwright
+
+URL = "http://localhost:8765/"
+echecs = []
+
+
+def verifier(nom, ok, detail=""):
+    print(("ok  " if ok else "KO  ") + nom + ("" if ok else f" ({detail})"))
+    if not ok:
+        echecs.append(nom)
+
+
+def config_demo(route):
+    r = route.fetch(); route.fulfill(response=r, body=re.sub(r"supabaseUrl:\s*'[^']*'", "supabaseUrl: '', demo: true", r.text()))
+
+
+BASE = "JSON.parse(localStorage.getItem('odc_demo_v1'))"
+
+with sync_playwright() as p:
+    nav = p.chromium.launch(); ctx = nav.new_context(viewport={"width": 1280, "height": 800}, service_workers="block"); erreurs = []
+    ctx.route("**/js/config.js*", config_demo)
+
+    def ouvrir(adresse):
+        g = ctx.new_page(); g.on("pageerror", lambda e: erreurs.append(str(e))); g.goto(URL + adresse); g.wait_for_timeout(1200); return g
+
+    g = ouvrir("")
+    if g.evaluate("window.ODC_CONFIG.supabaseUrl") != "" or g.evaluate("window.ODC_DATA.creer().mode") != "demo":
+        sys.exit("ÉCHEC : le test n'est pas en mode démonstration (il toucherait la vraie base).")
+    g.evaluate("async () => { const d = window.ODC_DATA.creer(); await d.connexionEquipe('demo@exemple.be', 'odyssee2027'); }"); g.evaluate("() => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = false; localStorage.setItem('odc_demo_v1', JSON.stringify(d)); }")
+    ev = g.evaluate(f"{BASE}.evenements.find(e => e.slug === 'cmci-nouvel-an-2027').id")
+    g.close(); g = ouvrir("plan-salle.html#" + ev)
+    verifier("sans connexion : page refusée", g.is_visible("#refus") and not g.is_visible("main"))
+    # Trois inscriptions : une famille, un nom piégé, une annulée
+    g.evaluate("""(ev) => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')); d.staff = true; d.participations = d.participations.filter(x => x.evenement_id !== ev);
+      const b = (ref, prenom, nom, n, x) => d.participations.push({ id: ref, reference: ref, evenement_id: ev, prenom, nom, telephone: '+32470112233', email: 'a@exemple.be', personnes: n, statut: 'inscrit', created_at: '2026-12-0' + (d.participations.length % 9 + 1) + 'T10:00:00Z', ...x });
+      b('PAR-AAAA01', 'Awa', 'Test', 4, {}); b('PAR-AAAA02', '<img src=x onerror=window.PIEGE=1>', 'X', 1, {}); b('PAR-AAAA03', 'Parti', 'Annule', 2, { statut: 'annule' }); localStorage.setItem('odc_demo_v1', JSON.stringify(d)); }""", ev)
+    g.close(); o = ouvrir("#event/cmci-nouvel-an-2027/organisateur"); lien = o.get_attribute("a[href^='plan-salle.html']", "href")
+    verifier("lien dans l'espace organisateur", lien == "plan-salle.html#" + ev, lien); o.close()
+
+    g = ouvrir(lien or "plan-salle.html#" + ev)
+    plan = lambda: g.evaluate("(ev) => (JSON.parse(localStorage.getItem('odc_demo_plans')) || {})[ev] || null", ev)
+    bilan = lambda: g.inner_text("#bilan").replace("\n", " ")
+    verifier("inscrits chargés, annulés exclus", "5 invités" in bilan(), bilan())
+    verifier("titre de l'événement", "Nouvel An" in g.inner_text("#ev-titre"))
+    g.fill("#g-tables", "2"); g.fill("#g-chaises", "4"); g.click("#g-ajouter"); g.click("#m-invites"); g.click("#i-auto"); g.wait_for_timeout(1300)
+    e = plan(); places = e["plan"]["places"]
+    verifier("placement enregistré, famille ensemble", len(places) == 5 and len({v[0] for k, v in places.items() if k.startswith("PAR-AAAA01")}) == 1, e)
+    brut = json.dumps(e)
+    verifier("ni nom ni coordonnées dans le plan", not any(x in brut for x in ("Awa", "32470", "exemple.be", "img")))
+    verifier("nom piégé affiché comme du texte", g.evaluate("window.PIEGE") is None and g.locator("#i-liste img").count() == 0)
+    g.fill("#i-nom", "Sans Billet"); g.press("#i-nom", "Enter"); g.wait_for_timeout(1200)
+    verifier("personne sans billet ajoutée", "6 invités" in bilan() and len(plan()["plan"]["ajouts"]) == 1)
+    g.click("#d-non"); g.reload(); g.wait_for_timeout(1200)
+    verifier("plan retrouvé après rechargement", "6 invités" in bilan() and "5 placés" in bilan(), bilan())
+
+    # Arrivées : depuis le plan, puis depuis le scan
+    g.click("#m-jour"); g.locator("[data-arr='PAR-AAAA01/0']").click(); g.wait_for_timeout(500)
+    ar = lambda ref: g.evaluate(f"(r) => {BASE}.participations.find(x => x.reference === r).arrivee_le || null", ref)
+    verifier("« Arrivé » fait entrer toute l'inscription", ar("PAR-AAAA01") and "4 sur 6" in g.inner_text("#j-titre"), g.inner_text("#j-titre"))
+    g.locator("[data-arr='PAR-AAAA01/0']").click(); g.wait_for_timeout(300)
+    verifier("annuler une arrivée demande deux touches", bool(ar("PAR-AAAA01")))
+    autre = ouvrir("plan-salle.html#" + ev)
+    autre.evaluate("(ev) => window.ODC_DATA.creer().orgMarquerEntree(ev, 'PAR-AAAA02', true)", ev)
+    # la page garde sa propre copie de la base de démonstration : on la recharge pour lire l'entrée scannée
+    g.reload(); g.wait_for_timeout(1200); g.click("#m-jour")
+    verifier("entrée scannée visible", "5 sur 6" in g.inner_text("#j-titre"), g.inner_text("#j-titre"))
+
+    # Conflit : un autre appareil a enregistré entre-temps
+    v = plan()["version"]
+    autre.close()
+    c = ouvrir("plan-salle.html#" + ev); c.click("#m-salle"); c.locator("#barre >> text=Scène").click(); c.wait_for_timeout(1300); apres = plan()
+    verifier("second appareil : version suivante", apres["version"] == v + 1, apres["version"]); c.close()
+    g.click("#m-salle"); g.fill("#s-l", "20"); g.press("#s-l", "Tab"); g.wait_for_timeout(1500)
+    fin = plan(); noms = [x.get("nom") for x in fin["plan"]["objets"].values()]
+    verifier("conflit : les deux changements sont gardés", "Scène" in noms and fin["plan"]["salle"]["w"] == 2000 and len(fin["plan"]["places"]) == 5, fin)
+
+    # Réponse perdue ou réseau coupé : la copie locale repart du point commun et rien ne disparaît
+    PERDU = """([ev, avance]) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')), base = JSON.parse(JSON.stringify(l[ev].plan)), moi = JSON.parse(JSON.stringify(base));
+      moi.objets.zz1 = { id: 'zz1', k: 'zone', nom: 'Buffet', x: 300, y: 300, w: 200, h: 90, o: 90 }; const v = l[ev].version;
+      if (avance === 'recu') l[ev] = { version: v + 1, plan: moi };
+      if (avance === 'autre') { const eux = JSON.parse(JSON.stringify(base)); eux.objets.zz2 = { id: 'zz2', k: 'zone', nom: 'Vestiaire', x: 600, y: 300, w: 200, h: 90, o: 91 }; l[ev] = { version: v + 1, plan: eux }; }
+      localStorage.setItem('odc_demo_plans', JSON.stringify(l)); localStorage.setItem('odc_plan_salle_' + ev, JSON.stringify({ version: v, base, plan: moi })); }"""
+    noms = lambda: [x.get("nom") for x in plan()["plan"]["objets"].values()]
+    g.goto("about:blank"); g.goto(URL + "robots.txt"); g.evaluate(PERDU, [ev, "recu"]); v = plan()["version"]
+    g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(2200)
+    verifier("réponse perdue : plan intact, rien en double", noms().count("Buffet") == 1 and "Scène" in noms() and plan()["version"] == v and g.evaluate("(ev) => localStorage.getItem('odc_plan_salle_' + ev)", ev) is None, noms())
+    g.goto(URL + "robots.txt"); g.evaluate("(ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')); delete l[ev].plan.objets.zz1; localStorage.setItem('odc_demo_plans', JSON.stringify(l)); }", ev); g.evaluate(PERDU, [ev, "autre"])
+    g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(2200)
+    verifier("retour du réseau après un autre appareil : tout est réuni", {"Buffet", "Vestiaire", "Scène"} <= set(noms()) and len(plan()["plan"]["places"]) == 5, noms())
+
+    # Suppressions : chacun a supprimé un élément différent et vidé une chaise ; rien ne doit revenir, même après deux conflits de suite
+    g.goto(URL + "robots.txt")
+    g.evaluate("""(ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')), c = (x) => JSON.parse(JSON.stringify(x)), base = c(l[ev].plan), moi = c(base), eux = c(base), v = l[ev].version, sup = (p, n) => { for (const k in p.objets) if (p.objets[k].nom === n) delete p.objets[k]; };
+      sup(moi, 'Buffet'); delete moi.places['PAR-AAAA02/0']; sup(eux, 'Vestiaire'); delete eux.places['PAR-AAAA01/3'];
+      l[ev] = { version: v + 1, plan: eux }; localStorage.setItem('odc_demo_plans', JSON.stringify(l)); localStorage.setItem('odc_plan_salle_' + ev, JSON.stringify({ version: v, base, plan: moi })); }""", ev)
+    g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(300)
+    g.evaluate("""(ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')); l[ev].version++; l[ev].plan.salle.h = 1200; localStorage.setItem('odc_demo_plans', JSON.stringify(l)); }""", ev)   # second conflit avant l'envoi
+    g.wait_for_timeout(3000); f = plan()["plan"]
+    verifier("suppressions des deux côtés respectées, deux conflits de suite", "Buffet" not in noms() and "Vestiaire" not in noms() and "Scène" in noms() and f["salle"]["h"] == 1200
+             and sorted(f["places"]) == ["PAR-AAAA01/0", "PAR-AAAA01/1", "PAR-AAAA01/2"] , [noms(), sorted(f["places"]), f["salle"]])
+
+    # Plan abîmé ou piégé dans la base : nettoyé avant affichage
+    g.evaluate("""(ev) => { const d = {}; d[ev] = { version: 50, plan: { salle: { w: '"><script>', h: null }, objets: { t1: { k: 'table', n: '9e9', x: '"/><image href=x onerror=window.PIEGE=1>', y: 5, f: 'zz', nom: '<b>T</b>' }, 'a"b': { k: 'zone' }, z: 5, m: { k: 'autre' } }, places: { 'PAR-AAAA01/0': ['t1', 0], 'PAR-AAAA01/1': ['t1', 0], 'X/0': ['t1', 1] }, ajouts: null, cats: 4 } }; localStorage.setItem('odc_demo_plans', JSON.stringify(d)); }""", ev)
+    g.close(); g = ouvrir("plan-salle.html#" + ev)
+    verifier("plan abîmé : nettoyé, sans erreur", "24 chaises sur 1 table" in bilan() and "1 placé" in bilan() and g.evaluate("window.PIEGE") is None and g.locator("#sol image, #sol b").count() == 0, bilan())
+    with g.expect_download() as t:
+        g.click("#m-export"); g.click("#x-pdf")
+    verifier("PDF téléchargé", t.value.suggested_filename == "plan-de-salle.pdf")
+    g.set_viewport_size({"width": 390, "height": 780})
+    for m in ("salle", "invites", "jour", "export"):
+        g.click("#m-" + m); g.wait_for_timeout(100)
+        verifier(f"téléphone, {m} : pas de débordement", g.evaluate("document.documentElement.scrollWidth") <= 390)
+    verifier("aucune erreur JavaScript", not erreurs, erreurs[:2])
+    nav.close()
+
+if echecs:
+    sys.exit("ÉCHECS : " + " ; ".join(echecs))

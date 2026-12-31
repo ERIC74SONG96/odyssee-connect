@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (épinglé, audit S5)
       - name: Garder seulement les fichiers de l'appli
-        run: mkdir _site && cp -r index.html manifest.webmanifest sw.js css js images icons fonts parcours outils _site/
+        run: mkdir _site && cp -r index.html plan-salle.html manifest.webmanifest sw.js css js images icons fonts parcours outils _site/
       - uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4 (épinglé, audit S5)
         with:
           branch: gh-pages
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (épinglé, audit S5)
       - name: Garder seulement les fichiers de l'appli
         if: github.event.action != 'closed'
-        run: mkdir _site && cp -r index.html manifest.webmanifest sw.js css js images icons fonts parcours outils _site/
+        run: mkdir _site && cp -r index.html plan-salle.html manifest.webmanifest sw.js css js images icons fonts parcours outils _site/
       - uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1 (épinglé, audit S5)
         with:
           source-dir: _site

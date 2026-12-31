@@ -243,6 +243,7 @@ window.ODC_ORGANISATEUR = function (x) {
       </div>` : ''}
       <div class="pile" style="gap:8px">
         <a class="btn" href="${lienOnglet(e, 'pointage')}">Accueil des invités (scanner les pass)</a>
+        ${enLigne(t) ? '' : `<a class="btn contour" href="plan-salle.html#${encodeURIComponent(e.id)}">Plan de salle (tables, chaises, placement)</a>`}
         ${peutEcrire() ? `<a class="btn contour" href="https://odyris.odyssee-env.com/" target="_blank" rel="noopener">Ouvrir Odyris (accueil en direct, équipe, inscrits)</a>
         <span class="note">Odyris s'ouvre dans un nouvel onglet ; connectez-vous avec le même e-mail et le même mot de passe.</span>` : ''}
         <a class="btn contour" href="${lienOnglet(e)}">Voir la page publique</a>
