@@ -134,6 +134,10 @@ with sync_playwright() as p:
     g.click("#z-3d"); g.wait_for_timeout(200); g.click("#z-3d")
     g.select_option("#mo-type", "u"); g.fill("#mo-places", "200"); g.click("#mo-creer"); g.wait_for_timeout(1100)
     verifier("modèle en U : limite annoncée", "180 places" in g.inner_text("#toast") and g.input_value("#mo-places") == "180", g.inner_text("#toast"))
+    exact = []
+    for k in (2, 5, 178, 179):
+        g.fill("#mo-places", str(k)); g.click("#mo-creer"); g.wait_for_timeout(1100); exact.append(sum(x["n"] for x in plan()["plan"]["objets"].values() if x["k"] == "table"))
+    verifier("modèle en U : nombre exact de chaises", exact == [2, 5, 178, 179], exact)
     # Modèle posé sur des personnes déjà placées : elles sont rassises ; trop petit : le nombre est annoncé
     lieu = lambda: plan()["plan"]["places"]
     g.select_option("#mo-type", "rect"); g.fill("#mo-places", "16"); g.click("#mo-creer"); g.click("#m-invites"); g.click("#i-auto"); g.wait_for_timeout(1200); total = len(lieu())

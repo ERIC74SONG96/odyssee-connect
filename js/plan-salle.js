@@ -424,7 +424,7 @@ function modele(type, places) {
     const col = Math.max(1, Math.floor((w - 100) / 250)); paquets(places, 3).forEach((n, i) => pose(w * (i % col + .5) / col, Math.min(300, h * .3) + Math.floor(i / col) * 170, { n, L: 200, l: 60, pos: bord(n, 200, 62) }));
   }
   if (type === 'u') {   // trois côtés, chaises à l'extérieur
-    const cote = Math.min(MAX_CH, Math.floor(places / 3)), haut = Math.min(MAX_CH, places - 2 * cote), LH = Math.max(160, haut * 65), LC = Math.max(80, cote * 65), y0 = Math.max(110, (h - LC) / 2 - 40);
+    const cote = places > 2 ? Math.min(MAX_CH, Math.round(places / 3)) : 0, haut = Math.min(MAX_CH, places - 2 * cote), LH = Math.max(160, haut * 65), LC = Math.max(80, cote * 65), y0 = Math.max(110, (h - LC) / 2 - 40);
     pose(w / 2, y0, { n: haut, L: LH, l: 70, pos: bord(haut, LH, -67) });
     if (cote) { pose(w / 2 - LH / 2 + 35, y0 + 35 + LC / 2, { n: cote, L: LC, l: 70, a: 90, pos: bord(cote, LC, 67) }); pose(w / 2 + LH / 2 - 35, y0 + 35 + LC / 2, { n: cote, L: LC, l: 70, a: 90, pos: bord(cote, LC, -67) }); if (y0 + LC > h || LH + 130 > w) serre++; }
   }
