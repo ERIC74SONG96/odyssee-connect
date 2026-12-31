@@ -122,6 +122,8 @@ function decaler(l, dx, dy) { for (const o of l) { o.x += dx; o.y += dy; if (o.k
 /* Deux salles ne se recouvrent jamais : celle qu'on pose est poussée au plus court, sinon à droite de tout. */
 function degager(e, dedans) {
   const autres = salles().filter((r) => r.id !== e.id), x0 = e.x, y0 = e.y, gene = () => { const r = rectE(e); return autres.find((b) => r.x < b.x + b.w - .5 && b.x < r.x + r.w - .5 && r.y < b.y + b.h - .5 && b.y < r.y + r.h - .5); };
+  const r0 = rectE(e), ecart = (b) => [b.x > r0.x + r0.w ? b.x - r0.x - r0.w : Math.min(0, b.x + b.w - r0.x), b.y > r0.y + r0.h ? b.y - r0.y - r0.h : Math.min(0, b.y + b.h - r0.y)];   // 10 m au plus de la salle la plus proche
+  const [vx, vy] = autres.map(ecart).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0]; e.x += Math.sign(vx) * Math.max(0, Math.abs(vx) - 1000); e.y += Math.sign(vy) * Math.max(0, Math.abs(vy) - 1000);
   for (let i = 0, b; i < 12 && (b = gene()); i++) { const r = rectE(e), d = [[b.x - r.w - r.x, 0], [b.x + b.w - r.x, 0], [0, b.y - r.h - r.y], [0, b.y + b.h - r.y]].sort((p, s) => Math.abs(p[0] + p[1]) - Math.abs(s[0] + s[1]))[0]; e.x += d[0]; e.y += d[1]; }
   if (gene()) { e.x = Math.max(...autres.map((b) => b.x + b.w)) + e.w / 2; e.y = e.h / 2; }
   decaler(dedans, e.x - x0, e.y - y0);
@@ -307,7 +309,7 @@ const dims = () => { if (mode === 'export') return [2970, 2100]; if (!en3d()) { 
 const ajuste = () => { const d = $('defile'), [w, h] = dims(); return Math.min((d.clientWidth - 32) / w, (d.clientHeight - 32) / h); };
 function rendrePlan() {
   const vrai = E; if (sim) E = sim;   // pendant une simulation, le plan montre le résultat proposé sans rien enregistrer
-  const z = zoom || borne(ajuste(), .08, 2), v = $('sol'), [w, h] = dims();
+  const z = zoom || borne(ajuste(), .01, 2), v = $('sol'), [w, h] = dims();
   const c0 = mode === 'export' || en3d() ? { x: 0, y: 0 } : cadre(); v.setAttribute('viewBox', `${c0.x} ${c0.y} ${w} ${h}`); v.setAttribute('width', w * z); v.setAttribute('height', h * z);
   v.classList.toggle('mur', tracer); v.innerHTML = mode === 'export' ? feuille() : en3d() ? dessin3d() : dessin(z); E = vrai;
   const b = $('z-3d'); b.hidden = mode === 'export'; b.setAttribute('aria-pressed', v3); $('z-tour').hidden = !en3d(); $('z-grille').hidden = mode === 'export'; $('z-grille').setAttribute('aria-pressed', grille);
@@ -742,7 +744,7 @@ addEventListener('keydown', (e) => {
   if (f && mode === 'salle' && selObj) { e.preventDefault(); changer(() => { const o = E.objets[selObj], l = estEspace(o) ? contenu(o) : []; decaler([o, ...l], ...f); if (estEspace(o)) degager(o, l); dansSalle(o); }); }
 });
 function zoomer(k) {   // garde le centre de la vue
-  const d = $('defile'), z = zoom || ajuste(), n = borne(z * k, .08, 3), cx = (d.scrollLeft + d.clientWidth / 2) / z, cy = (d.scrollTop + d.clientHeight / 2) / z; zoom = n; rendrePlan(); d.scrollLeft = cx * n - d.clientWidth / 2; d.scrollTop = cy * n - d.clientHeight / 2; }
+  const d = $('defile'), z = zoom || ajuste(), n = borne(z * k, Math.min(.08, ajuste()), 3), cx = (d.scrollLeft + d.clientWidth / 2) / z, cy = (d.scrollTop + d.clientHeight / 2) / z; zoom = n; rendrePlan(); d.scrollLeft = cx * n - d.clientWidth / 2; d.scrollTop = cy * n - d.clientHeight / 2; }
 $('z-plus').onclick = () => zoomer(1.3); $('z-moins').onclick = () => zoomer(1 / 1.3); $('z-tout').onclick = () => { zoom = 0; rendrePlan(); };
 $('z-3d').onclick = () => { v3 = !v3; zoom = 0; tracer = false; rendre(); }; $('z-tour').onclick = () => { tour = (tour + 1) % 4; rendrePlan(); }; $('z-grille').onclick = () => { grille = !grille; rendrePlan(); };
 $('flot').onclick = $('selection').onclick; $('defile').addEventListener('scroll', () => autour(), { passive: true });
