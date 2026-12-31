@@ -275,10 +275,19 @@
       viderResultats: () => rpc('vider_resultats'),
       // Plateforme
       evenements: async () => (await rpc('evenements_publics')) || [],
-      espace: (slug) => rpc('espace_public', { p_slug: slug }),
+      espace: (slug) => rpc('espace_public', { p_slug: slug, p_code: (window.ODC_CODES_INVITATION || {})[slug] || null }),
+      // Événement privé ouvert par son lien d'invitation (060) : null si le code n'est pas (ou plus) valable.
+      evenementInvitation: async (code) => { const r = await rpc('evenement_invitation', { p_code: code }); return (Array.isArray(r) ? r[0] : r) || null; },
+      declarerContribution: (p) => rpc('declarer_contribution', { p }),
+      orgModifierVisibilite: (evenement, vis, nouveau) => rpc('org_modifier_visibilite', { p_evenement: evenement, p_visibilite: vis, p_nouveau_code: !!nouveau }),
+      orgModifierDons: (evenement, actifs, devise, instructions, moyens) => rpc('org_modifier_dons', { p_evenement: evenement, p_actifs: !!actifs, p_devise: devise || null, p_instructions: instructions || null, p_moyens: moyens && moyens.length ? moyens : null }),
+      orgContributions: (evenement) => rpc('org_contributions', { p_evenement: evenement }),
+      orgMarquerContribution: (evenement, id, recue) => rpc('org_marquer_contribution', { p_evenement: evenement, p_id: id, p_recue: !!recue }),
       creerParticipationActivite: (f) => rpc('creer_participation_activite', { p: f }),
       groupes: async () => (await rpc('groupes_publics')) || [],
       contenus: async () => (await rpc('contenus_publics')) || [],
+      verifierReponseQuiz: (contenu, question, reponse) => rpc('verifier_reponse_quiz', { p_contenu: contenu, p_question: question, p_reponse: reponse }),
+      signalerErreur: (p) => rpc('signaler_erreur', { p }),
       impact: () => rpc('impact_public'),
       creerParticipation: (f) => rpc('creer_participation', { p: f }),
       creerBillet: (f) => rpc('creer_billet', { p: f }),
@@ -312,6 +321,9 @@
       // Chiffres agrégés seulement (aucune donnée personnelle) ; jours et heures dans le fuseau de l'organisateur.
       orgStatistiques: (evenement) => rpc('org_statistiques', { p_evenement: evenement, p_fuseau: fuseauLocal() }),
       // Par pages de 1 000 (plafond serveur) : l'espace organisateur demande les pages suivantes au besoin.
+      // Plan de salle (062) : version lue → version enregistrée ; « conflit » si un autre appareil a enregistré.
+      planSalle: (evenement) => rpc('org_plan_salle', { p_evenement: evenement }),
+      enregistrerPlanSalle: (evenement, plan, version) => rpc('org_enregistrer_plan_salle', { p_evenement: evenement, p_plan: plan, p_version: version || 0 }),
       orgMarquerEntree: (evenement, ref, entree) => rpc('org_marquer_entree', { p_evenement: evenement, p_reference: ref, p_entree: !!entree }),
       orgBloquerBillet: (evenement, ref, bloque) => rpc('org_bloquer_billet', { p_evenement: evenement, p_reference: ref, p_bloque: !!bloque }),
       orgInscrits: (evenement, recherche, decalage) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: Math.max(0, decalage || 0) }),
@@ -321,6 +333,8 @@
       orgModifierEspace: (evenement, p) => rpc('org_modifier_espace', { p_evenement: evenement, p }),
       orgModifierEvenement: (evenement, p) => rpc('org_modifier_evenement', { p_evenement: evenement, p }),
       orgModifierLienWhatsapp: (evenement, lien) => rpc('org_modifier_lien_whatsapp', { p_evenement: evenement, p_lien: lien || null }),
+      orgModifierRaccourci: (evenement, r) => rpc('org_modifier_raccourci', { p_evenement: evenement, p_raccourci: r || null }),
+      orgModifierCategories: (evenement, c) => rpc('org_modifier_categories', { p_evenement: evenement, p_categories: c && c.length ? c : null }),
       orgDupliquerEvenement: (evenement, p) => rpc('org_dupliquer_evenement', { p_evenement: evenement, p }),
       enregistrerActivite: (p) => rpc('enregistrer_activite', { p }),
       supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
@@ -479,6 +493,43 @@
                reglages: { ouvertes: true, quota: 3000, message: null, delai_paiement_heures: 48 }, refuses: [],
                fonds: { objectif: C.fonds.objectif, collecte: 0, donateurs: 0, maj: new Date().toISOString() } };
     }
+    const orgActive = (d, e) => d.organisations.find((o) => o.id === e.organisation_id && o.statut === 'active');
+    function ficheEvDemo(d, e) {
+      const inscrits = (id) => d.participations.filter((p) => p.evenement_id === id && p.statut !== 'annule').reduce((a, p) => a + p.personnes, 0);
+      const org = (x) => orgActive(d, x);
+      const prive = e.visibilite === 'prive';
+      const f = { ...e,
+          couleur: e.couleur || (org(e) && org(e).couleur) || null, couleur_accent: e.couleur_accent || (org(e) && org(e).couleur_accent) || null,
+          logo_url: e.logo_url || (org(e) && org(e).logo_url) || null, cadre_phrase: e.cadre_phrase || null, cadre_contact: e.cadre_contact || null,
+          organisation_slug: org(e) ? org(e).slug : null, organisation_nom: org(e) ? org(e).nom : null, mini_app: !!(e.modules && e.modules.mini_app),
+          lien_whatsapp: e.modules && RX_WA.test(e.modules.lien_whatsapp || '') ? e.modules.lien_whatsapp : null, raccourci: e.raccourci || null, categories: categoriesPubliques(d, e), inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) };
+      delete f.code_invitation;
+      f.visibilite = prive ? 'prive' : 'public';
+      f.dons_actifs = prive && !!e.dons_actifs; f.dons_devise = f.dons_actifs ? e.dons_devise : null; f.dons_instructions = f.dons_actifs ? e.dons_instructions : null; f.dons_moyens = f.dons_actifs ? (e.dons_moyens || []) : null;
+      if (prive) f.raccourci = null;
+      return f;
+    }
+    // Moyens de paiement des dons (comme _moyens_paiement, 061).
+    function moyensPaiementDemo(l) {
+      if (!l || !l.length) return [];
+      if (l.length > 4) throw erreur('Au plus 4 moyens de paiement.');
+      return l.map((m) => {
+        let v = String(m.valeur || '').trim(); const tit = String(m.titulaire || '').trim() || null;
+        if (tit && tit.length > 80) throw erreur('Nom du titulaire : 80 caractères au plus.');
+        if (m.type === 'orange_money' || m.type === 'mtn_momo') { v = v.replace(/[\s.+-]/g, ''); if (/^237\d{9}$/.test(v)) v = v.slice(3); if (!/^6\d{8}$/.test(v)) throw erreur('Numéro Mobile Money : 9 chiffres commençant par 6 (Cameroun).'); }
+        else if (m.type === 'mtn_marchand') { v = v.replace(/\s/g, ''); if (!/^\d{4,8}$/.test(v)) throw erreur('Code marchand MoMoPay : 4 à 8 chiffres.'); }
+        else if (m.type === 'lien') { if (!/^https:\/\/[^\s/@]+\.[^\s]{2,250}$/.test(v)) throw erreur('Lien de paiement : adresse complète commençant par https://'); }
+        else if (m.type === 'iban') { v = v.replace(/\s/g, '').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(v)) throw erreur('IBAN invalide.'); }
+        else throw erreur('Moyen de paiement inconnu');
+        return { type: m.type, valeur: v, titulaire: tit };
+      });
+    }
+    // Catégories avec places restantes (comme _categories_publiques, 059).
+    function categoriesPubliques(d, e) {
+      if (!Array.isArray(e.categories) || !e.categories.length) return null;
+      const actifs = d.participations.filter((p) => p.evenement_id === e.id && p.statut !== 'annule');
+      return e.categories.map((c) => ({ ...c, restantes: c.places ? Math.max(0, c.places - actifs.filter((p) => p.categorie === c.id).reduce((a, p) => a + p.personnes, 0)) : null }));
+    }
     function lire() {
       if (memoire) return memoire;
       try { memoire = JSON.parse(localStorage.getItem(CLE)) || vide(); } catch (e) { memoire = vide(); }
@@ -496,6 +547,7 @@
       return memoire;
     }
     function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* mémoire seule */ } }
+    function plansDemo() { try { return JSON.parse(localStorage.getItem('odc_demo_plans')) || {}; } catch (e) { return {}; } }
     const attendre = (v) => new Promise((r) => setTimeout(() => r(v), 250));
     const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
     function reference(prefixe, liste) {
@@ -931,17 +983,25 @@
       // Plateforme
       evenements: async () => {
         const d = lire();
-        const inscrits = (id) => d.participations.filter((p) => p.evenement_id === id && p.statut !== 'annule').reduce((a, p) => a + p.personnes, 0);
-        const org = (e) => d.organisations.find((o) => o.id === e.organisation_id && o.statut === 'active');
-        return attendre(d.evenements.filter((e) => e.publie && (!e.organisation_id || org(e))).map((e) => ({ ...e,
-          couleur: e.couleur || (org(e) && org(e).couleur) || null, couleur_accent: e.couleur_accent || (org(e) && org(e).couleur_accent) || null,
-          logo_url: e.logo_url || (org(e) && org(e).logo_url) || null, cadre_phrase: e.cadre_phrase || null, cadre_contact: e.cadre_contact || null,
-          organisation_slug: org(e) ? org(e).slug : null, organisation_nom: org(e) ? org(e).nom : null, mini_app: !!(e.modules && e.modules.mini_app),
-          lien_whatsapp: e.modules && RX_WA.test(e.modules.lien_whatsapp || '') ? e.modules.lien_whatsapp : null, inscrits: e.inscription === 'course20km' ? d.inscriptions.filter((i) => i.statut !== 'annule').length : inscrits(e.id) }))
+        return attendre(d.evenements.filter((e) => e.publie && e.visibilite !== 'prive' && (!e.organisation_id || orgActive(d, e))).map((e) => ficheEvDemo(d, e))
           .sort((a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999')));
       },
+      // Événement privé par son lien d'invitation (comme la base, 060).
+      evenementInvitation: async (code) => {
+        const d = lire(); const c = String(code || '').trim().toLowerCase();
+        const e = /^[a-z0-9]{24}$/.test(c) && d.evenements.find((x) => x.publie && x.visibilite === 'prive' && x.code_invitation === c && (!x.organisation_id || orgActive(d, x)));
+        return attendre(e ? ficheEvDemo(d, e) : null);
+      },
       groupes: async () => attendre(lire().groupes.filter((g) => g.publie)),
-      contenus: async () => attendre(lire().contenus.filter((c) => c.publie)),
+      // Comme la base (057) : la liste publique ne contient ni la bonne réponse ni l'explication.
+      contenus: async () => attendre(lire().contenus.filter((c) => c.publie).map((c) => (Array.isArray(c.quiz)
+        ? Object.assign({}, c, { quiz: c.quiz.map((q) => ({ q: q.q, choix: q.choix })) }) : c))),
+      verifierReponseQuiz: async (contenu, question, reponse) => {
+        const c = lire().contenus.find((x) => x.id === contenu && x.publie && Array.isArray(x.quiz));
+        const q = c && c.quiz[question];
+        if (!q || !(reponse >= 0 && reponse < q.choix.length)) throw erreur('Question introuvable');
+        return attendre({ bonne: q.bonne, juste: q.bonne === reponse, explication: q.explication || '' });
+      },
       impact: async () => {
         const d = lire(); const pub = d.evenements.filter((e) => e.publie);
         const avecBilan = pub.filter((e) => e.bilan || e.dechets_kg > 0 || e.recycles_kg > 0 || e.arbres > 0 || e.sensibilises > 0);
@@ -955,7 +1015,8 @@
           bilans: avecBilan.map((e) => ({ titre: e.titre, date: e.date_texte || e.date_debut, ville: e.ville, dechets_kg: e.dechets_kg, recycles_kg: e.recycles_kg || 0, arbres: e.arbres, sensibilises: e.sensibilises, bilan: e.bilan })) });
       },
       espace: async (slug) => {
-        const d = lire(); const e = d.evenements.find((x) => x.slug === slug && x.publie);
+        const d = lire(); const code = (window.ODC_CODES_INVITATION || {})[slug];
+        const e = d.evenements.find((x) => x.slug === slug && x.publie && (x.visibilite !== 'prive' || (x.code_invitation && x.code_invitation === code)));
         const o = e && d.organisations.find((x) => x.id === e.organisation_id && x.statut === 'active');
         if (!e || !o) return attendre(null);
         const inscrits = (id) => d.participations.filter((p) => p.activite_id === id && p.statut !== 'annule').reduce((a, p) => a + p.personnes, 0);
@@ -988,18 +1049,40 @@
         const d = lire(); const ev = d.evenements.find((e) => e.id === f.evenement_id && e.publie);
         if (!ev) throw erreur('Événement introuvable');
         if (ev.inscription !== 'participation') throw erreur("L'inscription à cet événement se fait ailleurs");
+        if (ev.visibilite === 'prive' && (!ev.code_invitation || f.invitation !== ev.code_invitation)) throw erreur("Cet événement est privé : utilisez le lien d'invitation reçu des organisateurs.");
         const fin = ev.date_fin || ev.date_debut; if (fin && fin < new Date().toISOString().slice(0, 10)) throw erreur('Cet événement est terminé');
         if (ev.inscriptions_fin && Date.now() > new Date(ev.inscriptions_fin).getTime()) throw erreur('Les inscriptions à cet événement sont closes');
         if (!telValide(f.telephone)) throw erreur('Numéro de téléphone invalide');
-        const n = Math.max(1, Math.min(parseInt(f.personnes, 10) || 1, 20));
+        let n = Math.max(1, Math.min(parseInt(f.personnes, 10) || 1, 20));
         const actifs = d.participations.filter((p) => p.evenement_id === ev.id && p.statut !== 'annule');
+        // Catégories de billets (comme la base, 059) : obligatoire si l'événement en a, pack imposé, places par catégorie.
+        let cat = null;
+        if (Array.isArray(ev.categories) && ev.categories.length) {
+          if (!f.categorie) throw erreur('Choisissez une catégorie de billet.');
+          cat = ev.categories.find((c) => c.id === f.categorie);
+          if (!cat) throw erreur("Cette catégorie de billet n'existe pas (ou plus) : rechargez la page.");
+          if (cat.personnes) n = cat.personnes;
+          if (cat.places && actifs.filter((p) => p.categorie === cat.id).reduce((a, p) => a + p.personnes, 0) + n > cat.places) throw erreur('Il ne reste plus assez de places dans la catégorie « ' + cat.nom + ' ».');
+        }
         if (actifs.some((p) => chiffres(p.telephone) === chiffres(f.telephone) && p.prenom.toLowerCase() === String(f.prenom || '').trim().toLowerCase())) throw erreur('Vous êtes déjà inscrit à cet événement');
         if (actifs.filter((p) => String(p.email || '').trim().toLowerCase() === String(f.email || '').trim().toLowerCase()).length >= 5) throw erreur('Cette adresse e-mail a déjà 5 billets pour cet événement. Pour inscrire plusieurs personnes, indiquez leur nombre dans un seul billet (jusqu’à 20).');   // même règle que la base (053)
         if (ev.places && actifs.reduce((a, p) => a + p.personnes, 0) + n > ev.places) throw erreur('Il ne reste plus assez de places');
         const p = { id: uid(), reference: reference('PAR', d.participations), created_at: new Date().toISOString(), evenement_id: ev.id,
           nom: texte(f, 'nom', 80, true), prenom: texte(f, 'prenom', 80, true), telephone: texte(f, 'telephone', 20, true), email: texte(f, 'email', 120, false),
-          personnes: n, message: texte(f, 'message', 500, false), statut: 'inscrit' };
+          personnes: n, message: texte(f, 'message', 500, false), statut: 'inscrit', categorie: cat ? cat.id : null };
         d.participations.push(p); ecrire(); return attendre(p.reference);
+      },
+      declarerContribution: async (p) => {
+        const d = lire(); const e = d.evenements.find((x) => x.id === p.evenement_id && x.publie);
+        if (!e || e.visibilite !== 'prive' || !e.dons_actifs || !e.dons_devise) throw erreur('Les dons ne sont pas ouverts pour cet événement.');
+        if (!e.code_invitation || p.invitation !== e.code_invitation) throw erreur("Cet événement est privé : utilisez le lien d'invitation reçu des organisateurs.");
+        const m = Math.round(Number(String(p.montant).replace(',', '.')) * 100) / 100; const nom = String(p.nom || '').trim(); const msg = String(p.message || '').trim();
+        if (!(m > 0 && m <= 1e8)) throw erreur('Montant invalide.');
+        if (nom.length < 1 || nom.length > 80) throw erreur('Indiquez votre nom (80 caractères au plus).');
+        if (msg.length > 300) throw erreur('Message : 300 caractères au plus.');
+        const moyen = (e.dons_moyens || []).some((x) => x.type === p.moyen) ? p.moyen : null;
+        d.contributions = (d.contributions || []).concat([{ id: uid(), evenement_id: e.id, created_at: new Date().toISOString(), nom, montant: m, devise: e.dons_devise, message: msg || null, moyen, recue: false, recue_le: null }]);
+        ecrire(); return attendre(null);
       },
       envoyerBillet: async (reference, jeton) => {
         const p = lire().participations.find((x) => x.reference === reference && x.jeton_demo === jeton);
@@ -1064,7 +1147,8 @@
         const somme = (l) => l.reduce((a, x) => a + x.personnes, 0);
         return attendre({ role: 'owner',
           evenement: { id: e.id, slug: e.slug, titre: e.titre, type: e.type, publie: e.publie, resume: e.resume, description: e.description, date_texte: e.date_texte,
-            lieu: e.lieu, ville: e.ville, date_debut: e.date_debut, places: e.places, couleur: e.couleur, couleur_accent: e.couleur_accent, logo_url: e.logo_url || null, organisation: o ? o.nom : null },
+            lieu: e.lieu, ville: e.ville, date_debut: e.date_debut, places: e.places, couleur: e.couleur, couleur_accent: e.couleur_accent, logo_url: e.logo_url || null, organisation: o ? o.nom : null, categories: categoriesPubliques(d, e) || [],
+            visibilite: e.visibilite || 'public', code_invitation: e.visibilite === 'prive' ? e.code_invitation : null, dons_actifs: !!e.dons_actifs, dons_devise: e.dons_devise || null, dons_instructions: e.dons_instructions || null, dons_moyens: e.dons_moyens || [] },
           totaux: { inscriptions: ok.length, personnes: somme(ok), presents: somme(ok.filter((x) => x.arrivee_le)), annulees: ps.length - ok.length,
             dernieres_24h: ok.filter((x) => Date.now() - new Date(x.created_at) < 864e5).length },
           activites: d.activites.filter((a) => a.evenement_id === evenement).sort((x, y) => x.ordre - y.ordre).map((a) => ({ ...a,
@@ -1089,7 +1173,9 @@
           arrivees_par_heure: Object.values(parHeure).sort((x, y) => (x.jour + String(x.heure).padStart(2, '0') < y.jour + String(y.heure).padStart(2, '0') ? -1 : 1)),
           totaux: { inscriptions: ok.length, personnes: somme(ok), presents: somme(ok.filter((x) => x.arrivee_le)), annulees: ps.length - ok.length,
             avec_email: ok.filter((x) => x.email).length, consentements: ok.filter((x) => x.consentement_le).length,
-            premiere: dates[0] || null, derniere: dates[dates.length - 1] || null } });
+            premiere: dates[0] || null, derniere: dates[dates.length - 1] || null },
+          par_categorie: ((d.evenements.find((x) => x.id === evenement) || {}).categories || []).map((c) => { const l = ok.filter((x) => x.categorie === c.id);
+            return { id: c.id, nom: c.nom, places: c.places || null, inscriptions: l.length, personnes: somme(l), presents: somme(l.filter((x) => x.arrivee_le)) }; }) });
       },
       orgInscrits: async (evenement, recherche, decalage) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
@@ -1097,9 +1183,23 @@
         const l = d.participations.filter((p) => p.evenement_id === evenement && (!q || [p.reference, p.nom, p.prenom, p.email || ''].some((v) => String(v).toLowerCase().includes(q)) || (qc && chiffres(p.telephone).includes(qc))))
           .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
         const titre = (id) => { const a = d.activites.find((x) => x.id === id); return a ? a.titre : null; };
+        const cats = (d.evenements.find((x) => x.id === evenement) || {}).categories || [];
+        const nomCat = (id) => { if (!id) return null; const c = cats.find((x) => x.id === id); return c ? c.nom : id; };
         const page = l.slice(Math.max(0, decalage || 0), Math.max(0, decalage || 0) + (window.ODC_PAGE_DEMO || 1000));
         return attendre({ total: l.length, lignes: page.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
-          email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null, bloque: !!p.bloque })) });
+          email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null, bloque: !!p.bloque, categorie: nomCat(p.categorie) })) });
+      },
+      // Relu à chaque appel (et non gardé en mémoire) : deux onglets de démonstration se voient, comme deux appareils.
+      planSalle: async (evenement) => {
+        if (!lire().staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const p = plansDemo()[evenement]; return attendre({ role: 'owner', plan: p ? p.plan : null, version: p ? p.version : 0 });
+      },
+      enregistrerPlanSalle: async (evenement, plan, version) => {
+        if (!lire().staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const l = plansDemo(); const p = l[evenement]; const v = version || 0;
+        if ((p ? p.version : 0) !== v) return attendre({ conflit: true, version: p ? p.version : 0, plan: p ? p.plan : null });
+        l[evenement] = { plan, version: v + 1 }; try { localStorage.setItem('odc_demo_plans', JSON.stringify(l)); } catch (e) { /* mémoire seule */ }
+        return attendre({ conflit: false, version: v + 1 });
       },
       orgMarquerEntree: async (evenement, ref, entree) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
@@ -1150,6 +1250,62 @@
         Object.assign(e, { titre: texte(p, 'titre', 140, true), date_debut: p.date_debut, heure_debut: p.heure_debut || null, lieu: texte(p, 'lieu', 140, false) || e.lieu,
           ville: texte(p, 'ville', 80, false), places, inscriptions_fin: p.inscriptions_fin || null });
         ecrire(); return attendre(null);
+      },
+      orgModifierVisibilite: async (evenement, vis, nouveau) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
+        if (!['public', 'prive'].includes(vis)) throw erreur('Visibilité : public ou privé.');
+        e.visibilite = vis;
+        if (vis === 'prive' && (!e.code_invitation || nouveau)) { const b = new Uint8Array(12); crypto.getRandomValues(b); e.code_invitation = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); }
+        ecrire(); return attendre({ visibilite: vis, code_invitation: vis === 'prive' ? e.code_invitation : null });
+      },
+      orgModifierDons: async (evenement, actifs, devise, instructions, moyens) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
+        const dev = String(devise || '').toUpperCase(); const ins = String(instructions || '').trim();
+        const moy = moyensPaiementDemo(moyens);
+        if (ins.length > 500) throw erreur('Instructions : 500 caractères au plus.');
+        if (actifs && !['XAF', 'XOF', 'EUR', 'USD', 'CDF', 'GBP', 'CHF', 'CAD'].includes(dev)) throw erreur('Choisissez la devise des dons.');
+        if (actifs && !moy.length && ins.length < 5) throw erreur('Ajoutez au moins un moyen de paiement (ou expliquez comment verser le don).');
+        e.dons_actifs = !!actifs; e.dons_devise = dev || null; e.dons_instructions = ins || null; e.dons_moyens = moy.length ? moy : null; ecrire(); return attendre(null);
+      },
+      orgContributions: async (evenement) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const l = (d.contributions || []).filter((c) => c.evenement_id === evenement).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+        const t = {}; l.forEach((c) => { const x = t[c.devise] || (t[c.devise] = { devise: c.devise, annonce: 0, recu: 0, nombre: 0 }); x.annonce += c.montant; x.nombre += 1; if (c.recue) x.recu += c.montant; });
+        return attendre({ lignes: l, totaux: Object.values(t) });
+      },
+      orgMarquerContribution: async (evenement, id, recue) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const c = (d.contributions || []).find((x) => x.id === id && x.evenement_id === evenement); if (!c) throw erreur('Don introuvable');
+        c.recue = !!recue; c.recue_le = recue ? new Date().toISOString() : null; ecrire(); return attendre(null);
+      },
+      orgModifierCategories: async (evenement, liste) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = d.evenements.find((x) => x.id === evenement); if (!e) throw erreur('Événement introuvable');
+        if (liste && liste.length > 8) throw erreur('Au plus 8 catégories par événement.');
+        const ids = []; const res = (liste || []).map((c) => {
+          const id = String(c.id || '').trim().toLowerCase(); const nom = String(c.nom || '').trim(); const desc = String(c.description || '').trim() || null;
+          const places = c.places === '' || c.places == null ? null : Number(c.places); const pers = c.personnes === '' || c.personnes == null ? null : Number(c.personnes);
+          if (!/^[a-z0-9-]{1,30}$/.test(id) || ids.includes(id)) throw erreur('Identifiant de catégorie invalide ou en double');
+          if (nom.length < 1 || nom.length > 40) throw erreur('Nom de catégorie : 1 à 40 caractères.');
+          if (desc && desc.length > 120) throw erreur('Description de catégorie : 120 caractères au plus.');
+          if (places != null && !(Number.isInteger(places) && places >= 1 && places <= 100000)) throw erreur("Places d'une catégorie : de 1 à 100 000.");
+          if (pers != null && !(Number.isInteger(pers) && pers >= 1 && pers <= 20)) throw erreur('Personnes par billet : de 1 à 20.');
+          ids.push(id); return { id, nom, description: desc, places, personnes: pers };
+        });
+        const reste = d.participations.filter((x) => x.evenement_id === evenement && x.statut !== 'annule' && x.categorie && !ids.includes(x.categorie));
+        if (reste.length) throw erreur('Impossible de retirer une catégorie qui a des inscrits (' + [...new Set(reste.map((x) => x.categorie))].join(', ') + '). Renommez-la plutôt.');
+        e.categories = res.length ? res : null; ecrire(); return attendre(res);
+      },
+      orgModifierRaccourci: async (evenement, r) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const e = (d.evenements || []).find((x) => x.id === evenement);
+        if (!e) throw erreur('Événement introuvable');
+        const v = String(r || '').trim().toLowerCase() || null;
+        if (v && !/^[a-z0-9]{3,20}$/.test(v)) throw erreur('Lien court : 3 à 20 caractères, lettres minuscules et chiffres seulement (sans espace ni accent).');
+        if (v && (d.evenements || []).some((x) => x.id !== evenement && (x.raccourci === v || x.slug === v))) throw erreur('Ce lien court est déjà pris : choisissez-en un autre.');
+        e.raccourci = v; ecrire(); return attendre(v);
       },
       orgModifierLienWhatsapp: async (evenement, lien) => {
         const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
@@ -1222,7 +1378,7 @@
           inscription: p.inscription || 'participation', lien: p.lien || null, places: p.places ? parseInt(p.places, 10) : null, publie: !!p.publie,
           slug: p.slug || null, couleur: p.couleur || null, couleur_accent: p.couleur_accent || null, hero: p.hero || null,
           dechets_kg: num(p.dechets_kg), recycles_kg: num(p.recycles_kg), arbres: Math.round(num(p.arbres)), sensibilises: Math.round(num(p.sensibilises)), bilan: p.bilan || null,
-          image: p.image && /^https:\/\//.test(p.image) ? p.image : null,
+          image: p.image && /^(https:\/\/|images\/)/.test(p.image) ? p.image : null,
           lat: p.lat === '' || p.lat == null ? null : Number(p.lat), lng: p.lng === '' || p.lng == null ? null : Number(p.lng) });
         ecrire(); return attendre(e.id);
       },

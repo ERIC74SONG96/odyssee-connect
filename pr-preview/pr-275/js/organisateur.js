@@ -37,12 +37,15 @@ window.ODC_ORGANISATEUR = function (x) {
       </form>`;
   }
   function etat(e) {
-    if (!S.org || S.org.evId !== e.id) { S.org = { evId: e.id, role: undefined, tableau: null, inscrits: null, equipe: undefined, q: '', confirme: null, edit: null, erreur: null }; S.orgOnglet = 'tableau'; }
+    if (!S.org || S.org.evId !== e.id) { S.org = { evId: e.id, role: undefined, tableau: null, inscrits: null, equipe: undefined, q: '', qs: '', confirme: null, edit: null, erreur: null }; S.orgOnglet = 'tableau'; }
     if (!S.orgOnglet) S.orgOnglet = 'tableau';
     return S.org;
   }
 
   async function charger(o, quoi) {
+    // Réponse dépassée (autre événement, ou liste redemandée depuis) : elle ne touche ni la liste ni le message d'erreur.
+    // Le numéro est relevé dès l'entrée : une recherche lancée pendant la lecture du tableau suffit à la dépasser.
+    let demande = o.reqInscrits || 0; const depassee = () => S.org !== o || (o.reqInscrits || 0) !== demande;
     try {
       if (quoi !== 'inscrits') o.tableau = await D.orgTableau(o.evId);
       if (quoi !== 'inscrits' && enLigne(o.tableau) && D.orgVisio) o.visio = await D.orgVisio(o.evId).catch(() => null);
@@ -52,16 +55,31 @@ window.ODC_ORGANISATEUR = function (x) {
         const st = await D.orgStatistiques(o.evId).catch(() => null);
         if (S.org === o && o.reqStats === n) o.stats = st;
       }
+      // Dons déclarés d'un événement privé (060)
+      if (quoi !== 'inscrits' && D.orgContributions && o.tableau && o.tableau.evenement && o.tableau.evenement.visibilite === 'prive') {
+        o.dons = await D.orgContributions(o.evId).catch(() => o.dons || null);
+      }
       if (quoi === 'inscrits' || (quoi === 'tout' && S.orgOnglet === 'inscrits')) {
         // Numéro de requête : seule la DERNIÈRE demande de liste peut s'afficher, même si deux recherches
         // identiques se suivent et répondent dans le désordre.
-        const n = o.reqInscrits = (o.reqInscrits || 0) + 1; const q = o.q;
-        const r = await D.orgInscrits(o.evId, q);
-        if (S.org === o && o.reqInscrits === n) o.inscrits = r;
+        demande = o.reqInscrits = (o.reqInscrits || 0) + 1;
+        let r = await D.orgInscrits(o.evId, o.qs);
+        // Très grande liste (plus d'une page) avec un mot déjà saisi : c'est la base qui cherche.
+        if (!depassee() && !o.qs && o.q && r.lignes.length < r.total) { o.qs = o.q; r = await D.orgInscrits(o.evId, o.qs); }
+        if (!depassee()) o.inscrits = r;
       }
-      o.erreur = null;
-    } catch (err) { o.erreur = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.'; }
-    if (S.evOnglet === 'organisateur') rendre(false);
+      if (!depassee()) o.erreur = null;
+    } catch (err) {
+      if (!depassee()) {
+        const m = err.utilisateur ? err.message : 'Connexion impossible. Vérifiez votre réseau et réessayez.';
+        // Actualisation ratée alors que la liste est déjà là (réseau coupé à l'entrée) : on la garde, on prévient.
+        if (quoi === 'inscrits' && o.inscrits) toast('Liste non actualisée. ' + m); else o.erreur = m;
+      }
+    }
+    if (S.evOnglet !== 'organisateur') return;
+    // Pendant une recherche, seule la liste change : le champ garde le curseur et le clavier reste ouvert.
+    const champ = document.querySelector('[data-org=q]');
+    if (quoi === 'inscrits' && !o.erreur && champ && document.activeElement === champ && S.org === o) majResultats(o); else rendre(false);
   }
 
   // ---------- Équipe (lecture seule ; ajouts et retraits : super-admin, console) ----------
@@ -225,6 +243,7 @@ window.ODC_ORGANISATEUR = function (x) {
       </div>` : ''}
       <div class="pile" style="gap:8px">
         <a class="btn" href="${lienOnglet(e, 'pointage')}">Accueil des invités (scanner les pass)</a>
+        ${enLigne(t) ? '' : `<a class="btn contour" href="plan-salle.html#${encodeURIComponent(e.id)}">Plan de salle (tables, chaises, placement)</a>`}
         ${peutEcrire() ? `<a class="btn contour" href="https://odyris.odyssee-env.com/" target="_blank" rel="noopener">Ouvrir Odyris (accueil en direct, équipe, inscrits)</a>
         <span class="note">Odyris s'ouvre dans un nouvel onglet ; connectez-vous avec le même e-mail et le même mot de passe.</span>` : ''}
         <a class="btn contour" href="${lienOnglet(e)}">Voir la page publique</a>
@@ -296,6 +315,13 @@ window.ODC_ORGANISATEUR = function (x) {
         <span class="note">${esc(fmtJour(arr.jour, true))} · ${esc(pl(arr.total, 'personne'))} · pic à ${esc(arr.pic.h)} h (${esc(arr.pic.n)})</span>
         ${barres(arr.points, "Personnes arrivées par heure", (p) => p.h + ' h')}</div>`);
     }
+    const parCat = (st.par_categorie || []).filter((c) => c && c.nom);
+    if (parCat.length) {
+      bloc.push(`<div class="carte pile" style="gap:6px"><b>Par catégorie de billet</b>
+        <table class="table-cat"><thead><tr><th scope="col">Catégorie</th><th scope="col">Billets</th><th scope="col">Personnes</th><th scope="col">Présents</th><th scope="col">Places</th></tr></thead><tbody>
+        ${parCat.map((c) => `<tr><th scope="row">${esc(c.nom)}</th><td>${esc(c.inscriptions)}</td><td>${esc(c.personnes)}</td><td>${esc(c.presents)}</td><td>${c.places ? esc(c.places) : '—'}</td></tr>`).join('')}
+        </tbody></table></div>`);
+    }
     const ins = Number(tot.inscriptions) || 0;
     if (ins) bloc.push(`<p class="note">Consentement enregistré pour ${esc(tot.consentements || 0)} inscription${ins > 1 ? 's' : ''} sur ${esc(ins)} (trace tenue depuis le 19 décembre 2026) · ${esc(tot.avec_email || 0)} avec adresse e-mail.</p>`);
     bloc.push('<button class="btn contour" type="button" data-action="org-rapport">Rapport pour les partenaires (PDF)</button>');
@@ -340,17 +366,48 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
   }
 
   // ---------- Inscrits ----------
+  // Recherche au fil de la saisie : la liste complète est déjà sur l'appareil, on la filtre ici, sans réseau.
+  // Au-delà d'une page (1 000 inscriptions), la recherche se fait dans la base avec le bouton « Chercher ».
+  const simple = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/’/g, "'");
+  const chiffres = (t) => String(t || '').replace(/\D/g, '');
+  const listeEntiere = (o) => !!o.inscrits && !o.qs && o.inscrits.lignes.length >= o.inscrits.total;
+  function filtrer(lignes, saisie) {
+    const q = simple(saisie).trim(); if (!q) return lignes;
+    const mots = q.split(/\s+/);
+    const tel = /^[\d\s+().\/-]+$/.test(q) ? chiffres(q).replace(/^0+/, '') : '';   // 0465… trouve aussi +32 465…
+    const trouve = lignes.filter((p) => {
+      const numero = chiffres(p.telephone);
+      if (tel && numero.includes(tel)) return true;
+      const t = simple([p.prenom, p.nom, p.email, p.reference].join(' ')); const colle = t.replace(/['-]/g, '');
+      return mots.every((m) => t.includes(m) || colle.includes(m) || (/^\d{3,}$/.test(m) && numero.includes(m.replace(/^0+/, '') || m)));
+    });
+    // D'abord les personnes dont le prénom ou le nom commence par la saisie
+    const debut = (p) => (simple(p.prenom).startsWith(mots[0]) || simple(p.nom).startsWith(mots[0]) ? 0 : 1);
+    return trouve.sort((a, b) => debut(a) - debut(b));
+  }
+  function majResultats(o) { const z = document.getElementById('org-resultats'); if (z) z.innerHTML = resultats(o); }
+  function saisie(t) {
+    const o = S.org; if (!o || t.dataset.org !== 'q') return false;
+    o.q = t.value.slice(0, 80);
+    if (listeEntiere(o)) majResultats(o);
+    return true;
+  }
   function inscrits(o) {
-    const l = o.inscrits;
     const recherche = `<form data-form="org-recherche" class="org-recherche" role="search">
-        <input name="q" type="search" placeholder="Nom, téléphone, e-mail ou référence" value="${esc(o.q)}" maxlength="80" aria-label="Rechercher un inscrit">
+        <input name="q" data-org="q" type="search" autocomplete="off" placeholder="Nom, téléphone, e-mail ou référence" value="${esc(o.q)}" maxlength="80" aria-label="Rechercher un inscrit">
         <button class="btn" type="submit">Chercher</button>
       </form>`;
-    if (!l) { if (!o.chargeInscrits) { o.chargeInscrits = true; charger(o, 'inscrits').finally(() => { o.chargeInscrits = false; }); } return recherche + '<p class="vide">Chargement…</p>'; }
-    const lignes = l.lignes || [];
-    return `${recherche}
+    if (!o.inscrits && !o.chargeInscrits) { o.chargeInscrits = true; charger(o, 'inscrits').finally(() => { o.chargeInscrits = false; }); }
+    return `${recherche}<div id="org-resultats" class="pile">${resultats(o)}</div>`;
+  }
+  function resultats(o) {
+    if (!o.inscrits) return '<p class="vide">Chargement…</p>';
+    const entiere = listeEntiere(o); const cherche = entiere ? o.q.trim() : o.qs;
+    const lignes = entiere ? filtrer(o.inscrits.lignes, o.q) : (o.inscrits.lignes || []);
+    const l = { total: entiere ? lignes.length : o.inscrits.total };
+    return `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span class="note">${esc(l.total)} inscription${l.total > 1 ? 's' : ''}${o.q ? ' trouvée' + (l.total > 1 ? 's' : '') : ''}</span>
+        <span class="note" role="status">${esc(l.total)} inscription${l.total > 1 ? 's' : ''}${cherche ? ' trouvée' + (l.total > 1 ? 's' : '') : ''}</span>
         ${lignes.length ? `<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn contour petit" type="button" data-action="org-export"${o.exportEnCours ? ' disabled' : ''}>${o.exportEnCours ? 'Export en cours…' : 'Exporter (Excel / CSV)'}</button>
           <button class="btn contour petit" type="button" data-action="org-imprimer"${o.exportEnCours ? ' disabled' : ''}>Imprimer la liste d'entrée</button></span>` : ''}
       </div>
@@ -371,7 +428,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
             <span style="display:flex;gap:6px;align-items:baseline">${p.bloque ? '<span class="org-badge annule">Billet bloqué</span>' : ''}<span class="org-badge ${st}">${st === 'present' ? 'Présent ' + esc(heure(p.arrivee_le)) : esc(STATUTS[st])}</span></span>
           </span>
           ${actions}
-          ${p.activite ? `<span class="note">${esc(p.activite)}</span>` : ''}
+          ${p.activite ? `<span class="note">${esc(p.activite)}</span>` : ''}${p.categorie ? `<span class="note">Billet ${esc(p.categorie)}</span>` : ''}
           <span class="note"><a href="tel:${esc(String(p.telephone || '').replace(/\s/g, ''))}">${esc(p.telephone)}</a>${p.email ? ` · <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''}</span>
           <span class="note">${esc(p.reference)} · inscrit le ${esc(fmtDate(p.created_at, true))}</span>
           ${peutEcrire() && p.statut !== 'annule' ? (o.confirme === p.reference
@@ -379,7 +436,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
             : `<button class="lien-btn" type="button" data-action="org-annuler-demande" data-ref="${esc(p.reference)}">Annuler cette inscription</button>`) : ''}
           ${peutEcrire() && p.statut !== 'annule' ? renvoi(o, p) : ''}
         </article>`;
-      }).join('') : '<p class="vide">Aucune inscription pour le moment.</p>'}
+      }).join('') : `<p class="vide">${cherche ? `Aucun invité trouvé pour « ${esc(cherche)} ». Essayez une partie du nom, le téléphone ou l'e-mail. Si la personne vient de s'inscrire, touchez « Chercher » pour actualiser la liste.` : 'Aucune inscription pour le moment.'}</p>`}
       ${lignes.length && lignes.length < l.total ? `<button class="btn contour" type="button" data-action="org-plus"${o.plusEnCours ? ' disabled' : ''}>${o.plusEnCours ? 'Chargement…' : 'Afficher les suivantes'}</button>` : ''}
       <p class="note">Ces données ne servent qu'à l'organisation de l'événement. Chaque consultation est enregistrée.</p>`;
   }
@@ -482,6 +539,94 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
         <button class="btn contour" type="submit">Créer la nouvelle édition</button>
       </form></details>`;
   }
+  // ---------- Événement privé et dons (migration 060) ----------
+  const DEVISES = [['XAF', 'Franc CFA (XAF)'], ['XOF', 'Franc CFA (XOF)'], ['EUR', 'Euro (EUR)'], ['USD', 'Dollar US (USD)'], ['CDF', 'Franc congolais (CDF)'], ['GBP', 'Livre sterling (GBP)'], ['CHF', 'Franc suisse (CHF)'], ['CAD', 'Dollar canadien (CAD)']];
+  const TYPES_MOYENS = [['orange_money', 'Orange Money (numéro)'], ['mtn_momo', 'MTN MoMo (numéro)'], ['mtn_marchand', 'MTN MoMoPay (code marchand)'], ['lien', 'Lien de paiement (Wave, PayPal, Stripe…)'], ['iban', 'Virement bancaire (IBAN)']];
+  function lignesMoyens(ev) {
+    const o = S.org;
+    if (!o.moyLignes) o.moyLignes = (ev.dons_moyens || []).map((m) => ({ type: m.type, valeur: m.valeur, titulaire: m.titulaire || '' }));
+    return o.moyLignes;
+  }
+  function lireLignesMoyens(f) {
+    const o = S.org; if (!f || !o || !o.moyLignes) return;
+    o.moyLignes = o.moyLignes.map((m, i) => ({ type: (f.elements['mtype_' + i] || {}).value || m.type, valeur: (f.elements['mval_' + i] || {}).value || '', titulaire: (f.elements['mtit_' + i] || {}).value || '' }));
+  }
+  const lienInvitation = (code) => location.origin + location.pathname + '#inv/' + code;
+  function formVisibilite(ev) {
+    const prive = ev.visibilite === 'prive';
+    const lien = prive && ev.code_invitation ? lienInvitation(ev.code_invitation) : '';
+    const o = S.org; const d = o.dons;
+    const fmt = (n, dev) => Number(n || 0).toLocaleString('fr-FR') + ' ' + dev;
+    return `<form data-form="org-visibilite" class="carte pile" style="gap:8px" novalidate>
+        <b>Qui peut voir l'événement ?</b>
+        <label class="case"><input type="radio" name="visibilite" value="public"${prive ? '' : ' checked'}> <span><b>Public</b><br><small>Visible dans l'application (accueil, recherche, carte) et partageable par tous.</small></span></label>
+        <label class="case"><input type="radio" name="visibilite" value="prive"${prive ? ' checked' : ''}> <span><b>Privé, sur invitation</b><br><small>Invisible dans l'application. Seules les personnes qui ont le lien d'invitation peuvent le voir et s'inscrire (mariage, anniversaire, réunion interne…).</small></span></label>
+        <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Enregistrer</button>
+      </form>
+      ${prive ? `<div class="carte pile" style="gap:8px"><b>Lien d'invitation</b>
+        <span class="note">Envoyez ce lien à vos invités (WhatsApp, e-mail, SMS). Quiconque a le lien peut s'inscrire : si un lien circule trop, remplacez-le (l'ancien cessera de marcher, renvoyez le nouveau aux invités).</span>
+        <input class="lien-invitation" readonly value="${esc(lien)}" aria-label="Lien d'invitation">
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn petit" type="button" data-action="org-inv-copier">Copier le lien</button>
+          <a class="btn contour petit" href="https://wa.me/?text=${encodeURIComponent('Vous êtes invité(e) à « ' + (ev.titre || '') + ' ». Inscrivez-vous ici pour recevoir votre pass : ' + lien)}" target="_blank" rel="noopener">Envoyer par WhatsApp</a>
+          <button class="btn contour petit" type="button" data-action="org-inv-nouveau">Remplacer le lien</button></span>
+      </div>
+      <form data-form="org-dons" class="carte pile" style="gap:8px" novalidate>
+        <b>Dons des invités</b>
+        <span class="note">Les invités indiquent leur don dans l'application et le versent eux-mêmes avec vos instructions (Mobile Money, IBAN…). L'application ne touche jamais l'argent : vous cochez « Reçu » quand il est arrivé.</span>
+        <label class="case"><input type="checkbox" name="actifs"${ev.dons_actifs ? ' checked' : ''}> <span>Proposer de faire un don</span></label>
+        <label class="champ">Devise<select name="devise"><option value="">Choisir…</option>${DEVISES.map(([v, l]) => `<option value="${v}"${ev.dons_devise === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <b style="margin-top:4px">Moyens de paiement</b>
+        <span class="note">Les invités touchent « Payer » : l'application ouvre le moyen choisi avec le montant. L'argent arrive directement chez vous.</span>
+        ${lignesMoyens(ev).map((m, i) => `<div class="cat-ligne">
+            <div class="grille2"><label class="champ">Moyen<select name="mtype_${i}">${TYPES_MOYENS.map(([v, l]) => `<option value="${v}"${m.type === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+              <label class="champ">Numéro, code marchand, lien ou IBAN<input name="mval_${i}" maxlength="300" value="${esc(m.valeur || '')}" autocapitalize="none" spellcheck="false"></label></div>
+            <span style="display:flex;gap:8px;align-items:flex-end"><label class="champ" style="flex:1">Nom du titulaire <small>facultatif</small><input name="mtit_${i}" maxlength="80" value="${esc(m.titulaire || '')}"></label>
+              <button class="btn contour petit" type="button" data-action="org-moy-retirer" data-i="${i}">Retirer</button></span>
+          </div>`).join('')}
+        ${lignesMoyens(ev).length < 4 ? '<button class="btn contour petit" type="button" data-action="org-moy-ajouter">Ajouter un moyen de paiement</button>' : ''}
+        <label class="champ">Autres indications <small>facultatif</small><textarea name="instructions" rows="2" maxlength="500" placeholder="Ex. précisez « Don mariage » dans le motif">${esc(ev.dons_instructions || '')}</textarea></label>
+        <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Enregistrer</button>
+      </form>
+      ${d ? `<div class="carte pile" style="gap:8px"><b>Dons indiqués par les invités</b>
+        ${(d.totaux || []).map((t) => `<div class="stats"><div class="stat"><b>${esc(fmt(t.annonce, t.devise))}</b><span>annoncés (${esc(t.nombre)} don${t.nombre > 1 ? 's' : ''})</span></div><div class="stat"><b>${esc(fmt(t.recu, t.devise))}</b><span>reçus</span></div></div>`).join('')}
+        ${(d.lignes || []).length ? (d.lignes || []).map((c) => `<div class="don-ligne">
+            <span><b>${esc(c.nom)}</b> · ${esc(fmt(c.montant, c.devise))}${c.moyen ? ' · ' + esc((TYPES_MOYENS.find(([v]) => v === c.moyen) || [, c.moyen])[1].split(' (')[0]) : ''}<br><small>${esc(fmtDate(c.created_at, true))}${c.message ? ' · « ' + esc(c.message) + ' »' : ''}</small></span>
+            ${peutEcrire() ? `<button class="btn ${c.recue ? '' : 'contour '}petit" type="button" data-action="org-don-recu" data-id="${esc(c.id)}" data-v="${c.recue ? '0' : '1'}" aria-pressed="${c.recue ? 'true' : 'false'}">${c.recue ? 'Reçu ✓' : 'Marquer reçu'}</button>` : `<span class="statut">${c.recue ? 'Reçu' : 'En attente'}</span>`}
+          </div>`).join('') : '<p class="vide" style="margin:0">Aucun don indiqué pour l\'instant.</p>'}
+      </div>` : ''}` : ''}`;
+  }
+  // ---------- Catégories de billets (migration 059) ----------
+  // Lignes en cours d'édition gardées dans S.org.catLignes (relues du formulaire avant d'ajouter ou de retirer une ligne).
+  function lignesCategories(ev) {
+    const o = S.org;
+    if (!o.catLignes) o.catLignes = (ev.categories || []).map((c) => ({ id: c.id, nom: c.nom || '', description: c.description || '', places: c.places || '', personnes: c.personnes || '', restantes: c.restantes }));
+    return o.catLignes;
+  }
+  function lireLignesCategories(f) {
+    const o = S.org; if (!f || !o || !o.catLignes) return;
+    o.catLignes = o.catLignes.map((l, i) => ({ ...l,
+      nom: (f.elements['nom_' + i] || {}).value || '', description: (f.elements['desc_' + i] || {}).value || '',
+      places: (f.elements['places_' + i] || {}).value || '', personnes: (f.elements['pers_' + i] || {}).value || '' }));
+  }
+  function formCategories(ev) {
+    const l = lignesCategories(ev);
+    return `<form data-form="org-categories" class="carte pile" style="gap:8px" novalidate>
+      <b>Catégories de billets</b>
+      <span class="note">Facultatif. Exemple : Standard, VIP, Invité, Pack amis (3 personnes). Si vous en créez, chaque participant choisit sa catégorie en s'inscrivant. Laissez « Places » vide pour ne pas limiter ; « Personnes » sert aux packs (nombre fixe de personnes par billet). Billets gratuits.</span>
+      ${l.length ? l.map((c, i) => `<div class="cat-ligne">
+          <div class="grille2"><label class="champ">Nom<input name="nom_${i}" maxlength="40" required value="${esc(c.nom)}" placeholder="Ex. VIP"></label>
+            <label class="champ">Description <small>facultatif</small><input name="desc_${i}" maxlength="120" value="${esc(c.description)}" placeholder="Ex. Accès au salon"></label></div>
+          <div class="grille2"><label class="champ">Places <small>facultatif</small><input name="places_${i}" type="number" min="1" max="100000" inputmode="numeric" value="${esc(c.places)}"></label>
+            <label class="champ">Personnes par billet <small>pack, facultatif</small><input name="pers_${i}" type="number" min="1" max="20" inputmode="numeric" value="${esc(c.personnes)}"></label></div>
+          <span style="display:flex;justify-content:space-between;align-items:center;gap:8px">${c.restantes != null && c.places ? `<small class="note" style="margin:0">${esc(c.restantes)} place(s) restante(s)</small>` : '<span></span>'}
+            <button class="btn contour petit" type="button" data-action="org-cat-retirer" data-i="${i}">Retirer</button></span>
+        </div>`).join('') : '<p class="note" style="margin:0">Aucune catégorie : un seul type de billet.</p>'}
+      <p class="erreur" role="alert"></p>
+      <span style="display:flex;gap:8px;flex-wrap:wrap">${l.length < 8 ? '<button class="btn contour petit" type="button" data-action="org-cat-ajouter">Ajouter une catégorie</button>' : ''}
+        <button class="btn petit" type="submit">Enregistrer les catégories</button></span>
+    </form>`;
+  }
   function espace(t) {
     const ev = t.evenement;
     if (!peutEcrire()) return '<p class="vide">Réservé aux administrateurs de l\'organisation.</p>';
@@ -491,7 +636,14 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
         <span class="note">Affiche « Rejoindre le groupe WhatsApp de l'événement » sur la page publique. Collez le lien d'invitation du groupe (https://chat.whatsapp.com/…) ou de la chaîne (https://whatsapp.com/channel/…). Laissez vide pour le retirer.</span>
         <label class="champ">Lien WhatsApp<input name="lien" type="url" maxlength="200" placeholder="https://chat.whatsapp.com/…" value="${esc(pub.lien_whatsapp || '')}"></label>
         <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Enregistrer le lien</button></form>` : '';
-    return `${infosEvenement(ev)}${wa}<form data-form="org-espace" class="carte pile" style="gap:10px" novalidate>
+    const court = D.orgModifierRaccourci ? `<form data-form="org-raccourci" class="carte pile" style="gap:8px" novalidate>
+        <b>Lien court à partager</b>
+        <span class="note">Exemple : « cmci27 » donne <b>inscription.odyssee-env.com/e/cmci27</b>. 3 à 20 caractères, lettres minuscules et chiffres. L'ancien lien reste valable. L'aperçu WhatsApp (titre, date, affiche) apparaît sous ce lien au plus tard une heure après l'enregistrement.</span>
+        <label class="champ">Lien court<input name="raccourci" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" pattern="[a-z0-9]{3,20}" placeholder="ex. cmci27" value="${esc(pub.raccourci || '')}"></label>
+        <p class="erreur" role="alert"></p><button class="btn contour petit" type="submit">Enregistrer le lien court</button></form>` : '';
+    const cats = D.orgModifierCategories ? formCategories(ev) : '';
+    const visi = D.orgModifierVisibilite ? formVisibilite(ev) : '';
+    return `${infosEvenement(ev)}${visi}${cats}${ev.visibilite === 'prive' ? '' : court}${wa}<form data-form="org-espace" class="carte pile" style="gap:10px" novalidate>
       <b>Présentation et couleurs</b>
       <label class="champ">Accroche<input name="resume" maxlength="300" value="${esc(ev.resume || '')}"></label>
       <label class="champ">Présentation<textarea name="description" rows="5" maxlength="5000">${esc(ev.description || '')}</textarea></label>
@@ -544,8 +696,8 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
   async function chargerSuite(o) {
     const l = o.inscrits; if (!l) return 'change';
     if (l.lignes.length >= l.total) return 'fini';
-    const q = o.q; const n = o.reqInscrits; const r = await D.orgInscrits(o.evId, q, l.lignes.length);
-    if (S.org !== o || o.q !== q || o.inscrits !== l || o.reqInscrits !== n) return 'change';
+    const q = o.qs; const n = o.reqInscrits; const r = await D.orgInscrits(o.evId, q, l.lignes.length);
+    if (S.org !== o || o.qs !== q || o.inscrits !== l || o.reqInscrits !== n) return 'change';
     const nouvelles = r.lignes || [];
     l.lignes = l.lignes.concat(nouvelles); l.total = r.total;
     if (l.lignes.length >= l.total) return 'fini';
@@ -561,12 +713,12 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     o.exportEnCours = false;
     const complet = o.inscrits && o.inscrits.lignes.length >= o.inscrits.total;
     if (etatExport !== 'fini' || !complet) { toast("Export annulé : la liste a changé pendant le téléchargement. Relancez l'export."); rendre(false); return; }
-    const l = (o.inscrits && o.inscrits.lignes) || [];
+    const l = listeEntiere(o) ? filtrer(o.inscrits.lignes, o.q) : o.inscrits.lignes;   // seulement ce qui est affiché
     if (imprimer) { imprimerListe(l); rendre(false); return; }
     // Protection contre l'injection de formules dans Excel : préfixer = + - @
     const cel = (v) => { let s = v == null ? '' : String(v); if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    const entetes = ['Référence', 'Inscrit le', 'Prénom', 'Nom', 'Téléphone', 'E-mail', 'Personnes', 'Activité', 'Statut', 'Arrivée'];
-    const lignes = l.map((p) => [p.reference, fmtDate(p.created_at, true), p.prenom, p.nom, p.telephone, p.email || '', p.personnes, p.activite || '',
+    const entetes = ['Référence', 'Inscrit le', 'Prénom', 'Nom', 'Téléphone', 'E-mail', 'Personnes', 'Catégorie', 'Activité', 'Statut', 'Arrivée'];
+    const lignes = l.map((p) => [p.reference, fmtDate(p.created_at, true), p.prenom, p.nom, p.telephone, p.email || '', p.personnes, p.categorie || '', p.activite || '',
       STATUTS[p.statut === 'annule' ? 'annule' : p.arrivee_le ? 'present' : 'inscrit'], p.arrivee_le ? fmtDate(p.arrivee_le, true) : ''].map(cel).join(';'));
     const csv = '\ufeff' + [entetes.map(cel).join(';')].concat(lignes).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -582,14 +734,15 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     const ev = S.evContext || {};
     const lignes = l.filter((p) => p.statut !== 'annule').slice().sort((a, b) => (String(a.nom || '') + ' ' + String(a.prenom || '')).localeCompare(String(b.nom || '') + ' ' + String(b.prenom || ''), 'fr', { sensitivity: 'base' }));
     const pers = lignes.reduce((n, p) => n + (Number(p.personnes) || 1), 0);
+    const avecCat = lignes.some((p) => p.categorie);
     const doc = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Liste d'entrée · ${esc(ev.titre || '')}</title>
       <style>body{font:12px/1.35 system-ui,Arial,sans-serif;margin:14mm;color:#111}h1{font-size:18px;margin:0 0 2px}p{margin:0 0 10px;color:#444}
       table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px 6px;text-align:left}th{background:#eee}td.c{width:18px}td.n{width:40px;text-align:center}
       tr{break-inside:avoid}@page{size:A4;margin:12mm}</style></head><body>
       <h1>Liste d'entrée · ${esc(ev.titre || '')}</h1>
       <p>${esc(lignes.length)} inscription${lignes.length > 1 ? 's' : ''} · ${esc(pers)} personne${pers > 1 ? 's' : ''} · imprimée le ${esc(new Date().toLocaleString('fr-FR'))}. Cochez à l'arrivée ; ressaisissez ensuite dans l'application (« Faire entrer »).</p>
-      <table><thead><tr><th></th><th>Nom</th><th>Prénom</th><th>Référence</th><th>Pers.</th><th>Déjà entré</th></tr></thead><tbody>
-      ${lignes.map((p) => `<tr><td class="c">☐</td><td>${esc(p.nom || '')}</td><td>${esc(p.prenom || '')}</td><td>${esc(p.reference || '')}</td><td class="n">${esc(p.personnes || 1)}</td><td>${p.arrivee_le ? esc(fmtDate(p.arrivee_le, true)) : ''}</td></tr>`).join('')}
+      <table><thead><tr><th></th><th>Nom</th><th>Prénom</th><th>Référence</th>${avecCat ? '<th>Billet</th>' : ''}<th>Pers.</th><th>Déjà entré</th></tr></thead><tbody>
+      ${lignes.map((p) => `<tr><td class="c">☐</td><td>${esc(p.nom || '')}</td><td>${esc(p.prenom || '')}</td><td>${esc(p.reference || '')}</td>${avecCat ? `<td>${esc(p.categorie || '')}</td>` : ''}<td class="n">${esc(p.personnes || 1)}</td><td>${p.arrivee_le ? esc(fmtDate(p.arrivee_le, true)) : ''}</td></tr>`).join('')}
       </tbody></table></body></html>`;
     const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
     document.body.appendChild(f);
@@ -606,6 +759,37 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       case 'org-actualiser': o.erreur = null; o.tableau = null; o.inscrits = null; o.stats = null; rendre(false); charger(o, 'tout'); return true;
       case 'org-deconnexion': if (window.ODC_OUBLIER_COMPTE) window.ODC_OUBLIER_COMPTE(); Promise.resolve(D.deconnexion()).finally(() => { S.org = null; S.pointeur = undefined; S.staff = false; rendre(false); }); return true;
       case 'org-export': exporter(o); return true;
+      case 'org-inv-copier': {
+        const champ = document.querySelector('.lien-invitation');
+        const v = champ ? champ.value : '';
+        Promise.resolve(navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(v) : Promise.reject(new Error('x')))
+          .then(() => toast('Lien d\'invitation copié'), () => { if (champ) { champ.focus(); champ.select(); } toast('Sélectionnez le lien et copiez-le.'); });
+        return true;
+      }
+      case 'org-inv-nouveau':
+        // Deux touches pour confirmer : l'ancien lien cessera de marcher pour tout le monde.
+        if (o.confirmeInv !== true) { o.confirmeInv = true; toast('Touchez encore « Remplacer le lien » pour confirmer : l\'ancien lien ne marchera plus.'); setTimeout(() => { o.confirmeInv = false; }, 6000); return true; }
+        o.confirmeInv = false;
+        act(async () => { const rv = await D.orgModifierVisibilite(o.evId, 'prive', true); if (rv && rv.code_invitation && window.ODC_GARDER_INVITATION) window.ODC_GARDER_INVITATION(rv.code_invitation); toast('Nouveau lien créé : envoyez-le à vos invités.'); });
+        return true;
+      case 'org-moy-ajouter': case 'org-moy-retirer': {
+        lireLignesMoyens(document.querySelector('form[data-form="org-dons"]'));
+        if (!o.moyLignes) o.moyLignes = [];
+        if (a === 'org-moy-ajouter' && o.moyLignes.length < 4) o.moyLignes.push({ type: 'orange_money', valeur: '', titulaire: '' });
+        if (a === 'org-moy-retirer') o.moyLignes.splice(Number(b.dataset.i), 1);
+        rendre(false); return true;
+      }
+      case 'org-don-recu': act(async () => { await D.orgMarquerContribution(o.evId, b.dataset.id, b.dataset.v === '1'); }); return true;
+      case 'org-cat-ajouter': case 'org-cat-retirer': {
+        lireLignesCategories(document.querySelector('form[data-form="org-categories"]'));
+        if (!o.catLignes) o.catLignes = [];
+        if (a === 'org-cat-ajouter' && o.catLignes.length < 8) o.catLignes.push({ id: null, nom: '', description: '', places: '', personnes: '', restantes: null });
+        if (a === 'org-cat-retirer') o.catLignes.splice(Number(b.dataset.i), 1);
+        rendre(false);
+        const champ = a === 'org-cat-ajouter' && document.querySelector('form[data-form="org-categories"] [name="nom_' + (o.catLignes.length - 1) + '"]');
+        if (champ) champ.focus();
+        return true;
+      }
       case 'org-imprimer': exporter(o, true); return true;
       case 'org-rapport': rapport(o); return true;
       case 'org-plus':
@@ -709,7 +893,13 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       return true;
     }
     if (!o) return false;
-    if (type === 'org-recherche') { o.q = String(v.q || '').trim(); o.inscrits = null; await charger(o, 'inscrits'); return true; }
+    if (type === 'org-recherche') {
+      o.q = String(v.q || '').trim();
+      // Liste entière : elle reste affichée et filtrée pendant que la base envoie les dernières inscriptions.
+      const grande = !!o.inscrits && !listeEntiere(o);
+      o.qs = grande ? o.q : ''; if (grande) o.inscrits = null;
+      majResultats(o); await charger(o, 'inscrits'); return true;
+    }
     if (type === 'org-activite') {
       if (v.mode_inscription === 'externe' && !/^https:\/\//.test(String(v.lien_inscription || '').trim())) { echec("Indiquez le lien d'inscription (https://)."); return true; }
       await D.enregistrerActivite({ id: v.id || null, evenement_id: o.evId, type: v.type, titre: v.titre, resume: v.resume, description: v.description,
@@ -731,6 +921,52 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       await D.orgModifierEvenement(o.evId, { titre: v.titre.trim(), date_debut: v.date_debut, heure_debut: v.heure_debut || '', lieu: v.lieu, ville: v.ville,
         places: v.places || '', inscriptions_fin: fin ? fin.toISOString() : '', resume: (o.tableau.evenement || {}).resume, description: (o.tableau.evenement || {}).description, date_texte: (o.tableau.evenement || {}).date_texte });
       toast('Informations enregistrées');
+      if (x.rechargerEvs) await x.rechargerEvs();
+      await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-visibilite') {
+      const vis = v.visibilite === 'prive' ? 'prive' : 'public';
+      const rv = await D.orgModifierVisibilite(o.evId, vis, false);
+      if (rv && rv.code_invitation && window.ODC_GARDER_INVITATION) window.ODC_GARDER_INVITATION(rv.code_invitation);
+      toast(vis === 'prive' ? 'Événement privé : il n\'apparaît plus dans l\'application. Envoyez le lien d\'invitation.' : 'Événement public : il est visible dans l\'application.');
+      S.evsAJour = false; if (x.rechargerEvs) await x.rechargerEvs();
+      await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-dons') {
+      const actifs = !!v.actifs;
+      lireLignesMoyens(f);
+      const moyens = (o.moyLignes || []).filter((m) => String(m.valeur || '').trim());
+      if (actifs && !v.devise) { echec('Choisissez la devise des dons.'); return true; }
+      if (actifs && !moyens.length && String(v.instructions || '').trim().length < 5) { echec('Ajoutez au moins un moyen de paiement.'); return true; }
+      await D.orgModifierDons(o.evId, actifs, v.devise, v.instructions, moyens);
+      o.moyLignes = null;
+      toast(actifs ? 'Dons proposés aux invités' : 'Dons désactivés');
+      if (x.rechargerEvs) await x.rechargerEvs();
+      await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-categories') {
+      lireLignesCategories(f);
+      const pris = [];
+      const slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'billet';
+      const liste = [];
+      for (const c of o.catLignes || []) {
+        const nom = String(c.nom || '').trim();
+        if (!nom) { echec('Chaque catégorie doit avoir un nom (ou retirez la ligne vide).'); return true; }
+        let id = c.id; if (!id) { id = slug(nom); let k = 2; while (pris.includes(id) || (o.catLignes || []).some((x) => x !== c && x.id === id)) id = slug(nom).slice(0, 21) + '-' + k++; }
+        pris.push(id);
+        liste.push({ id, nom, description: String(c.description || '').trim() || null, places: c.places === '' ? null : Number(c.places), personnes: c.personnes === '' ? null : Number(c.personnes) });
+      }
+      await D.orgModifierCategories(o.evId, liste);
+      o.catLignes = null;
+      toast(liste.length ? 'Catégories de billets enregistrées' : 'Catégories retirées : un seul type de billet');
+      if (x.rechargerEvs) await x.rechargerEvs();
+      await charger(o, 'tout'); return true;
+    }
+    if (type === 'org-raccourci') {
+      const r = String(v.raccourci || '').trim().toLowerCase();
+      if (r && !/^[a-z0-9]{3,20}$/.test(r)) { echec('Lien court : 3 à 20 caractères, lettres minuscules et chiffres seulement.'); return true; }
+      await D.orgModifierRaccourci(o.evId, r);
+      toast(r ? 'Lien court enregistré : inscription.odyssee-env.com/e/' + r : 'Lien court retiré');
       if (x.rechargerEvs) await x.rechargerEvs();
       await charger(o, 'tout'); return true;
     }
@@ -759,5 +995,5 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
     return false;
   }
 
-  return { vue, clic, soumettre };
+  return { vue, clic, soumettre, saisie };
 };

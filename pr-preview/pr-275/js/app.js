@@ -8,6 +8,32 @@
   const D = window.ODC_DATA.creer();
   const vue = document.getElementById('vue');
 
+  // Relevé des erreurs (revue 1 n°96, migration 058) : en production seulement, au plus 5 par
+  // ouverture de page, uniquement pour les scripts de l'application ; pas de donnée personnelle
+  // (le serveur masque aussi e-mails et numéros). Lecture par les administrateurs dans Odyris.
+  if (D.mode === 'production' && D.signalerErreur) {
+    let nbErreurs = 0;
+    const versionApp = () => (window.caches && caches.keys ? caches.keys().then((k) => k.find((x) => /^odc-v/.test(x)) || '').catch(() => '') : Promise.resolve(''));
+    const signaler = (message, source) => {
+      message = String(message || '').trim();
+      if (!message || nbErreurs >= 5 || /Failed to fetch|NetworkError|Load failed|réseau|AbortError/i.test(message)) return;
+      nbErreurs += 1;
+      versionApp().then((version) => D.signalerErreur({
+        message: message.slice(0, 300), source: String(source || '').slice(0, 200), version,
+        page: (location.hash.slice(1).split(/[?&=]/)[0] || 'accueil').slice(0, 80), navigateur: navigator.userAgent.slice(0, 120)
+      })).catch(() => { /* le relevé ne doit jamais gêner l'application */ });
+    };
+    window.addEventListener('error', (e) => {
+      if (!e || !e.filename || e.filename.indexOf(location.origin + '/') !== 0) return;   // extensions, scripts tiers
+      signaler(e.message, e.filename.replace(location.origin, '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0));
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const r = e && e.reason; const pile = r && r.stack ? String(r.stack).split('\n').find((l) => l.indexOf(location.origin + '/') >= 0) || '' : '';
+      if (!pile) return;   // promesse rejetée hors du code de l'application
+      signaler('Promesse rejetée : ' + ((r && r.message) || String(r)), pile.trim().replace(location.origin, ''));
+    });
+  }
+
   // ---------------------------------------------------------------
   // Outils
   // ---------------------------------------------------------------
@@ -268,6 +294,53 @@
     return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
   }
 
+  // ---------- Événements privés (migration 060) ----------
+  // Un événement privé n'est dans aucune liste publique ; il s'ouvre par #inv/<code>. Les codes ouverts sur cet
+  // appareil sont gardés (au plus 20) pour retrouver l'événement, son pass et son espace après un rechargement.
+  const RX_INV = /^[a-z0-9]{24}$/;
+  const estPrive = (e) => !!(e && e.visibilite === 'prive');
+  const evsPublics = () => (S.evs || []).filter((e) => !estPrive(e));
+  function enregistrerPrive(ev, code) {
+    ev.invitation = code;
+    window.ODC_CODES_INVITATION = window.ODC_CODES_INVITATION || {};
+    if (ev.slug) window.ODC_CODES_INVITATION[ev.slug] = code;
+    return ev;
+  }
+  async function evenementsPrives() {
+    const codes = (stockage.lire('odc_invitations') || []).filter((c) => RX_INV.test(c));
+    if (!codes.length || !D.evenementInvitation) return [];
+    const res = await Promise.all(codes.map((c) => D.evenementInvitation(c).then((ev) => ({ c, ev }), () => ({ c, ev: undefined }))));
+    // Code remplacé par les organisateurs (ou événement retiré) : on l'oublie ; erreur réseau : on le garde.
+    const gardes = res.filter((x) => x.ev !== null).map((x) => x.c);
+    if (gardes.length !== codes.length) stockage.ecrire('odc_invitations', gardes);
+    return res.filter((x) => x.ev).map((x) => enregistrerPrive(x.ev, x.c));
+  }
+  // Membre d'une organisation : ses événements privés restent ouvrables depuis « Mes événements à gérer ».
+  function garderInvitationsEquipe(l) {
+    const codes = stockage.lire('odc_invitations') || [];
+    const nouveaux = (l || []).map((x) => x.code_invitation).filter((c) => RX_INV.test(c || '') && !codes.includes(c));
+    if (!nouveaux.length) return;
+    stockage.ecrire('odc_invitations', nouveaux.concat(codes).slice(0, 20));
+    chargerEtat();
+  }
+  window.ODC_GARDER_INVITATION = (code) => garderInvitationsEquipe([{ code_invitation: code }]);
+  async function ouvrirInvitation(code) {
+    if (S.invOuverture === code) return; S.invOuverture = code; S.invErreur = null;
+    try {
+      const ev = await D.evenementInvitation(code);
+      if (!ev) { S.invErreur = 'introuvable'; rendre(false); return; }
+      const codes = [code].concat((stockage.lire('odc_invitations') || []).filter((c) => c !== code && RX_INV.test(c))).slice(0, 20);
+      stockage.ecrire('odc_invitations', codes);
+      enregistrerPrive(ev, code);
+      S.evs = (S.evs || []).filter((x) => x.id !== ev.id).concat([ev]);
+      location.replace('#event/' + encodeURIComponent(ev.slug));
+    } catch (e) { S.invErreur = 'reseau'; S.invOuverture = null; rendre(false); }
+  }
+  const vueInvitation = () => `${entete('Invitation', 'accueil')}<div class="pad pile">${S.invErreur === 'introuvable'
+      ? `<div class="info r">${I.info}<span>Cette invitation n'est plus valable : les organisateurs ont peut-être changé le lien. Demandez-leur le nouveau lien.</span></div>`
+      : S.invErreur === 'reseau' ? `<div class="info r">${I.info}<span>Connexion impossible. Vérifiez votre réseau, puis rouvrez le lien d'invitation.</span></div>`
+      : '<p class="vide">Ouverture de l\'invitation…</p>'}</div>`;
+
   async function chargerEtat() {
     try {
       // Chaque source est indépendante : une panne de l'une ne bloque plus les autres. Si la liste des événements
@@ -278,7 +351,7 @@
         D.evenements().then((x) => x || [], () => null)
       ]);
       S.etat = etat; S.annonces = ann || [];
-      if (evs) S.evs = evs;
+      if (evs) S.evs = evs.concat(await evenementsPrives());
       else { clearTimeout(S.relanceEvs); S.relanceEvs = setTimeout(chargerEtat, 6000); }
       const v = route();
       if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'explorer', 'actions', 'evenement', 'espace', 'organisation'].includes(v)) rendre(false);
@@ -348,6 +421,7 @@
   // Écrans
   // ---------------------------------------------------------------
   const V = {};
+  V.invitation = () => vueInvitation();
 
   const couleurDist = { vert: ['#e6f2e3', '#0b4d2c'], jaune: ['#fdf3cf', '#13241a'], rouge: ['#fde8e8', '#c62828'] };
   function lignesDistances(choisi, action) {
@@ -381,7 +455,7 @@
     if (!S.evs) return '<p class="vide">Chargement…</p>';
     const cat = HUB_CATS.find((c) => c[0] === (S.hubCat || 'tous')) || HUB_CATS[0];
     const q = (S.hubQ || '').trim().toLowerCase();
-    const l = S.evs.filter((e) => e.rubrique !== 'action' && !passe(e))
+    const l = evsPublics().filter((e) => e.rubrique !== 'action' && !passe(e))
       .filter((e) => !cat[3] || cat[3].includes(e.type) || (cat[3].includes('__enligne') && estEnLigne(e)))
       .filter((e) => !q || [e.titre, e.ville, e.resume, orgEv(e)].filter(Boolean).join(' ').toLowerCase().includes(q));
     const aide = cat[4] ? `<p class="note" style="margin:0">${cat[4]}</p>` : '';
@@ -402,18 +476,18 @@
       ${tout ? '' : `<button type="button" class="btn contour" data-action="hub-tout">Voir les ${l.length} événements</button>`}`;
   }
   function hubUne() {
-    const evs = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && e.inscription !== 'course20km').slice(0, 6);
+    const evs = evsPublics().filter((e) => e.rubrique !== 'action' && !passe(e) && e.inscription !== 'course20km').slice(0, 6);
     const dixKm = `<a class="une-carte" href="#course"><img src="images/coureurs.webp" alt="" loading="lazy"><span class="une-voile"></span>
         <span class="une-txt"><b>10 KM de Yaoundé 2027</b><span>${esc(C.evenement.dateTexte)} · Yaoundé</span><em>L'Odyssée de l'environnement</em></span></a>`;
     return dixKm + evs.map((e) => {
-      const img = imgSure(e.image) || HEROS[e.slug] || null;
+      const img = imageCarteEv(e);
       return `<a class="une-carte" ${lienEv(e)}>${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="une-fond" style="background:${esc(e.couleur || 'var(--vert)')}"></span>`}<span class="une-voile"></span>
         <span class="une-txt"><b>${esc(e.titre)}</b><span>${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span><em>${esc(orgEv(e))}</em></span></a>`;
     }).join('');
   }
   function hubOrganisations() {
     const vues = new Map();
-    for (const e of (S.evs || []).filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, slug: e.organisation_slug || 'odyssee' }); vues.get(n).n += 1; }
+    for (const e of evsPublics().filter((x) => x.rubrique !== 'action')) { const n = orgEv(e); if (!vues.has(n)) vues.set(n, { nom: n, n: 0, slug: e.organisation_slug || 'odyssee' }); vues.get(n).n += 1; }
     // La recherche de l'accueil filtre aussi les organisations (nom).
     const q = (S.hubQ || '').trim().toLowerCase();
     const l = [...vues.values()].filter((o) => !q || o.nom.toLowerCase().includes(q));
@@ -425,7 +499,7 @@
   }
 
   V.accueil = () => {
-    const prochains = S.evs ? S.evs.filter((e) => !passe(e)) : [];
+    const prochains = S.evs ? evsPublics().filter((e) => !passe(e)) : [];
     const course = prochains.find((e) => e.inscription === 'course20km');
     const jours = Math.max(0, Math.floor((new Date(C.evenement.depart) - Date.now()) / 86400000));
     const tuiles = [
@@ -549,216 +623,9 @@
       </details>
     </div>`;
 
-  V.course = () => {
-    const n = (S.etat && S.etat.inscrits) || {};
-    const d = distance(S.choix.distance);
-    const total = Object.values(n).reduce((a, b) => a + b, 0);
-    return `
-      ${entete(C.evenement.nom, 'evenements')}
-      <img src="images/hero-accueil.webp" alt="" style="width:100%;height:170px;object-fit:cover;object-position:50% 25%">
-      <div class="pad pile">
-        <div class="carte pile" style="margin-top:-40px;position:relative;box-shadow:var(--ombre);gap:8px">
-          <span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.cal}<span style="color:var(--encre)">${esc(dateCourse())}</span></span>
-          <span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.lieu}<span style="color:var(--encre)">${esc(C.evenement.lieu)}</span></span>
-          ${total ? `<span style="display:flex;gap:10px;align-items:center;color:var(--vert)">${I.groupe}<span style="color:var(--encre)">${total.toLocaleString('fr-FR')} inscrit${total > 1 ? 's' : ''}</span></span>` : ''}
-        </div>
-        ${new Date(C.evenement.depart) > new Date() ? compte() : ''}
-        <h2 class="titre-centre" style="margin-top:6px">Choisissez votre distance</h2>
-        ${lignesDistances(d.id, 'distance')}
-        <div class="carte pile" style="gap:4px"><b>Tarif ${esc(d.km)}</b><span class="note">${d.tarifs.etudiant === d.tarifs.travailleur ? `${fcfa(d.tarifs.etudiant)} pour tous` : `Étudiants ${fcfa(d.tarifs.etudiant)} · Travailleurs ${fcfa(d.tarifs.travailleur)}`}. Tarifs provisoires jusqu'à la validation de la course.</span></div>
-        <a class="carte lien-carte" href="#parcours"><b>Voir le parcours</b><span>Voir</span></a>
-        <a class="carte lien-carte" href="#suivi"><b>Carte et suivi des coureurs en direct</b><span>Voir</span></a>
-      </div>
-      <div class="barre-bas">${boutonInscription(d, 'vert-fonce')}</div>`;
-  };
-
-  V.inscription = () => {
-    const ei = etatInscriptions();
-    if (!ei.ouvert || ei.complet) {
-      return `${entete('Inscription', 'course')}<div class="pad pile">
-        <div class="info r">${I.info}<span>${esc(!ei.ouvert ? ei.message : 'Complet : toutes les places de cette vague sont prises. Suivez nos annonces pour la prochaine ouverture.')}</span></div>
-        <a class="btn contour" href="#dossard">Retrouver mon inscription</a><a class="btn contour" href="#actualites">Voir les annonces</a></div>`;
-    }
-    const D0 = S.insData || {};
-    const pf = S.profil || {};
-    const val = (k, def) => esc(D0[k] != null ? D0[k] : (pf[k] != null ? pf[k] : (def || '')));
-    if ((S.insEtape || 1) === 1) {
-      return `${entete('Inscription', 'course')}
-        ${etapes(1)}
-        <div class="pad">
-          <form data-form="ins1" novalidate>
-            <h2 class="titre-form">Mes informations</h2>
-            <label class="champ ico-champ"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1">Nom *<input name="nom" required maxlength="80" autocomplete="family-name" value="${val('nom')}"></span></label>
-            <label class="champ ico-champ"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1">Prénom *<input name="prenom" required maxlength="80" autocomplete="given-name" value="${val('prenom')}"></span></label>
-            <label class="champ ico-champ"><span class="i">${I.cal}</span><span class="pile" style="gap:4px;flex:1">Date de naissance * <small>jour, mois, année (touchez l'année pour la changer)</small><input name="date_naissance" required type="date" max="${dateMaxNaissance()}" value="${val('date_naissance')}"></span></label>
-            <div class="champ ico-champ" role="group" aria-label="Sexe"><span class="i">${I.personne}</span><span class="pile" style="gap:4px;flex:1"><span>Sexe *</span>
-              <span class="radios" role="radiogroup" aria-label="Sexe">${[['M', 'Homme'], ['F', 'Femme']].map(([k, t]) => `<label><input type="radio" name="sexe" value="${k}" required ${D0.sexe === k ? 'checked' : ''}> ${t}</label>`).join('')}</span></span></div>
-            <label class="champ ico-champ"><span class="i">${I.telephone}</span><span class="pile" style="gap:4px;flex:1">Téléphone Mobile Money *<input name="telephone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="+237 6XX XX XX XX" maxlength="20" value="${val('telephone')}"></span></label>
-            <label class="champ ico-champ"><span class="i">${I.info}</span><span class="pile" style="gap:4px;flex:1">E-mail *<input name="email" required type="email" inputmode="email" autocomplete="email" maxlength="120" value="${val('email')}"></span></label>
-            <div class="grille2">
-              <label class="champ">Contact d'urgence *<input name="urgence_nom" required maxlength="80" placeholder="Nom" value="${val('urgence_nom')}"></label>
-              <label class="champ">Son téléphone *<input name="urgence_tel" required type="tel" inputmode="tel" maxlength="20" placeholder="+237" value="${val('urgence_tel')}"></label>
-            </div>
-            <p class="erreur" role="alert"></p>
-            <button class="btn vert-fonce" type="submit">Suivant ${I.fleche}</button>
-          </form>
-        </div>`;
-    }
-    const d = distance(S.choix.distance);
-    const prix = d.tarifs[S.choix.categorie];
-    S.choix.don = 0; // Fonds retiré de l'application publique : aucun don dans l'inscription
-    const tailles = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-    return `${entete('Choix de la course', null)}
-      ${etapes(2)}
-      <div class="pad">
-        <form data-form="inscription" novalidate>
-          <h2 class="titre-centre">Choisissez votre distance</h2>
-          ${lignesDistances(d.id, 'distance')}
-          <h2 class="titre-form">Je m'inscris en tant que</h2>
-          <div class="grille2">${['etudiant', 'travailleur'].map((c) => `
-            <button type="button" class="choix" data-action="categorie" data-cat="${c}" aria-pressed="${S.choix.categorie === c}" style="flex-direction:column;align-items:flex-start;gap:2px">
-              <b>${CAT[c]}</b><span class="note">${fcfa(d.tarifs[c])}</span></button>`).join('')}</div>
-          ${S.choix.categorie === 'etudiant' ? `<div class="info j">${I.info}<span>Carte d'étudiant à présenter au retrait du dossard.</span></div>` : ''}
-          <h2 class="titre-form">Taille du t-shirt</h2>
-          <div class="tailles-ins" role="radiogroup" aria-label="Taille du t-shirt">${tailles.map((t) => `<button type="button" data-action="taille-ins" data-t="${t}" role="radio" aria-checked="${S.choix.taille === t}">${t}</button>`).join('')}</div>
-          <label class="case"><input type="checkbox" name="reglement" required> <span>J'accepte le règlement de la course et je certifie être apte à la course à pied.</span></label>
-          ${mineurLeJourJ((S.insData || {}).date_naissance) ? `<label class="case"><input type="checkbox" name="consentement_parental" required> <span><b>Moins de 18 ans le jour de la course :</b> un parent ou représentant légal autorise cette inscription et le traitement de ces données.</span></label>` : ''}
-          <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement utilise mes données pour organiser la course (inscription, paiement, dossard, sécurité, résultats), conformément au RGPD et aux lois de protection des données du pays où je me trouve. Elles sont hébergées sur des serveurs en Europe (Supabase). Elles ne sont jamais vendues ni louées, et ne sont communiquées qu'aux prestataires techniques nécessaires (hébergement, paiement). Mes coordonnées (nom complet, téléphone, e-mail, contact d'urgence, date de naissance précise) sont effacées au plus tard trois mois après la course. Sont alors conservés : pour les résultats, mon prénom, l'initiale de mon nom, mon année de naissance, mon sexe, mon épreuve, ma catégorie, mon dossard et mon résultat ; pour la comptabilité, la référence de l'inscription, son statut, les montants payés et leurs dates. Pour consulter, corriger ou faire supprimer mes données : contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
-          <p class="erreur" role="alert"></p>
-          <div class="barre-bas" style="margin:0 -16px;bottom:72px">
-            <div class="recap"><span>${esc(d.km)} · ${CAT[S.choix.categorie]}${S.choix.taille ? ' · ' + S.choix.taille : ''}</span><b data-total>${fcfa(prix)}</b></div>
-            <div style="display:flex;gap:8px"><button class="btn contour" type="button" data-action="ins-retour" style="flex:0 0 auto;width:auto">${I.retour}</button><button class="btn vert-fonce" type="submit">Continuer ${I.fleche}</button></div>
-          </div>
-        </form>
-      </div>`;
-  };
-
-  // Délai pendant lequel une inscription non payée garde sa place (réglé par l'équipe)
-  const delaiPaiementH = () => Number(S.etat && S.etat.inscriptions && S.etat.inscriptions.delai_paiement_heures) || 48;
-  const limitePaiement = (x) => new Date(x.paiement_avant || (new Date(x.created_at).getTime() + delaiPaiementH() * 3600e3));
-  const delaiDepasse = (x) => x.statut === 'en_attente' && (x.paiement_avant || x.created_at) && limitePaiement(x) < new Date();
-
-  V.paiement = () => {
-    if (!S.moi) return `${entete('Paiement', 'accueil')}<div class="pad pile"><p class="vide">Aucune inscription en cours sur ce téléphone.</p><a class="btn" href="#course">S'inscrire</a><a class="btn contour" href="#dossard">Retrouver mon inscription</a></div>`;
-    const x = S.consult;
-    if (!x) { consulterMoi().then(() => route() === 'paiement' && rendre(false)); return `${entete('Paiement', 'dossard')}<p class="vide">Chargement…</p>`; }
-    if (x.statut !== 'en_attente') { location.hash = x.statut === 'paiement_declare' ? 'confirmation' : 'dossard'; return ''; }
-    const lim = (x.paiement_avant || x.created_at) ? limitePaiement(x) : null;
-    const refus = x.motif_refus ? `<div class="pad" style="padding-bottom:0"><div class="info r">${I.info}<span><b>Votre paiement n'a pas été retrouvé par l'équipe :</b> ${esc(x.motif_refus)}. Vérifiez l'identifiant de transaction dans le SMS de confirmation Mobile Money et déclarez-le à nouveau ci-dessous.</span></div></div>` : '';
-    const avis = !lim ? '' : delaiDepasse(x)
-      ? `<div class="pad" style="padding-bottom:0"><div class="info r">${I.info}<span>Le délai de paiement est dépassé : votre place n'est plus réservée. Vous pouvez encore payer s'il reste des places.</span></div></div>`
-      : `<div class="pad" style="padding-bottom:0"><div class="info">${I.info}<span>Votre place est réservée jusqu'au ${esc(lim.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}.</span></div></div>`;
-    return `${entete('Paiement', 'dossard')}${etapes(3)}${refus}${avis}${blocPaiement('inscription', x.reference, S.moi.telephone, x.montant + x.don)}`;
-  };
-
-  V.confirmation = () => {
-    if (!S.moi) { location.hash = 'dossard'; return ''; }
-    const x = S.consult;
-    if (!x) { consulterMoi().then(() => route() === 'confirmation' && rendre(false)); return `${entete('Mon inscription', 'accueil')}<p class="vide">Chargement…</p>`; }
-    // Jamais de « Félicitations » sans inscription vérifiée : erreur réseau, inscription introuvable,
-    // paiement pas encore déclaré ou inscription annulée ont chacun leur écran.
-    if (x.erreur) return `${entete('Mon inscription', 'accueil')}<div class="pad pile"><div class="info">${I.info}<span>Impossible de vérifier votre inscription pour le moment (${esc(x.erreur)}). Vérifiez votre connexion.</span></div><button class="btn" data-action="recharger-confirmation">Réessayer</button><a class="btn clair" href="#dossard">Retrouver mon dossard</a></div>`;
-    if (x.introuvable) return `${entete('Mon inscription', 'accueil')}<div class="pad pile"><p class="vide">Inscription introuvable. Elle a peut-être été annulée ou a expiré.</p><a class="btn" href="#dossard">Retrouver mon dossard</a></div>`;
-    if (x.statut === 'en_attente') { location.hash = 'paiement'; return ''; }
-    if (x.statut === 'annule') return `${entete('Mon inscription', 'accueil')}<div class="pad pile"><div class="info">${I.info}<span>Cette inscription (${esc(x.reference)}) a été annulée. Contactez l'organisation si c'est une erreur.</span></div><a class="btn" href="#course">Retour à la course</a></div>`;
-    const d = distance(x.distance);
-    const debut = new Date(C.evenement.depart);
-    const fmt = (t) => t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-    const agenda = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(C.evenement.nom + ' · ' + d.km)
-      + '&dates=' + fmt(debut) + '/' + fmt(new Date(debut.getTime() + 4 * 3600e3)) + '&location=' + encodeURIComponent(C.evenement.lieu)
-      + '&details=' + encodeURIComponent('Dossard : référence ' + x.reference + '. Date provisoire.');
-    return `${entete(x.statut === 'paye' ? 'Inscription confirmée' : 'Paiement en vérification', 'accueil')}
-      ${etapes(4)}
-      <div class="pad pile" style="align-items:stretch">
-        <div class="bravo">
-          <svg class="confettis" viewBox="0 0 300 70" aria-hidden="true">${[[20,30,'#c62828',20],[48,12,'#f7c51e',-30],[70,44,'#0b4d2c',45],[230,14,'#c62828',-20],[256,40,'#f7c51e',30],[280,20,'#0b4d2c',-45],[96,18,'#f7c51e',15],[204,50,'#0b4d2c',60]].map(([x0, y0, c, r]) => `<rect x="${x0}" y="${y0}" width="12" height="5" rx="2" fill="${c}" transform="rotate(${r} ${x0} ${y0})"/>`).join('')}</svg>
-          <span class="bravo-ok">${I.ok}</span>
-          <h2>${x.statut === 'paye' ? 'Félicitations !' : 'Merci !'}</h2>
-          <p>Votre inscription au ${esc(C.evenement.nom)} est ${x.statut === 'paye' ? 'confirmée' : 'enregistrée : le paiement déclaré est en cours de vérification'}.</p>
-        </div>
-        <div class="recap-liste">
-          <span>${I.personne}<b>${esc(x.prenom)} ${esc(x.nom)}</b></span>
-          <span>${I.coureur}Distance : ${esc(d.km.toUpperCase())}</span>
-          <span>${I.maillot}Taille : ${esc(x.taille_tshirt || 'non indiquée')}</span>
-          <span>${I.cal}${esc(C.evenement.dateTexte)}${C.evenement.dateProvisoire ? ' (provisoire)' : ''}</span>
-        </div>
-        ${x.statut === 'paiement_declare' ? `<div class="info">${I.info}<span>Paiement en cours de vérification. Votre dossard s'active dès validation par l'équipe.</span></div>` : ''}
-        <a class="btn clair" href="${esc(agenda)}" rel="noopener">${I.cal} Ajouter au calendrier</a>
-        <button class="btn clair" data-action="partager">${I.partage} Partager</button>
-        <a class="btn vert-fonce" href="#dossard">Voir mon dossard</a>
-      </div>`;
-  };
-
-  async function consulterMoi() {
-    if (!S.moi) { S.consult = null; return null; }
-    try {
-      S.consult = await D.consulter(S.moi.reference, S.moi.telephone);
-      if (!S.consult) S.consult = { introuvable: true };
-      else if (S.consult.dossard && S.moi.dossard !== S.consult.dossard) { S.moi.dossard = S.consult.dossard; S.moi.distance = S.consult.distance; stockage.ecrire('odc_mes', S.mes); }
-    } catch (e) { S.consult = { erreur: e.message }; }
-    return S.consult;
-  }
-
-  V.dossard = () => {
-    const recherche = `
-      <form data-form="retrouver" class="carte" novalidate>
-        <b>Retrouver une inscription</b>
-        <label class="champ">Référence<input name="reference" required placeholder="ODY-XXXXXX" maxlength="20" autocapitalize="characters" autocomplete="off"></label>
-        <label class="champ">Téléphone utilisé à l'inscription<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
-        <p class="erreur" role="alert"></p>
-        <button class="btn" type="submit">Afficher</button>
-      </form>`;
-    if (!S.moi || S.recherche) return `${entete('Retrouver mon inscription', 'accueil')}<div class="pad pile"><p class="note">Votre référence commence par ODY. Elle s'affiche à la fin de l'inscription.</p>${recherche}${S.moi ? '<button class="btn contour" data-action="annuler-recherche">Retour à mes inscriptions</button>' : '<a class="btn contour" href="#course">Je ne suis pas encore inscrit</a>'}</div>`;
-    const x = S.consult;
-    if (!x) { consulterMoi().then(() => route() === 'dossard' && rendre(false)); return `${entete('Mon dossard', 'accueil')}<p class="vide">Chargement…</p>`; }
-    if (x.erreur) return `${entete('Mon dossard', 'accueil')}<div class="pad pile"><div class="info r">${I.info}<span>${esc(x.erreur)}</span></div><button class="btn" data-action="recharger">Réessayer</button></div>`;
-    if (x.introuvable) return `${entete('Mon dossard', 'accueil')}<div class="pad pile"><div class="info r">${I.info}<span>Inscription introuvable. Vérifiez la référence et le téléphone.</span></div>${recherche}</div>`;
-    const d = distance(x.distance);
-    const oublier = `
-      <div class="pile" style="gap:8px">
-        <a class="btn contour" href="#course">Inscrire une autre personne</a>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-          <button class="btn contour petit" data-action="ajout">Retrouver une autre inscription</button>
-          <button class="btn contour petit" data-action="oublier">Retirer de ce téléphone</button>
-        </div>
-      </div>`;
-    const selecteur = S.mes.length > 1 ? `<div class="pad" style="padding-bottom:0"><p class="note" style="margin:0 0 6px">Mes inscriptions sur ce téléphone</p><div class="puces">${S.mes.map((m) => `<button type="button" class="puce" data-action="choisir-moi" data-ref="${esc(m.reference)}" aria-pressed="${m.reference === S.moi.reference}">${esc(m.prenom || m.reference)}</button>`).join('')}</div></div>` : '';
-    if (x.statut !== 'paye') {
-      return `${entete('Mon inscription', 'accueil')}${selecteur}
-        <div class="pad pile">
-          <div class="carte pile" style="gap:6px">
-            <span class="statut s-${esc(x.statut)}">${esc(STATUT[x.statut] || x.statut)}</span>
-            <b style="font-size:20px">${esc(x.prenom)} ${esc(x.nom)}</b>
-            <span class="note">${esc(d.km)} · ${esc(d.nom)} · ${CAT[x.categorie] || ''}</span>
-            <span class="note">Référence <span class="ref">${esc(x.reference)}</span></span>
-            <span class="note">Montant : ${fcfa(x.montant + x.don)}${x.don ? ` dont ${fcfa(x.don)} de don` : ''}</span>
-          </div>
-          ${x.statut === 'en_attente' && x.motif_refus ? `<div class="info r">${I.info}<span><b>Paiement non retrouvé :</b> ${esc(x.motif_refus)}. Déclarez à nouveau le bon identifiant de transaction.</span></div>` : ''}
-          ${x.statut === 'en_attente' ? `<a class="btn j" href="#paiement">${x.motif_refus ? 'Déclarer à nouveau mon paiement' : 'Payer maintenant'}</a>` : ''}
-          ${x.statut === 'paiement_declare' ? `<div class="info">${I.info}<span>Votre paiement est en cours de vérification. Revenez plus tard : votre numéro de dossard s'affichera ici.</span></div><button class="btn contour" data-action="recharger">Actualiser</button>` : ''}
-          ${x.statut === 'annule' ? `<div class="info r">${I.info}<span>Cette inscription a été annulée. Contactez l'organisation si c'est une erreur.</span></div>` : ''}
-          ${oublier}
-        </div>`;
-    }
-    return `
-      ${entete('Mon dossard', 'accueil')}
-      ${selecteur}
-      <div class="pad pile">
-        <div class="dossard2" id="dossard-imprimable">
-          <div class="d2-logo">${I.logoGrand}<span><b>L'ODYSSÉE</b><small>DE L'ENVIRONNEMENT</small></span></div>
-          <span class="d2-numero">${esc(x.dossard)}</span>
-          <b class="d2-nom">${esc(x.nom.toUpperCase())} ${esc(x.prenom)}</b>
-          <span class="d2-dist">${esc(d.km.toUpperCase())} – ${esc(d.nom)}</span>
-          <div id="qr" role="img" aria-label="QR code du dossard ${esc(x.dossard)}"></div>
-          <span class="d2-note">Présentez ce QR code le jour de la course.</span>
-          <span class="note">Réf. ${esc(x.reference)}${x.retire ? ' · dossard retiré' : ''}</span>
-          <svg class="d2-bandes" viewBox="0 0 360 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 L0 18 L150 46 Z" fill="#0b4d2c"/><path d="M120 46 L360 6 L360 26 L230 46 Z" fill="#f7c51e"/><path d="M250 46 L360 28 L360 46 Z" fill="#c62828"/></svg>
-        </div>
-        <button class="btn clair" data-action="pdf">${I.telecharger} Imprimer ou enregistrer en PDF</button>
-        ${oublier}
-      </div>`;
-  };
-
+  // Parcours d'inscription au 10 KM (course, inscription, paiement, confirmation, dossard) : js/course.js
+  const { delaiDepasse } = window.ODC_COURSE({ C, CAT, D, I, S, STATUT, V, blocPaiement, boutonInscription, compte, dateCourse, dateMaxNaissance, distance, entete, esc, etapes, etatInscriptions, fcfa, lignesDistances, mineurLeJourJ, stockage,
+    rendre: (h) => rendre(h), route: () => route() });
   V.fonds = () => {
     const publics = [
       ['Veuves', 'Femmes ayant perdu leur conjoint dans une catastrophe'],
@@ -914,7 +781,7 @@
     if (S.benevoleFait) return `${entete('Merci !', 'communaute')}<div class="pad pile">
       <div class="info">${I.ok}<span>Votre candidature est enregistrée, référence <span class="ref">${esc(S.benevoleFait)}</span>. L'équipe vous contactera pour confirmer votre mission.</span></div>
       <a class="btn" href="#accueil">Retour à l'accueil</a></div>`;
-    const evsOdy = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && !e.organisation_id);
+    const evsOdy = evsPublics().filter((e) => e.rubrique !== 'action' && !passe(e) && !e.organisation_id);
     return `${entete('Devenir bénévole', 'communaute', "L'Odyssée de l'environnement")}
       <div class="pad">
         <form data-form="benevole" novalidate>
@@ -1352,8 +1219,9 @@
   // Lien court /e/<slug> sur l'hôte public : page d'aperçu générée au dépôt (deploiement/generer_apercus.py)
   // avec le titre, la date et l'affiche de l'événement pour WhatsApp et les réseaux (revue 1 n°100) ;
   // sans page (événement tout récent), le serveur renvoie vers #event/<slug>. partageCourt: false le coupe.
-  const lienPublicEv = (e) => (C.partageCourt !== false && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
-    ? location.origin + '/e/' + e.slug : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
+  // Lien court choisi par l'organisateur (migration 056), sinon le nom de l'événement.
+  const lienPublicEv = (e) => estPrive(e) ? location.origin + location.pathname + '#inv/' + e.invitation : (C.partageCourt !== false && location.hostname === 'inscription.odyssee-env.com' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(e.slug || '')
+    ? location.origin + '/e/' + (/^[a-z0-9]{3,20}$/.test(e.raccourci || '') ? e.raccourci : e.slug) : location.origin + location.pathname + '#event/' + encodeURIComponent(e.slug));
   function texteInvitation(e) {
     const lieu = [e.lieu, e.lieu && e.ville && e.lieu.indexOf(e.ville) >= 0 ? '' : e.ville].filter(Boolean).join(', ');
     return `${e.titre}\n${quand(e)}${lieu ? '\n' + lieu : ''}\n${e.inscription === 'participation' ? 'Inscription gratuite et pass QR' : 'Toutes les infos'} sur Odyssée Event-Connect : ${lienPublicEv(e)}`;
@@ -1406,7 +1274,7 @@
     collecte: ['#0b4d2c', '#f7c51e'], reboisement: ['#2f7a46', '#e7f3dc'], recyclage: ['#1f6b5a', '#dcf0ec'], sensibilisation: ['#7a5b00', '#fdf1c4'], autre: ['#0b4d2c', '#e3f1e6'] };
   function visuelEv(e, cls) {
     if (imgSure(e.image)) return `<img class="${cls}" src="${esc(imgSure(e.image))}" alt="" loading="lazy">`;
-    if (e.slug && HEROS[e.slug]) return `<img class="${cls}" src="${esc(HEROS[e.slug])}" alt="" loading="lazy">`;
+    if (imageCarteEv(e)) return `<img class="${cls}" src="${esc(imageCarteEv(e))}" alt="" loading="lazy">`;
     if (e.type === 'course') return `<img class="${cls}" src="images/hero-accueil.webp" alt="" loading="lazy">`;
     const [fond, clair] = BANNIERES[e.type] || BANNIERES.autre;
     return `<span class="${cls} ev-motif" style="background:${fond};color:${clair}">${(TYPES[e.type] || TYPES.autre)[1]}</span>`;
@@ -1432,7 +1300,7 @@
 
   function listeEvs(rubrique, filtre, style) {
     if (!S.evs) return '<p class="vide">Chargement…</p>';
-    let l = S.evs.filter((e) => e.rubrique === rubrique);
+    let l = evsPublics().filter((e) => e.rubrique === rubrique);
     if (filtre === 'avenir') l = l.filter((e) => !passe(e) && !enCours(e));
     if (filtre === 'encours') l = l.filter(enCours);
     if (filtre === 'passes') l = l.filter(passe).reverse();
@@ -1469,8 +1337,8 @@
     const t = S.evType || 'hackathon';
     const T = { course: 'Courses et marches vertes', hackathon: 'Hackathons', forum: 'Forums et conférences', action: "Campagnes d'action", espaces: 'Espaces des organisations' };
     const rubrique = t === 'action' ? 'action' : 'evenement';
-    const l = t === 'espaces' ? (S.evs || []).filter((e) => e.mini_app && e.slug)
-      : (S.evs || []).filter((e) => e.rubrique === rubrique && (rubrique === 'action' || e.type === t));
+    const l = t === 'espaces' ? evsPublics().filter((e) => e.mini_app && e.slug)
+      : evsPublics().filter((e) => e.rubrique === rubrique && (rubrique === 'action' || e.type === t));
     const carte = (e) => `<a class="carte lien-carte" href="${e.slug ? '#event/' + encodeURIComponent(e.slug) : '#evenement'}"${e.slug ? '' : ` data-action="ouvrir-ev" data-id="${e.id}"`}>
         <span class="pile" style="gap:2px"><b>${esc(e.titre)}</b>${t === 'espaces' && e.organisation_nom ? `<span class="note">${esc(e.organisation_nom)}</span>` : ''}<span class="note">${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span></span><span style="color:var(--vert)">${I.fleche}</span></a>`;
     return `${entete(T[t] || 'Événements', 'evenements')}
@@ -1486,7 +1354,7 @@
   const normaliser = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function exFiltrer() {
     const q = normaliser(S.exQ), v = S.exVille || '', ty = S.exType || '', p = S.exQuand || 'avenir', auj = aujourdhui();
-    return (S.evs || []).filter((e) => e.rubrique === 'evenement').filter((e) => {   // les actions environnementales ont leur page « Nos actions »
+    return evsPublics().filter((e) => e.rubrique === 'evenement').filter((e) => {   // les actions environnementales ont leur page « Nos actions »
       const fin = e.date_fin || e.date_debut;
       if (p === 'avenir' && fin && fin < auj) return false;
       if (p === 'passes' && (!fin || fin >= auj)) return false;
@@ -1519,8 +1387,8 @@
       : '<p class="vide">Aucun événement ne correspond. Essayez une autre ville ou une autre période.</p>'}`;
   }
   V.explorer = () => {
-    const villes = [...new Set((S.evs || []).map((e) => String(e.ville || '').split(',')[0].trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-    const types = [...new Set((S.evs || []).filter((e) => e.rubrique === 'evenement').map((e) => e.type))].filter((t) => TYPES[t]);
+    const villes = [...new Set(evsPublics().map((e) => String(e.ville || '').split(',')[0].trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const types = [...new Set(evsPublics().filter((e) => e.rubrique === 'evenement').map((e) => e.type))].filter((t) => TYPES[t]);
     const sel = (k, val) => (S[k] || '') === val ? ' selected' : '';
     return `${entete('Trouver un événement', 'evenements')}
       <div class="ex-recherche">
@@ -1638,7 +1506,81 @@
   function passVisio(x, e) {
     return `<div class="carte pile pass-ev"><b>Mon inscription · ${esc(x.prenom || e.titre)}</b><span class="ref">${esc(x.reference)}</span></div>${blocVisio(e)}`;
   }
-  function passQR(ref, titre, sous, jeton, personnes, expire) {
+  // Dons d'un événement privé (060) : déclarés ici, versés par l'invité lui-même (l'application ne touche pas l'argent).
+  // Moyens de paiement des organisateurs (061). L'argent va directement chez eux ; l'application ouvre
+  // seulement le bon écran avec le montant. Aucun code de TRANSFERT n'est prérempli (les menus Mobile Money
+  // changent) : seul le paiement marchand MoMoPay a un code documenté avec le montant.
+  const NOMS_MOYENS = { orange_money: 'Orange Money', mtn_momo: 'MTN MoMo', mtn_marchand: 'MTN MoMoPay', lien: 'Paiement en ligne', iban: 'Virement bancaire' };
+  const fmtNum = (n) => (n.length === 9 ? n.replace(/^(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5') : n);
+  const copier = (texte, libelle) => `<button class="lien" type="button" data-action="copier-texte" data-texte="${esc(texte)}" data-libelle="${esc(libelle)}">Copier</button>`;
+  function payerAvec(m, montant, devise, nom) {
+    const mt = Math.round(Number(montant) || 0); const titu = m.titulaire ? ` (${esc(m.titulaire)})` : '';
+    if (m.type === 'orange_money' || m.type === 'mtn_momo') {
+      const om = m.type === 'orange_money'; const code = om ? '#150#' : '*126#';
+      return `<div class="carte pile paiement" style="gap:8px"><b>Payer avec ${esc(NOMS_MOYENS[m.type])}</b>
+        <span>Numéro : <b>${esc(fmtNum(m.valeur))}</b>${titu} ${copier(m.valeur, 'Numéro copié')}</span>
+        <span>Montant : <b>${esc(mt.toLocaleString('fr-FR'))} ${esc(devise)}</b> ${copier(String(mt), 'Montant copié')}</span>
+        <a class="btn" href="tel:${encodeURIComponent(code)}">Ouvrir ${esc(NOMS_MOYENS[m.type])} (${code})</a>
+        <span class="note">Dans le menu, choisissez « ${om ? 'Transfert d\'argent' : 'Envoi d\'argent'} », saisissez le numéro et le montant ci-dessus, vérifiez le nom du bénéficiaire puis validez avec votre code secret. Sur iPhone, composez ${code} vous-même.</span></div>`;
+    }
+    if (m.type === 'mtn_marchand') {
+      const code = `*126*4*${m.valeur}*${mt}#`;
+      return `<div class="carte pile paiement" style="gap:8px"><b>Payer avec MTN MoMoPay</b>
+        <a class="btn" href="tel:${encodeURIComponent(code)}">Payer ${esc(mt.toLocaleString('fr-FR'))} ${esc(devise)} avec MoMoPay</a>
+        <span class="note">Le téléphone compose ${esc(code)}${titu} : vérifiez le nom du marchand affiché, puis validez avec votre code secret. Sur iPhone, composez ce code vous-même.</span></div>`;
+    }
+    if (m.type === 'lien') {
+      return `<div class="carte pile paiement" style="gap:8px"><b>Payer en ligne</b>
+        <a class="btn" href="${esc(lienSur(m.valeur))}" target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement${titu}</a>
+        <span class="note">Indiquez ${esc(mt.toLocaleString('fr-FR'))} ${esc(devise)} sur la page de paiement si le montant n'est pas déjà rempli.</span></div>`;
+    }
+    if (m.type === 'iban') {
+      const motif = 'Don ' + String(nom || '').slice(0, 60);
+      return `<div class="carte pile paiement" style="gap:8px"><b>Virement bancaire</b>
+        <span>IBAN : <b>${esc(m.valeur.replace(/(.{4})/g, '$1 ').trim())}</b> ${copier(m.valeur, 'IBAN copié')}</span>
+        ${m.titulaire ? `<span>Bénéficiaire : <b>${esc(m.titulaire)}</b></span>` : ''}
+        <span>Montant : <b>${esc(mt.toLocaleString('fr-FR'))} ${esc(devise)}</b> · Communication : <b>${esc(motif)}</b> ${copier(motif, 'Communication copiée')}</span></div>`;
+    }
+    return '';
+  }
+  // Dons d'un événement privé (060-061) : l'invité indique son don puis paie avec le moyen des organisateurs.
+  function blocDons(e, fini) {
+    if (!estPrive(e) || !e.dons_actifs || !e.dons_devise || fini) return '';
+    S.donsFaits = S.donsFaits || {};
+    const moyens = Array.isArray(e.dons_moyens) ? e.dons_moyens : [];
+    const fait = S.donsFaits[e.id];
+    if (fait) {
+      const m = moyens[fait.i];
+      return `<div class="carte pile" style="gap:8px"><b>Merci ! Il reste à payer</b>
+        <div class="info">${I.ok}<span>Les organisateurs voient votre don de ${esc(Math.round(fait.montant).toLocaleString('fr-FR'))} ${esc(e.dons_devise)}. Payez-le maintenant :</span></div>
+        ${m ? payerAvec(m, fait.montant, e.dons_devise, fait.nom) : ''}
+        ${moyens.length > 1 ? `<details><summary>Payer autrement</summary>${moyens.map((x, k) => (k === fait.i ? '' : payerAvec(x, fait.montant, e.dons_devise, fait.nom))).join('')}</details>` : ''}
+        ${e.dons_instructions ? `<p class="note" style="margin:0;white-space:pre-line">${esc(e.dons_instructions)}</p>` : ''}
+        <button class="btn contour petit" type="button" data-action="don-autre">Faire un autre don</button></div>`;
+    }
+    return `<form data-form="contribution" class="carte pile" style="gap:8px" novalidate>
+      <b>Faire un don aux organisateurs</b>
+      <div class="grille2"><label class="champ">Votre nom<input name="nom" required maxlength="80" value="${esc(S.moi ? [S.moi.prenom, S.moi.nom].filter(Boolean).join(' ') : '')}"></label>
+        <label class="champ">Montant (${esc(e.dons_devise)})<input name="montant" required type="number" min="1" step="any" inputmode="decimal"></label></div>
+      <label class="champ">Un mot pour eux <small>facultatif</small><input name="message" maxlength="300"></label>
+      ${moyens.length ? `<fieldset class="choix-categories"><legend>Payer avec</legend>${moyens.map((m, k) => `<label class="case categorie"><input type="radio" name="moyen" value="${k}" required${k === 0 ? ' checked' : ''}> <span><b>${esc(NOMS_MOYENS[m.type] || m.type)}</b>${m.titulaire ? `<small>${esc(m.titulaire)}</small>` : ''}</span></label>`).join('')}</fieldset>` : ''}
+      ${e.dons_instructions ? `<p class="don-instructions">${esc(e.dons_instructions)}</p>` : ''}
+      <p class="note" style="margin:0">L'argent va directement aux organisateurs : l'application ne le reçoit pas et ne voit pas vos codes.</p>
+      <p class="erreur" role="alert"></p>
+      <button class="btn" type="submit">${moyens.length ? 'Continuer vers le paiement' : 'Indiquer mon don'}</button></form>`;
+  }
+  // Catégories de billets (migration 059) : choix obligatoire quand l'événement en a.
+  function choixCategories(e) {
+    const cats = Array.isArray(e.categories) ? e.categories : [];
+    if (!cats.length) return '';
+    const libres = cats.filter((c) => c.restantes == null || c.restantes > 0);
+    return `<fieldset class="choix-categories"><legend>Catégorie de billet</legend>
+      ${cats.map((c) => { const complet = c.restantes != null && c.restantes <= 0;
+        return `<label class="case categorie${complet ? ' complet' : ''}"><input type="radio" name="categorie" value="${esc(c.id)}" required${complet ? ' disabled' : ''}${libres.length === 1 && libres[0] === c ? ' checked' : ''}>
+          <span><b>${esc(c.nom)}</b>${c.personnes ? `<small>Billet pour ${esc(c.personnes)} personne${c.personnes > 1 ? 's' : ''}</small>` : ''}${c.description ? `<small>${esc(c.description)}</small>` : ''}${c.restantes != null ? `<small>${complet ? 'Complet' : esc(c.restantes) + ' place' + (c.restantes > 1 ? 's' : '') + ' restante' + (c.restantes > 1 ? 's' : '')}</small>` : ''}</span></label>`; }).join('')}
+    </fieldset>`;
+  }
+  function passQR(ref, titre, sous, jeton, personnes, expire, categorie) {
     if (jeton && expire) return `<div class="carte pile pass-ev pass-expire">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
         <span class="statut">Billet expiré</span>
@@ -1648,6 +1590,7 @@
     if (jeton && !sous) sous = 'Présentez ce QR code à l\'entrée : l\'équipe d\'accueil le scanne.' + (personnes > 1 ? ` Valable pour ${personnes} personnes.` : '');
     return `<div class="carte pile pass-ev">
         <b>Mon pass${titre ? ' · ' + esc(titre) : ''}</b>
+        ${categorie ? `<span class="pass-categorie">Billet ${esc(categorie)}</span>` : ''}
         ${jeton ? `<div class="qr-pass" data-qr="${esc('ODC|B|' + jeton)}" role="img" aria-label="Code QR de l'inscription ${esc(ref)}"></div>` : ''}
         <span class="ref">${esc(ref)}</span>
         <span class="note">${sous || 'Référence de votre inscription, enregistrée sur cet appareil. Gardez-la : l\'équipe peut vous la demander à l\'accueil.'}</span>
@@ -1682,6 +1625,12 @@
   const HEROS = {
     'yaounde-green-hackathon-2027': 'images/hero-hackathon-yaounde.webp'
   };
+  // Photos réelles en arrière-plan (sous un voile aux couleurs de l'événement), choix de Gédéon le 26/12 :
+  // moins d'images générées. Servent aussi de visuel aux cartes de l'événement.
+  const FONDS = {
+    'brussels-hackathon-2027': { src: 'images/fond-brussels-hackathon.jpg', credit: 'Photo : François Genon / Unsplash' }
+  };
+  const imageCarteEv = (e) => imgSure(e.image) || (e.slug && (HEROS[e.slug] || (FONDS[e.slug] && FONDS[e.slug].src))) || null;
   // Informations des pages officielles odyssee-env.org, par slug (Bruxelles : page mise à jour le 23/12/2026).
   const OFFICIELS = {
     'brussels-hackathon-2027': {
@@ -1731,12 +1680,15 @@
     const off = e.slug ? OFFICIELS[e.slug] : null;
     const onglet = S.ongletHack || 'presentation';
     const c = e.couleur || '#0b4d2c';
+    const fondH = imgSure(e.image) || e.hero || !e.slug ? null : FONDS[e.slug] || null;
     const hero = e.hero || (e.slug && HEROS[e.slug]) || null;
+    const rvb = rgbHex(c) || [11, 77, 44];
     const lieu = lieuComplet(e);
     const form = `<form data-form="participation" class="carte" novalidate>
         <b>${off ? 'Pré-inscription : rester informé (ne remplace pas la candidature officielle)' : 'Candidater au hackathon'}</b>
         <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
         <label class="champ">Téléphone / WhatsApp<input name="telephone" required type="tel" inputmode="tel" maxlength="20"></label>
+        ${choixCategories(e)}
         <div class="grille2"><label class="champ">Taille de l'équipe <small>vous compris</small><input name="personnes" type="number" min="1" max="20" required placeholder="Ex. 4" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email"></label></div>
         <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, discipline, idée…"></label>
         <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde mes coordonnées pour ${off ? 'm\'informer sur' : 'organiser'} le hackathon. Ces données sont traitées conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
@@ -1764,10 +1716,13 @@
     const heroBloc = hero
       ? `<img class="hero-hack-img" src="${esc(hero)}" alt="${esc(e.titre)}">
       <div class="hack-meta"><div class="hack-datelieu">${metaDL}</div><span class="hack-pill">Le défi de l'innovation verte</span></div>`
-      : `<div class="hero-hack-grad" style="background:linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%)">
+      : `<div class="hero-hack-grad${fondH ? ' avec-photo' : ''}" style="background:${fondH
+          ? `linear-gradient(135deg, rgba(${rvb.join(',')},.66) 0%, rgba(10,44,34,.8) 100%), url('${esc(fondH.src)}') 50% 35%/cover no-repeat`
+          : `linear-gradient(135deg, ${esc(c)} 0%, #0a2c22 100%)`}">
         <span class="hack-pill">Le défi de l'innovation verte</span>
         <h2>${esc(e.titre)}</h2>
         <div class="hack-datelieu clair">${metaDL}</div>
+        ${fondH ? `<span class="credit-photo">${esc(fondH.credit)}</span>` : ''}
       </div>`;
     const mode = ongletEv();
     if (mode !== 'tout') {
@@ -1844,7 +1799,8 @@
           <b>Je participe</b>${e.inscriptions_fin ? `<span class="note" style="margin:0">Inscriptions ouvertes jusqu'au ${esc(fmtLimite(e.inscriptions_fin))}.</span>` : ''}
           <div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80" value="${esc(S.moi && !deja ? S.moi.prenom || '' : '')}"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
           <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
-          <div class="grille2"><label class="champ">Nombre de personnes<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email" value="${esc((S.cpt && S.cpt.email) || '')}"></label></div>
+          ${choixCategories(e)}
+          <div class="grille2"><label class="champ">Nombre de personnes${(e.categories || []).some((c) => c.personnes) ? ' <small>sauf pack : nombre fixé par le pack</small>' : ''}<input name="personnes" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label class="champ">E-mail<input name="email" required type="email" inputmode="email" maxlength="120" autocomplete="email" value="${esc((S.cpt && S.cpt.email) || '')}"></label></div>
           <label class="champ">Message <small>facultatif</small><input name="message" maxlength="500" placeholder="École, association, matériel apporté…"></label>
           <label class="case"><input type="checkbox" name="consentement" required> <span>${!e.organisation_slug || e.organisation_slug === 'odyssee'
             ? 'J\'accepte que L\'Odyssée de l\'environnement garde mes coordonnées pour organiser cette action, conformément au RGPD et aux lois de protection des données du pays où je me trouve ; je peux demander leur consultation ou leur suppression à contact@odyssee-env.org.'
@@ -1897,7 +1853,6 @@
                 <a href="https://twitter.com/intent/tweet?url=${encodeURIComponent(urlEv)}&text=${encodeURIComponent(e.titre)}" target="_blank" rel="noopener" aria-label="Partager sur X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg></a>
                 <a href="mailto:?subject=${encodeURIComponent(e.titre)}&body=${encodeURIComponent(e.titre + ' : ' + urlEv)}" aria-label="Partager par e-mail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
               </span>
-              ${peutVisuel(e) ? `<a class="btn contour petit" href="${lienOnglet(e, 'cadre')}">Mon visuel</a>` : ''}
             </div>` : '';
           return `${entete(e.titre, 'accueil', lib)}
           <div class="pad ev2">
@@ -1905,6 +1860,7 @@
             <span class="ev2-chip">${esc(CHIP_EV[e.type] || lib)}</span>
             <h2 class="ev2-titre">${esc(e.titre)}</h2>
             ${e.resume ? `<p class="ev2-resume">${esc(e.resume)}</p>` : ''}
+            ${estPrive(e) ? `<div class="info j">${I.info}<span><b>Événement privé.</b> Il n'apparaît pas dans l'application : seules les personnes qui ont reçu le lien d'invitation peuvent le voir et s'inscrire. Ne partagez ce lien qu'avec les invités.</span></div>` : ''}
             <div class="ev2-grille">
               <div class="ev2-gauche">
                 ${affiche ? `<figure class="ev2-affiche"><img class="affiche-ev" src="${esc(affiche)}" alt="${esc('Affiche : ' + [e.titre, quand(e), [e.lieu, e.ville].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}" width="1086" height="1448"><figcaption>Affiche officielle</figcaption></figure>`
@@ -1934,6 +1890,7 @@
                 })() : ''}
                 ${!fini && e.date_debut ? `<button class="btn contour" type="button" data-action="ajouter-agenda">${I.cal} Ajouter à mon agenda</button>` : ''}
                 ${contact ? `<div class="carte ev2-contact"><span class="ico">${I.telephone}</span><span>Contact organisateur : ${esc(contact)}</span></div>` : ''}
+                ${blocDons(e, fini)}
               </div>
             </div>
             ${piedInfo()}
@@ -1952,7 +1909,7 @@
                   <a class="btn" href="#dossard">Afficher mon dossard et mon QR code ${I.fleche}</a>`
                 : `<p class="vide">Pas encore d'inscription à la course sur cet appareil.</p><a class="btn j" href="#course">S'inscrire à la course ${I.fleche}</a><a class="btn contour" href="#dossard">Déjà inscrit ? Retrouver mon dossard</a>`)
               : `${S.parts.filter((x) => x.evenement_id === e.id).map((x) => !billetValableIci(x) ? billetPlusValable(x)
-                  : (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e))) + (x.jeton && !billetExpire(e) ? garderBillet(x, e) : '')).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
+                  : (estEnLigne(e) && x.jeton ? passVisio(x, e) : passQR(x.reference, x.prenom || e.titre, null, x.jeton, x.personnes, billetExpire(e), x.categorie)) + (x.jeton && !billetExpire(e) ? garderBillet(x, e) : '')).join('')}${action || (fini ? '<p class="vide">Cet événement est terminé.</p>' : '<p class="vide">Pas d\'inscription nécessaire pour cet événement.</p>')}
                 ${deja && !fini && e.slug ? `<div class="carte pile" style="gap:8px"><b>Dites-le à vos proches</b><span class="note">Partagez l'affiche et votre visuel sur votre statut WhatsApp : ceux qui le voient peuvent s'inscrire en un clic.</span>
                   <div class="grille2"><button class="btn wa" type="button" data-action="partager-wa">${I.partage} WhatsApp</button><a class="btn j" href="${lienOnglet(e, 'cadre')}">Mon visuel</a></div></div>` : ''}`}
           </div>`
@@ -1976,227 +1933,8 @@
       </div>`;
   };
 
-  const fmtKg = (kg) => (kg >= 1000 ? (Math.round(kg / 100) / 10).toLocaleString('fr-FR') + ' t' : Math.round(kg).toLocaleString('fr-FR') + ' kg');
-
-  V.impact = () => {
-    const m = S.impact;
-    if (!m) { if (!S.impactCharge) { S.impactCharge = true; chargerListe('impact', D.impact); } return `${entete('Notre impact', 'actions')}${attente('impact')}`; }
-    const nb = (v) => Number(v || 0).toLocaleString('fr-FR');
-    const lignes = [
-      [fmtKg(m.dechets_kg), 'de déchets collectés', I.feuille], [nb(m.arbres), 'arbres plantés', I.arbre],
-      [nb(m.sensibilises), 'citoyens sensibilisés', I.groupe], [fmtKg(m.recycles_kg || 0), 'de déchets recyclés', I.recycle]
-    ];
-    const petits = [[m.actions, 'actions réalisées'], [m.participants, 'participants présents'], [m.benevoles, 'bénévoles mobilisés'], [m.ambassadeurs, 'ambassadeurs']];
-    const rien = ![m.dechets_kg, m.recycles_kg, m.arbres, m.sensibilises, m.actions, m.participants].some((v) => Number(v) > 0);
-    return `${entete('Notre impact', 'actions')}
-      <div class="pad pile">
-        ${rien ? `<div class="info">${I.info}<span>Les premiers chiffres seront publiés après les premières actions de terrain : ils sont saisis par l'équipe à partir des pesées et des comptages.</span></div><a class="btn" href="#actions">Voir les prochaines actions</a>` : `
-        ${lignes.map(([v, t, ico]) => `<div class="imp-ligne"><span class="imp-ico">${ico}</span><span class="pile" style="gap:0"><b>${esc(v)}</b><span>${t}</span></span></div>`).join('')}
-        <div class="imp-petits">${petits.map(([v, t]) => `<div><b>${esc(v)}</b><span>${t}</span></div>`).join('')}</div>`}
-        ${rien ? '' : `<button class="btn clair" data-action="rapport">${S.rapport ? 'Masquer le rapport' : 'Voir le rapport complet'} ${I.fleche}</button>`}
-        ${S.rapport ? `<div class="pile" id="rapport">
-          <div class="info">${I.bouclier}<span>Chaque chiffre est saisi par l'équipe après une action, à partir des pesées et des comptages sur le terrain. Aucune estimation.</span></div>
-          ${m.bilans && m.bilans.length ? m.bilans.map((b) => `<div class="carte pile" style="gap:4px"><b>${esc(b.titre)}</b><span class="note">${esc(b.date ? (String(b.date).length === 10 ? dateFr(b.date) : b.date) : '')}${b.ville ? ' · ' + esc(b.ville) : ''}</span>
-            <span class="note">${[b.dechets_kg > 0 ? fmtKg(b.dechets_kg) + ' collectés' : '', b.recycles_kg > 0 ? fmtKg(b.recycles_kg) + ' recyclés' : '', b.arbres > 0 ? b.arbres + ' arbres' : '', b.sensibilises > 0 ? b.sensibilises + ' personnes sensibilisées' : ''].filter(Boolean).map(esc).join(' · ')}</span>
-            ${b.bilan ? `<p style="margin:0;white-space:pre-line">${esc(b.bilan)}</p>` : ''}</div>`).join('') : '<p class="vide">Les premiers bilans apparaîtront après les premières actions.</p>'}
-        </div>` : ''}
-        <svg class="foret" viewBox="0 0 390 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 70 C90 50 200 56 280 62 C330 66 360 58 390 54 L390 90 L0 90 Z" fill="#5aa83f"/><g fill="#2f7a46"><path d="M60 64c-16 0-20-18-6-22 0-12 22-12 24 0 14 4 10 22-6 22z"/><rect x="64" y="60" width="4" height="14"/><path d="M300 60c-6-18 4-34 10-40 6 6 16 22 10 40z"/><rect x="308" y="56" width="4" height="12"/><path d="M150 66c-10 0-12-12-4-14 0-8 14-8 16 0 8 2 6 14-4 14z"/></g></svg>
-      </div>`;
-  };
-
-  V.communaute = () => `${entete('Communauté', 'accueil')}
-    <div class="pad pile">
-      <p style="margin:0;color:var(--doux)">Rejoignez celles et ceux qui agissent pour l'environnement, à Yaoundé, Douala, Bruxelles et ailleurs.</p>
-      ${[['fil', "Fil d'actualité", 'Les photos des membres : collectes, plantations, événements', I.appareil],
-         ['carte', 'Carte', 'Les événements, actions et points de collecte autour de vous', I.carteIco],
-         ['ambassadeurs', 'Ambassadeurs Odyssée', 'Représenter Odyssée dans votre ville ou votre école', I.groupe],
-         ['benevoles', 'Bénévolat', 'Aider lors des événements et des actions', I.coeur],
-         ['groupes', 'Groupes locaux', 'Échanger avec les membres près de chez vous', I.lieu],
-         ['projet', 'Proposer un projet', 'Une idée d’action ? Présentez-la à l’équipe', I.feuille],
-         ['partenariat', 'Devenir partenaire', 'Entreprises et institutions : soutenir Odyssée', I.poignee]]
-        .map(([h, t, d, ico]) => `<a class="carte module-ligne" href="#${h}"><span class="vignette v-ev">${ico}</span><span class="pile" style="gap:2px;flex:1"><b>${t}</b><span class="note">${d}</span></span><span aria-hidden="true" style="color:var(--vert);font-size:22px">›</span></a>`).join('')}
-    </div>`;
-
-  function formCandidature(type) {
-    const champs = {
-      ambassadeur: `<div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
-        <label class="champ">Ville ou école<input name="ville" required maxlength="80"></label>
-        <label class="champ">Pourquoi voulez-vous devenir ambassadeur ?<textarea name="message" required maxlength="3000" rows="4"></textarea></label>`,
-      projet: `<div class="grille2"><label class="champ">Prénom<input name="prenom" required maxlength="80"></label><label class="champ">Nom<input name="nom" required maxlength="80"></label></div>
-        <label class="champ">Titre du projet<input name="titre" required maxlength="140"></label>
-        <label class="champ">Ville<input name="ville" maxlength="80"></label>
-        <label class="champ">Décrivez votre projet : objectif, lieu, besoins<textarea name="message" required maxlength="3000" rows="6"></textarea></label>`,
-      partenaire: `<label class="champ">Entreprise ou institution<input name="organisation" required maxlength="120"></label>
-        <div class="grille2"><label class="champ">Nom du contact<input name="nom" required maxlength="80"></label><label class="champ">Fonction <small>facultatif</small><input name="titre" maxlength="140"></label></div>
-        <label class="champ">Votre intérêt : sponsoring, mécénat, dons en nature, appel à projets…<textarea name="message" required maxlength="3000" rows="5"></textarea></label>`
-    }[type];
-    return `<form data-form="candidature" data-type="${type}" class="pile" novalidate>
-      ${champs}
-      <label class="champ">Téléphone<input name="telephone" required type="tel" inputmode="tel" maxlength="20" value="${esc(S.moi ? S.moi.telephone : '')}"></label>
-      <label class="champ">E-mail <small>${type === 'partenaire' ? '' : 'facultatif'}</small><input name="email" type="email" maxlength="120" ${type === 'partenaire' ? 'required' : ''}></label>
-      <label class="case"><input type="checkbox" name="consentement" required> <span>J'accepte que L'Odyssée de l'environnement garde ces informations pour traiter ma demande, conformément au RGPD et aux lois de protection des données du pays où je me trouve. Je peux demander à tout moment leur consultation ou leur suppression à contact@odyssee-env.org. <a href="#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="#conditions" target="_blank" rel="noopener">conditions</a>.</span></label>
-      <p class="erreur" role="alert"></p>
-      <button class="btn" type="submit">Envoyer</button>
-    </form>`;
-  }
-  const merciCandidature = (t) => `<div class="info">${I.ok}<span>Demande envoyée, référence <span class="ref">${esc(S.candFaite.reference)}</span>. ${t}</span></div><a class="btn" href="#communaute">Retour à la communauté</a>`;
-
-  V.ambassadeurs = () => `${entete('Ambassadeurs Odyssée', 'communaute')}
-    <div class="pad pile">${S.candFaite && S.candFaite.type === 'ambassadeur' ? merciCandidature("L'équipe vous rappelle pour un premier échange.") : `
-      <p style="margin:0">Un ambassadeur fait vivre Odyssée près de chez lui : il relaie les actions, mobilise son quartier ou son école et organise des activités avec l'équipe.</p>
-      ${formCandidature('ambassadeur')}`}</div>`;
-
-  V.projet = () => `${entete('Proposer un projet', 'communaute')}
-    <div class="pad pile">${S.candFaite && S.candFaite.type === 'projet' ? merciCandidature("L'équipe étudie chaque proposition et vous répond.") : `
-      <p style="margin:0">Collecte, reboisement, atelier dans une école, idée innovante… Présentez votre projet : les plus solides peuvent être accompagnés par Odyssée.</p>
-      ${formCandidature('projet')}`}</div>`;
-
-  V.partenariat = () => `${entete('Devenir partenaire', 'communaute')}
-    <div class="pad pile">${S.candFaite && S.candFaite.type === 'partenaire' ? merciCandidature("L'équipe vous envoie le dossier de partenariat.") : `
-      <p style="margin:0">Soutenez les événements et les actions environnementales de L'Odyssée de l'environnement, en Belgique, au Cameroun et ailleurs — Brussels Green Hackathon, Green Hackathons, 10 KM, actions de terrain : sponsoring, mécénat, dons en nature, prêt de salle ou de matériel, appel à projets.</p>
-      <a class="carte lien-carte" href="${esc(C.siteUrl)}#partenaires" rel="noopener"><b>Voir les offres de partenariat</b><span>Ouvrir</span></a>
-      ${formCandidature('partenaire')}`}</div>`;
-
-  V.groupes = () => {
-    if (!S.groupes && !S.groupesCharge) { S.groupesCharge = true; chargerListe('groupes', D.groupes); }
-    const l = S.groupes || [];
-    return `${entete('Groupes locaux', 'communaute')}
-      <div class="pad pile">
-        ${!S.groupes ? attente('groupes') : l.length ? l.map((g) => `<div class="carte pile" style="gap:6px"><span class="note">${esc(g.ville)}</span><b>${esc(g.nom)}</b>${g.description ? `<span class="note">${esc(g.description)}</span>` : ''}${g.lien ? `<a class="btn petit" href="${esc(lienSur(g.lien))}" rel="noopener" style="align-self:flex-start">Rejoindre le groupe</a>` : ''}</div>`).join('')
-          : `<p class="vide">Les groupes locaux seront annoncés ici.</p><a class="btn contour" href="#ambassadeurs">Devenir ambassadeur et lancer un groupe</a>`}
-        <div class="info">${I.info}<span>Les groupes locaux rassemblent les personnes d'une même ville autour des actions de L'Odyssée. Pour en lancer un, devenez ambassadeur : nous vous accompagnons.</span></div>
-      </div>`;
-  };
-
-  V.partenaires = () => `${entete('Partenaires et financement', 'accueil')}
-    <div class="pad pile">
-      <div class="info">${I.poignee}<span>Les partenaires d'Odyssée seront présentés ici dès la signature des conventions.</span></div>
-      ${[['partenariat', 'Sponsoring et mécénat', 'Soutenir les événements et les actions de L’Odyssée'],
-         ['benevoles', 'Bénévolat', 'Donner de son temps lors des événements et des actions'],
-         ['projet', 'Appel à projets', 'Proposer une action à financer ou accompagner']]
-        .map(([h, t, d]) => `<a class="carte lien-carte" href="#${h}"><span class="pile" style="gap:2px"><b>${t}</b><span class="note">${d}</span></span><span>Voir</span></a>`).join('')}
-    </div>`;
-
-  V.parcours = () => {
-    const pc = C.parcours || {};
-    const d = distance(S.choix.distance);
-    const infos = pc[d.id] || {};
-    const trace = (window.ODC_TRACES || {})[d.id];
-    return `${entete('Parcours', 'course', C.evenement.nom)}
-      <div class="pad pile">
-        <div class="onglets-dist">${C.distances.map((x) => `<button type="button" data-action="distance" data-id="${x.id}" aria-pressed="${x.id === d.id}" class="od-${x.couleur}">${esc(x.km.toUpperCase())}</button>`).join('')}</div>
-        ${trace ? planTrace(trace) : infos.image ? `<img src="${esc(infos.image)}" alt="Carte du parcours ${esc(d.km)}" style="border-radius:16px;width:100%">` : `
-        <div class="carte-parcours">
-          <svg viewBox="0 0 360 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <rect width="360" height="230" fill="#dfe8d8"/>
-            <g fill="#c9dcbd"><path d="M0 0h120v70H0z"/><path d="M210 140h150v90H210z"/><path d="M40 150h90v80H40z"/></g>
-            <g fill="#b7d3a8"><circle cx="300" cy="50" r="38"/><circle cx="70" cy="110" r="26"/></g>
-            <g stroke="#ffffff" stroke-width="7" fill="none" stroke-linecap="round"><path d="M0 120 C80 110 140 130 220 112 S330 90 360 96"/><path d="M150 0 C160 70 140 140 170 230"/><path d="M260 0 C250 60 280 120 250 230"/></g>
-            <g stroke="#f3f6f1" stroke-width="3" fill="none"><path d="M0 40 L360 60"/><path d="M0 190 L360 170"/><path d="M60 0 L90 230"/><path d="M320 0 L300 230"/></g>
-          </svg>
-          <div class="cp-voile"><span>${I.lieu}</span><b>Tracé du ${esc(d.km)} en préparation</b><small>Il sera affiché ici après validation par les autorités de Yaoundé.</small></div>
-          <div class="cp-legende"><span><i class="l-arrivee"></i>Départ</span><span><i class="l-croix"></i>Arrivée</span><span><i class="l-eau"></i>Ravitaillement</span><span><i class="l-croix"></i>Poste médical</span></div>
-        </div>`}
-        <div class="cp-stats">
-          <div>${I.lieu}<b>${esc(d.km)}</b><span>Distance</span></div>
-          <div>${I.graphe}<b>${esc(infos.denivele || '—')}</b><span>Dénivelé</span></div>
-          <div>${I.cal}<b>Yaoundé</b><span>Ville</span></div>
-        </div>
-        ${trace ? `
-        <div class="info j">${I.info}<span><b>${esc(trace.statut)}.</b> Longueur calculée : ${(trace.longueur_m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km sur les rues, calculée avec OSRM et OpenStreetMap. La distance officielle sera fixée par un mesureur agréé, et le tracé par les autorités de Yaoundé.</span></div>
-        <h2 class="titre" style="margin:6px 0 0">Itinéraire</h2>
-        <ol class="etapes-tr">${trace.etapes.map((e, i) => `<li class="${i === 0 ? 'dep' : i === trace.etapes.length - 1 ? 'arr' : ''}"><span class="km-tr">${e.km.toLocaleString('fr-FR')} km</span><span class="pile" style="gap:1px"><b>${esc(e.nom)}</b><span class="note">${esc(e.par)}</span></span></li>`).join('')}</ol>
-        <p class="note">${!trace.ravitaillements.length ? 'Pas de ravitaillement sur le parcours : eau au départ et au village d’arrivée.' : trace.ravitaillements.length > 1 ? `Ravitaillements prévus aux km ${trace.ravitaillements.join(', ')} (emplacements indicatifs).` : `Ravitaillement prévu au km ${trace.ravitaillements[0]} (emplacement indicatif).`}</p>
-        <a class="btn contour" href="#suivi">${I.lieu} Carte et suivi des coureurs</a>
-        <a class="btn contour" href="parcours/parcours-${esc(d.id)}km.gpx" download>Télécharger le tracé (GPX)</a>` : `
-        <button class="btn vert-fonce" ${infos.detail ? `data-action="lien" data-url="${esc(infos.detail)}"` : 'disabled'}>Voir le détail du parcours</button>`}
-        ${boutonInscription(d, 'j')}
-      </div>`;
-  };
-
-  // Dessin du tracé à partir des vraies coordonnées (sans fond de carte)
-  function projeter(coords, W, H, marge) {
-    let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180;
-    for (const [la, lo] of coords) { la0 = Math.min(la0, la); la1 = Math.max(la1, la); lo0 = Math.min(lo0, lo); lo1 = Math.max(lo1, lo); }
-    const kx = Math.cos(((la0 + la1) / 2) * Math.PI / 180);
-    const e = Math.min((W - 2 * marge) / ((lo1 - lo0) * kx), (H - 2 * marge) / (la1 - la0));
-    const ox = (W - (lo1 - lo0) * kx * e) / 2, oy = (H - (la1 - la0) * e) / 2;
-    return ([la, lo]) => [ox + (lo - lo0) * kx * e, H - oy - (la - la0) * e];
-  }
-  function planTrace(t) {
-    const W = 360, H = 300; const xy = projeter(t.coords, W, H, 26);
-    const d = t.coords.map((p, i) => { const [x, y] = xy(p); return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }).join(' ');
-    const [dx, dy] = xy(t.coords[0]); const [ax, ay] = xy(t.coords[t.coords.length - 1]);
-    const bornes = Object.entries(t.km).map(([k, p]) => { const [x, y] = xy(p); const r = t.ravitaillements.includes(+k);
-      return r ? `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9" fill="#1d5f99" stroke="#fff" stroke-width="2"/><text y="3.5" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${k}</text></g>`
-        : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#0b4d2c"/>`; }).join('');
-    return `<div class="carte-parcours trace-reel" style="height:auto">
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tracé proposé du ${esc(t.id)} km, de ${esc(t.depart)} à ${esc(t.arrivee)}" style="position:static;display:block">
-        <rect width="${W}" height="${H}" fill="#eef3ea"/>
-        <path d="${d}" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
-        <path d="${d}" fill="none" stroke="#f7c51e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-        <path d="${d}" fill="none" stroke="#0b4d2c" stroke-width="1.4" stroke-dasharray="5 5"/>
-        ${bornes}
-        <g transform="translate(${dx.toFixed(1)} ${dy.toFixed(1)})"><circle r="11" fill="#0b4d2c" stroke="#fff" stroke-width="2.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${t.boucle ? 'D/A' : 'D'}</text></g>
-        ${t.boucle ? '' : `<g transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)})"><circle r="11" fill="#c62828" stroke="#fff" stroke-width="2.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">A</text></g>`}
-        <text x="10" y="${H - 10}" font-size="9" fill="#5b6b5f">Données © contributeurs OpenStreetMap</text>
-        <g transform="translate(${W - 30} 30)"><path d="M0 -14 L6 4 L0 0 L-6 4Z" fill="#0b4d2c"/><text y="16" text-anchor="middle" font-size="9" font-weight="700" fill="#0b4d2c">N</text></g>
-      </svg>
-      <div class="cp-legende" style="position:static">${t.boucle ? `<span><i style="background:#0b4d2c"></i>Départ et arrivée · ${esc(t.depart)}</span>` : `<span><i style="background:#0b4d2c"></i>Départ · ${esc(t.depart)}</span><span><i style="background:#c62828"></i>Arrivée · ${esc(t.arrivee)}</span>`}${t.ravitaillements.length ? '<span><i style="background:#1d5f99"></i>Ravitaillement</span>' : ''}</div>
-    </div>`;
-  }
-
-  V.formations = () => {
-    if (!S.contenus && !S.contenusCharge) { S.contenusCharge = true; chargerListe('contenus', D.contenus); }
-    const l = (S.contenus || []).filter((c) => S.fmFiltre === 'tous' || c.type === S.fmFiltre);
-    const lib = { guide: 'Guide', video: 'Vidéo', quiz: 'Quiz' };
-    return `${entete('Formations et sensibilisation', 'accueil')}
-      <div class="pad pile">
-        <p style="margin:0;color:var(--doux)">Guides pratiques, vidéos et quiz pour agir au quotidien. Réussissez un quiz pour obtenir votre attestation.</p>
-        ${segments('fmFiltre', [['tous', 'Tout'], ['guide', 'Guides'], ['video', 'Vidéos'], ['quiz', 'Quiz']])}
-        ${!S.contenus ? attente('contenus') : l.length ? l.map((c) => `<button type="button" class="carte ev" data-action="ouvrir-contenu" data-id="${esc(c.id)}">
-          <span class="vignette v-ev">${c.type === 'quiz' ? I.coupe : c.type === 'video' ? I.lecture : I.livre}</span>
-          <span class="pile" style="gap:2px;flex:1;text-align:left"><span class="note">${lib[c.type]}${c.theme ? ' · ' + esc(c.theme) : ''}${S.quizFaits[c.id] ? ` · ${S.quizFaits[c.id].score}/${S.quizFaits[c.id].total}` : ''}</span><b>${esc(c.titre)}</b>${c.resume ? `<span class="note">${esc(c.resume)}</span>` : ''}</span>
-          <span aria-hidden="true" style="color:var(--vert);font-size:22px">›</span></button>`).join('') : '<p class="vide">Les premiers contenus arrivent bientôt.</p>'}
-      </div>`;
-  };
-
-  V.contenu = () => {
-    const c = S.contenus && S.contenus.find((x) => x.id === S.contSel);
-    if (!c) return `${entete('Formation', 'formations')}<p class="vide">Contenu introuvable.</p>`;
-    if (c.type === 'guide') return `${entete('Guide', 'formations')}<div class="pad pile"><h2 style="margin:0;font-size:24px;line-height:1.2">${esc(c.titre)}</h2>${c.resume ? `<p class="note" style="margin:0">${esc(c.resume)}</p>` : ''}<div class="carte" style="white-space:pre-line;line-height:1.6">${esc(c.corps || '')}</div>${c.lien ? `<a class="btn contour" href="${esc(lienSur(c.lien))}" rel="noopener">En savoir plus</a>` : ''}</div>`;
-    if (c.type === 'video') return `${entete('Vidéo', 'formations')}<div class="pad pile"><h2 style="margin:0;font-size:24px;line-height:1.2">${esc(c.titre)}</h2>${c.resume ? `<p style="margin:0">${esc(c.resume)}</p>` : ''}${c.corps ? `<div class="carte" style="white-space:pre-line">${esc(c.corps)}</div>` : ''}${c.lien ? `<a class="btn" href="${esc(lienSur(c.lien))}" rel="noopener">${I.lecture} Regarder la vidéo</a>` : ''}</div>`;
-    // Quiz
-    const Q = S.quiz && S.quiz.id === c.id ? S.quiz : (S.quiz = { id: c.id, i: 0, score: 0, rep: null, fini: false });
-    const total = c.quiz.length;
-    if (Q.fini) {
-      const reussi = Q.score / total >= 0.7;
-      return `${entete('Quiz', 'formations')}<div class="pad pile">
-        <div class="carte pile" style="align-items:center;text-align:center;gap:6px"><span class="gros">${Q.score} / ${total}</span><b>${reussi ? 'Bravo, quiz réussi !' : 'Encore un effort'}</b><span class="note">${reussi ? 'Vous obtenez votre attestation.' : 'Il faut 70 % de bonnes réponses pour l’attestation.'}</span></div>
-        ${reussi ? `<div class="attestation" id="attestation">
-          <div class="bandes"><i style="background:var(--vert)"></i><i style="background:var(--rouge)"></i><i style="background:var(--jaune)"></i></div>
-          <div class="pile" style="align-items:center;text-align:center;gap:6px;padding:18px">${I.logo}<span class="note" style="text-transform:uppercase;letter-spacing:.06em;font-weight:800;color:var(--vert)">Attestation de réussite</span>
-          <b style="font-size:22px" data-nom-attestation>${esc(S.nomAttestation || prenomActuel() || 'Votre nom')}</b><span>a réussi le quiz</span><b>${esc(c.titre)}</b><span class="note">Score ${Q.score}/${total} · ${dateFr(new Date())}</span>
-          <span class="note">L'Odyssée de l'environnement</span></div></div>` : ''}
-        ${reussi ? `<label class="champ">Nom à inscrire sur l'attestation<input name="nom_attestation" maxlength="80" value="${esc(S.nomAttestation || prenomActuel() || '')}"></label>
-        <p class="note" style="margin:0">Faites une capture d'écran pour garder votre attestation.</p>` : ''}
-        <button class="btn" data-action="quiz-recommencer">Recommencer</button><a class="btn contour" href="#formations">Autres formations</a></div>`;
-    }
-    const q = c.quiz[Q.i];
-    return `${entete('Quiz', 'formations', c.titre)}
-      <div class="pad pile">
-        <div class="jauge" aria-hidden="true"><i style="width:${Math.round((Q.i / total) * 100)}%"></i></div>
-        <span class="note">Question ${Q.i + 1} sur ${total}</span>
-        <h2 style="margin:0;font-size:20px;line-height:1.3">${esc(q.q)}</h2>
-        <div class="pile">${q.choix.map((t, k) => {
-          const etat = Q.rep == null ? '' : k === q.bonne ? 'bonne' : k === Q.rep ? 'fausse' : '';
-          return `<button type="button" class="choix reponse ${etat}" data-action="quiz-rep" data-k="${k}" ${Q.rep != null ? 'disabled' : ''}><span class="txt"><b>${esc(t)}</b></span></button>`;
-        }).join('')}</div>
-        ${Q.rep != null ? `<div class="info ${Q.rep === q.bonne ? '' : 'r'}">${Q.rep === q.bonne ? I.ok : I.info}<span><b>${Q.rep === q.bonne ? 'Bonne réponse.' : 'Pas tout à fait.'}</b> ${esc(q.explication || '')}</span></div>
-          <button class="btn" data-action="quiz-suivant">${Q.i + 1 < total ? 'Question suivante' : 'Voir mon résultat'}</button>` : ''}
-      </div>`;
-  };
-
+  // Rubriques communautaires (impact, communauté, partenaires, parcours, formations…) : js/communaute.js
+  const { fmtKg } = window.ODC_COMMUNAUTE({ C, D, I, S, V, attente, boutonInscription, chargerListe, dateFr, distance, entete, esc, etapes, lienSur, prenomActuel, segments });
   function badgesListe() {
     return [
       ['Coureur solidaire', 'Inscrit à une course', S.mes.length > 0],
@@ -2313,7 +2051,7 @@
   function blocMesEvenementsGeres() {
     if (S.mesEvsOrg === undefined && D.mesEvenementsOrganisateur) {
       S.mesEvsOrg = null;
-      D.mesEvenementsOrganisateur().then((l) => { S.mesEvsOrg = (l || []).filter((x) => x && x.slug); }, () => { S.mesEvsOrg = []; }).then(() => { if (route() === 'profil') rendre(false); });
+      D.mesEvenementsOrganisateur().then((l) => { S.mesEvsOrg = (l || []).filter((x) => x && x.slug); garderInvitationsEquipe(S.mesEvsOrg); }, () => { S.mesEvsOrg = []; }).then(() => { if (route() === 'profil') rendre(false); });
     }
     const l = S.mesEvsOrg || [];
     if (!l.length) return '';
@@ -2324,6 +2062,7 @@
   }
   V.parametres = () => `${entete('Paramètres', 'profil')}
     <div class="pad pile">
+      ${S.staff ? `<button class="carte lien-carte" type="button" data-action="param-evenements" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span class="pile" style="gap:2px"><b>Activer ou désactiver mes événements</b><span class="note">Choisir les événements visibles dans l'appli</span></span><span class="chevron">›</span></button>` : ''}
       ${S.profil ? `<a class="carte lien-carte" href="#compte"><span class="pile" style="gap:2px"><b>Modifier mon compte</b><span class="note">${esc(S.profil.prenom)} ${esc(S.profil.nom)} · ${esc(S.profil.telephone)}</span></span><span>Modifier</span></a>` : '<div class="grille2"><a class="btn j" href="#compte">Créer mon compte</a><a class="btn contour" href="#connexion">Se connecter</a></div>'}
       ${S.cpt ? blocMonCompte() : ''}
       ${S.cpt ? `<div class="carte pile" style="gap:8px"><b>Supprimer mon compte</b><span class="note">Connecté avec ${esc(S.cpt.email)}. Supprimer le compte efface votre profil ; vos inscriptions restent valables mais ne sont plus rattachées à un compte.</span>
@@ -2336,949 +2075,30 @@
     </div>`;
 
 
+  // Cartes (#carte, #suivi du 10 KM) : js/cartes.js
+  const CARTES = window.ODC_CARTES({ C, D, I, S, TYPES, V, chargerScript, entete, esc, estEnLigne, evsPublics, normaliser, passe, prenomActuel, quand, stockage,
+    rendre: (h) => rendre(h), route: () => route(), toast: (m) => toast(m) });
+  const { TYPES_POINT, appareil, arreterCarte, arreterPosition, demarrerPosition, initCarte, positionAutour } = CARTES;
+  // Fil photos (#fil, #publier) : js/fil.js
+  const { LIB_CAT, chargerFil, preparerPhoto } = window.ODC_FIL({ D, I, S, V, appareil, attente, dateFr, entete, esc, evsPublics, passe, rendre: (h) => rendre(h), route: () => route() });
   // ---------------------------------------------------------------
-  // Carte interactive
+  // Espace organisateurs (console de l'équipe) : js/admin.js
   // ---------------------------------------------------------------
-  const appareil = (() => {
-    let a = stockage.lire('odc_appareil');
-    if (!a) { a = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)).replace(/[^A-Za-z0-9-]/g, '').slice(0, 40).padEnd(16, '0'); stockage.ecrire('odc_appareil', a); }
-    return a;
-  })();
-  const CARTE = { centre: [3.868, 11.515], zoom: 14, bbox: [3.845, 11.489, 3.895, 11.548] };
-  // Deux cartes distinctes :
-  //  - #carte : la carte générale d'Odyssée Event-Connect (événements, actions, points de collecte, « autour de moi ») ;
-  //  - #suivi : la carte du 10 KM (tracé, ravitaillements, coureurs en direct), dans l'espace de la course.
-  const COUCHES = [['evenements', 'Événements', '#0b4d2c'], ['actions', 'Actions', '#2f7a46'], ['points', 'Points de collecte', '#c9a400']];
-  const COUCHES_COURSE = [['coureurs', 'Coureurs en direct', '#c62828']];
-  const TYPES_POINT = { collecte: 'Point de collecte', tri: 'Bac de tri', compost: 'Compostage', depot: 'Dépôt de déchets' };
-  // Centre approximatif des villes, pour placer les événements créés sans coordonnées précises.
-  const VILLES = { yaounde: [3.8667, 11.5167], douala: [4.0511, 9.7679], bafoussam: [5.4778, 10.4176], garoua: [9.3014, 13.3977], bamenda: [5.9597, 10.1460],
-    kribi: [2.9373, 9.9077], limbe: [4.0186, 9.2043], buea: [4.1527, 9.2410], ngaoundere: [7.3277, 13.5847], bertoua: [4.5774, 13.6846], ebolowa: [2.9000, 11.1500],
-    bruxelles: [50.8467, 4.3525], brussels: [50.8467, 4.3525], ixelles: [50.8275, 4.3720], schaerbeek: [50.8676, 4.3737], etterbeek: [50.8361, 4.3861], 'saint-gilles': [50.8268, 4.3456],
-    anderlecht: [50.8333, 4.3072], uccle: [50.8030, 4.3364], molenbeek: [50.8550, 4.3220], 'woluwe-saint-lambert': [50.8470, 4.4280], liege: [50.6326, 5.5797], namur: [50.4674, 4.8720],
-    charleroi: [50.4108, 4.4446], mons: [50.4542, 3.9567], 'louvain-la-neuve': [50.6681, 4.6118], leuven: [50.8798, 4.7005], louvain: [50.8798, 4.7005], gand: [51.0543, 3.7174], gent: [51.0543, 3.7174],
-    anvers: [51.2194, 4.4025], antwerpen: [51.2194, 4.4025], seraing: [50.5833, 5.5000], bastogne: [50.0000, 5.7167], arlon: [49.6833, 5.8167], wavre: [50.7167, 4.6000],
-    kinshasa: [-4.3217, 15.3125], lubumbashi: [-11.6609, 27.4794], brazzaville: [-4.2634, 15.2429], libreville: [0.4162, 9.4673], dakar: [14.7167, -17.4677], abidjan: [5.3600, -4.0083],
-    lome: [6.1319, 1.2228], cotonou: [6.3703, 2.3912], paris: [48.8566, 2.3522], lille: [50.6292, 3.0573], lyon: [45.7640, 4.8357], luxembourg: [49.6116, 6.1319] };
-  function positionEv(e) {
-    // Coordonnées vérifiées avant affichage (revue 1 n°76) : nombres finis, dans les bornes, pas 0,0.
-    const la = Number(e.lat), lo = Number(e.lng);
-    if (e.lat != null && e.lng != null && Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0)) return { lat: la, lng: lo, approx: false };
-    const v = normaliser(e.ville).trim().replace(/\s+/g, '-');
-    const c = VILLES[v] || VILLES[v.split(/[-,(]/)[0]];
-    return c ? { lat: c[0], lng: c[1], approx: true } : null;
-  }
-  function distanceKm(a, b) {
-    const r = Math.PI / 180; const dLa = (b.lat - a.lat) * r; const dLo = (b.lng - a.lng) * r;
-    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
-    return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
-  }
-  const fmtDist = (km) => km < 1 ? 'à moins d’1 km' : `à ${km < 10 ? km.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : Math.round(km).toLocaleString('fr-FR')} km`;
-  let carteEtat = { leaflet: null, calques: null, minuterie: null, anim: null, suivi: null };
-
-  function arreterCarte() {
-    if (carteEtat.minuterie) clearInterval(carteEtat.minuterie);
-    if (carteEtat.anim) cancelAnimationFrame(carteEtat.anim);
-    if (carteEtat.leaflet) { try { carteEtat.leaflet.remove(); } catch (e) { /* déjà retirée */ } }
-    carteEtat = { leaflet: null, calques: null, minuterie: null, anim: null, suivi: carteEtat.suivi };
-  }
-  const surCarte = () => ['carte', 'suivi'].includes(route());
-
-  const ligneCarte = (e) => `<button type="button" class="carte ev" data-action="${e.action}" data-id="${esc(e.id)}"><span class="pastille-carte" style="background:${e.couleur}">${e.ico}</span><span class="pile" style="gap:1px;flex:1;text-align:left"><b>${esc(e.titre)}</b><span class="note">${esc(e.sous)}${e.dist != null ? ' · ' + esc(fmtDist(e.dist)) : ''}</span></span><span class="chevron">›</span></button>`;
-  const boutonsCouches = (liste) => `<div class="couches" role="group" aria-label="Afficher sur la carte">${liste.map(([k, t, c]) => `<button type="button" data-action="couche" data-k="${k}" aria-pressed="${S.couches[k]}" style="--c:${c}"><i></i>${t}</button>`).join('')}</div>`;
-
-  // Carte générale : où se passent les événements, autour de moi
-  V.carte = () => {
-    if (!S.points && !S.pointsCharge) { S.pointsCharge = true; D.points().then((l) => { S.points = l; if (route() === 'carte') rendre(false); }).catch(() => { S.points = []; }); }
-    const demo = D.mode === 'demo';
-    const elements = elementsCarte();
-    const enLigne = (S.evs || []).filter((e) => e.rubrique !== 'action' && !passe(e) && estEnLigne(e)).length;
-    return `${entete('Carte des événements', 'accueil', demo ? 'Plan de démonstration' : 'OpenStreetMap')}
-      ${boutonsCouches(COUCHES)}
-      <div class="carte-mise"><div class="carte-boite"><div id="carte" class="carte-zone" role="application" aria-label="Carte des événements"></div>
-        ${demo ? '<span class="badge-simu">Simulation</span>' : ''}</div>
-      <div class="pad pile carte-liste">
-        <button class="btn ${S.maPos ? 'contour' : 'vert-fonce'}" type="button" data-action="carte-pres">${I.lieu} ${S.maPos ? 'Actualiser ma position' : 'Autour de moi'}</button>
-        ${S.maPos ? '<span class="note" style="margin:0">Classés du plus proche au plus éloigné. Votre position reste sur cet appareil : elle n’est ni envoyée ni enregistrée.</span>' : ''}
-        <h2 class="titre" style="margin:6px 0 0">${S.maPos ? 'Les plus proches' : 'Sur la carte'}</h2>
-        ${elements.length ? elements.map(ligneCarte).join('') : '<p class="vide">Aucun lieu à afficher. Activez une couche ci-dessus.</p>'}
-        ${elements.some((e) => e.approx) ? '<p class="note" style="margin:0">Certains événements sont placés au centre de leur ville : l’adresse exacte est sur leur page.</p>' : ''}
-        ${enLigne ? `<a class="carte lien-carte" href="#explorer"><b>${enLigne} événement${enLigne > 1 ? 's' : ''} en ligne</b><span>Voir</span></a>` : ''}
-        ${demo ? '<div class="info j">' + I.info + '<span>Démonstration : le fond de plan est simulé. Sur le site, la vraie carte OpenStreetMap s’affiche avec les événements, les actions et les points de collecte.</span></div>' : ''}
-      </div></div>`;
-  };
-
-  // Carte du 10 KM : tracé, ravitaillements, suivi des coureurs en direct
-  V.suivi = () => {
-    if (!S.suiviEtat) D.suiviEtat().then((e) => { S.suiviEtat = e || { actif: false }; if (route() === 'suivi') majPanneauPosition(); }).catch(() => {});
-    const demo = D.mode === 'demo';
-    const tr = (window.ODC_TRACES || {})['10'];
-    return `${entete('Carte du 10 KM', 'parcours', demo ? 'Plan de démonstration · positions simulées' : 'Parcours et coureurs en direct')}
-      ${boutonsCouches(COUCHES_COURSE)}
-      <div class="carte-boite"><div id="carte" class="carte-zone" role="application" aria-label="Carte du parcours du 10 KM"></div>
-        ${demo ? '<span class="badge-simu">Simulation</span>' : ''}</div>
-      <div class="pad pile">
-        <div class="legende-course"><span><i style="background:#0b4d2c"></i>Départ${tr ? ' · ' + esc(tr.depart) : ''}</span><span><i style="background:#c62828"></i>Arrivée · Musée national</span><span><i style="background:#1d5f99"></i>Ravitaillement</span><span><i style="background:#e0a800"></i>Tracé</span></div>
-        <div id="panneau-position">${panneauPosition()}</div>
-        <a class="carte lien-carte" href="#parcours"><b>Détail du parcours, étapes et tracé GPX</b><span>Voir</span></a>
-        ${demo ? '<div class="info j">' + I.info + '<span>Démonstration : le fond de plan et les coureurs sont simulés ; le tracé jaune est la proposition du 10 km (boulevard du 20 Mai → Musée national). Sur le site, la vraie carte OpenStreetMap s’affiche avec les positions réelles des coureurs qui l’acceptent.</span></div>' : ''}
-      </div>`;
-  };
-
-  function elementsCarte() {
-    const l = [];
-    if (S.evs) for (const e of S.evs) {
-      if (passe(e) || estEnLigne(e)) continue;
-      const k = e.rubrique === 'action' ? 'actions' : 'evenements'; if (!S.couches[k]) continue;
-      const p = positionEv(e); if (!p) continue;
-      l.push({ id: e.id, lien: e.slug ? '#event/' + encodeURIComponent(e.slug) : '', action: 'ouvrir-ev', titre: e.titre, sous: `${(TYPES[e.type] || TYPES.autre)[0]} · ${quand(e)}${e.ville ? ' · ' + e.ville : ''}`, lat: p.lat, lng: p.lng, approx: p.approx, couleur: k === 'actions' ? '#2f7a46' : '#0b4d2c', ico: e.type === 'course' ? I.coureur : (TYPES[e.type] || TYPES.autre)[1] });
-    }
-    if (S.couches.points && S.points) for (const p of S.points) if (p.lat != null && p.lng != null && p.lat !== '' && p.lng !== '' && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180) l.push({ id: p.id, action: 'voir-point', titre: p.nom, sous: [TYPES_POINT[p.type], p.horaires].filter(Boolean).join(' · '), lat: p.lat, lng: p.lng, couleur: '#c9a400', ico: I.recycle });
-    if (S.maPos) { for (const e of l) e.dist = distanceKm(S.maPos, e); l.sort((a, b) => a.dist - b.dist); }
-    return l;
-  }
-
-  async function positionAutour() {
-    if (D.mode === 'demo') { S.maPos = { lat: CARTE.centre[0], lng: CARTE.centre[1] }; toast('Démonstration : position simulée au centre de Yaoundé.'); rendre(false); return; }
-    if (!navigator.geolocation) { toast('La localisation n’est pas disponible sur cet appareil.'); return; }
-    toast('Recherche de votre position…');
-    navigator.geolocation.getCurrentPosition((p) => { S.maPos = { lat: p.coords.latitude, lng: p.coords.longitude }; if (route() === 'carte') rendre(false); },
-      () => toast('Position indisponible : autorisez la localisation pour ce site dans les réglages.'), { enableHighAccuracy: false, maximumAge: 300000, timeout: 15000 });
-  }
-
-  function panneauPosition() {
-    const e = S.suiviEtat || {};
-    if (!e.actif) return `<div class="carte pile" style="gap:4px"><b>Suivi des coureurs en direct</b><span class="note">Il sera ouvert le jour de la course. Les coureurs qui le souhaitent pourront partager leur position pendant la course uniquement.</span></div>`;
-    if (carteEtat.suivi) return `<div class="carte pile suivi-on" style="gap:8px"><b><i class="point-vivant"></i> Vous partagez votre position</b><span class="note">Visible par les autres sous le nom « ${esc(prenomPublic())} ». Le partage s'arrête quand vous touchez le bouton, quand vous fermez l'appli, ou à la fin du suivi.</span><button class="btn contour" data-action="stop-position">Arrêter le partage</button></div>`;
-    return `<div class="carte pile" style="gap:8px"><b>Suivi des coureurs en direct</b>
-      <span class="note">Partagez votre position pendant la course : vos proches vous suivent sur la carte. Seuls votre prénom et votre numéro de dossard sont affichés.</span>
-      <label class="case"><input type="checkbox" id="accord-position"> <span>J'accepte de partager ma position pendant la course. Je peux l'arrêter à tout moment.</span></label>
-      <button class="btn vert-fonce" data-action="partager-position">${I.lieu} Partager ma position</button></div>`;
-  }
-  function majPanneauPosition() { const el = document.getElementById('panneau-position'); if (el) el.innerHTML = panneauPosition(); }
-  const prenomPublic = () => { const p = prenomActuel() || 'Coureur'; return p; };
-
-  async function initCarte(course) {
-    arreterCarte();
-    const zone = document.getElementById('carte'); if (!zone) return;
-    if (D.mode === 'demo') return planSimule(zone, course);
-    try {
-      if (!window.L) {
-        const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'js/vendor/leaflet/leaflet.css'; document.head.appendChild(css);
-        await chargerScript('js/vendor/leaflet/leaflet.js');
-      }
-      const L = window.L;
-      const m = L.map(zone, { zoomControl: true, attributionControl: true }).setView(CARTE.centre, CARTE.zoom);
-      const fc = C.carte || {};
-      L.tileLayer(fc.tuiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: fc.zoomMax || 19, attribution: fc.attribution || '© contributeurs OpenStreetMap' }).addTo(m);
-      // Taille recalculée quand la zone change (disposition ordinateur, rotation du téléphone).
-      try { if (carteEtat.ro) carteEtat.ro.disconnect(); if (window.ResizeObserver) { carteEtat.ro = new ResizeObserver(() => { if (carteEtat.leaflet === m) m.invalidateSize(); }); carteEtat.ro.observe(zone); } else setTimeout(() => m.invalidateSize(), 300); } catch (x) { /* sans recalcul */ }
-      carteEtat.leaflet = m; carteEtat.calques = L.layerGroup().addTo(m); const coureurs = L.layerGroup().addTo(m);
-      const tr = course ? (window.ODC_TRACES || {})['10'] : null;
-      if (tr) {
-        L.polyline(tr.coords, { color: '#ffffff', weight: 9, opacity: 0.9 }).addTo(carteEtat.calques);
-        L.polyline(tr.coords, { color: '#e0a800', weight: 5 }).addTo(carteEtat.calques).bindPopup(`<b>${esc(tr.nom)}</b><br>${esc(tr.statut)}`);
-        L.circleMarker(tr.coords[0], { radius: 9, color: '#fff', weight: 2, fillColor: '#0b4d2c', fillOpacity: 1 }).bindTooltip('Départ · ' + tr.depart).addTo(carteEtat.calques);
-        L.circleMarker(tr.coords[tr.coords.length - 1], { radius: 9, color: '#fff', weight: 2, fillColor: '#c62828', fillOpacity: 1 }).bindTooltip('Arrivée · Musée national').addTo(carteEtat.calques);
-        for (const k of tr.ravitaillements) L.circleMarker(tr.km[k], { radius: 7, color: '#fff', weight: 2, fillColor: '#1d5f99', fillOpacity: 1 }).bindTooltip(`Ravitaillement km ${k}`).addTo(carteEtat.calques);
-      }
-      const icone = (couleur, ico) => L.divIcon({ className: 'repere', html: `<span style="background:${couleur}">${ico}</span>`, iconSize: [34, 34], iconAnchor: [17, 34] });
-      if (!course) {
-        const els = elementsCarte();
-        for (const e of els) {
-          // Repères utilisables au clavier (Tab puis Entrée) et nommés pour les lecteurs d'écran (revue 1 n°67).
-          const mk = L.marker([e.lat, e.lng], { icon: icone(e.couleur, e.ico), title: e.titre, alt: e.titre, keyboard: true }).addTo(carteEtat.calques)
-            .bindPopup(`<b>${esc(e.titre)}</b><br>${esc(e.sous)}${e.approx ? '<br><i>Position approximative (centre de la ville)</i>' : ''}${e.lien ? `<br><a href="${esc(e.lien)}">Voir l'événement</a>` : ''}`);
-          const elm = mk.getElement(); if (elm) { elm.setAttribute('role', 'button'); elm.setAttribute('aria-label', e.titre + (e.sous ? ', ' + e.sous : '')); }
-        }
-        if (S.maPos) {
-          L.circleMarker([S.maPos.lat, S.maPos.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#1d5f99', fillOpacity: 1 }).bindTooltip('Vous êtes ici').addTo(carteEtat.calques);
-          const proches = els.filter((e) => e.dist < 60).slice(0, 8);
-          if (proches.length) m.fitBounds(L.latLngBounds([[S.maPos.lat, S.maPos.lng], ...proches.map((e) => [e.lat, e.lng])]), { padding: [30, 30], maxZoom: 14 });
-          else m.setView([S.maPos.lat, S.maPos.lng], 12);
-        } else if (els.length) m.fitBounds(L.latLngBounds(els.map((e) => [e.lat, e.lng])), { padding: [30, 30], maxZoom: 13 });
-        else m.setView([20, 10], 2);
-        return;
-      }
-      const majCoureurs = async () => {
-        coureurs.clearLayers(); if (!S.couches.coureurs) return;
-        try {
-          const ps = await D.positions();
-          for (const p of ps) L.circleMarker([p.lat, p.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#c62828', fillOpacity: 1 })
-            .bindTooltip(`${esc(p.prenom)}${p.dossard ? ' · ' + esc(p.dossard) : ''}`).addTo(coureurs);
-        } catch (e) { /* réseau */ }
-      };
-      majCoureurs(); carteEtat.minuterie = setInterval(majCoureurs, 15000);
-    } catch (e) {
-      zone.innerHTML = `<div class="info r" style="margin:16px">${I.info}<span>La carte n'a pas pu se charger. Vérifiez votre connexion.</span></div>`;
-    }
-  }
-
-  // Plan simulé pour la démonstration (aucune donnée géographique réelle)
-  function planSimule(zone, course) {
-    // Plan simulé : seulement les lieux à moins de 60 km du point de référence (vous, ou Yaoundé), sinon tout se tasse.
-    const ref = S.maPos || { lat: CARTE.centre[0], lng: CARTE.centre[1] };
-    const els = course ? [] : elementsCarte().filter((e) => distanceKm(ref, e) < 60);
-    let [la0, lo0, la1, lo1] = CARTE.bbox; const W = 390, H = 330;
-    if (!course && els.length) {               // carte générale : cadre ajusté aux lieux affichés
-      const la = els.map((e) => e.lat).concat(S.maPos ? [S.maPos.lat] : []); const lo = els.map((e) => e.lng).concat(S.maPos ? [S.maPos.lng] : []);
-      const dLa = Math.max(Math.max(...la) - Math.min(...la), 0.02) * 0.2; const dLo = Math.max(Math.max(...lo) - Math.min(...lo), 0.02) * 0.2;
-      [la0, lo0, la1, lo1] = [Math.min(...la) - dLa, Math.min(...lo) - dLo, Math.max(...la) + dLa, Math.max(...lo) + dLo];
-    }
-    const xy = (lat, lng) => [((lng - lo0) / (lo1 - lo0)) * W, H - ((lat - la0) / (la1 - la0)) * H];
-    const tr = (window.ODC_TRACES || {})['10'];
-    const route = tr ? tr.coords.map((p, i) => { const [x, y] = xy(p[0], p[1]); return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }).join(' ') : 'M70 240 C70 150 130 90 200 80 S330 90 330 160 S280 270 200 270 S90 290 70 240 Z';
-    const [rdx, rdy] = tr ? xy(tr.coords[0][0], tr.coords[0][1]) : [70, 240];
-    const [rax, ray] = tr ? xy(tr.coords[tr.coords.length - 1][0], tr.coords[tr.coords.length - 1][1]) : [70, 240];
-    const reperes = els.map((e) => { const [x, y] = xy(e.lat, e.lng); return `<g class="repere-svg" data-action="${e.action}" data-id="${esc(e.id)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" role="button" tabindex="0" aria-label="${esc(e.titre)}"><path d="M0 0 C-12 -14 -14 -20 -14 -26 a14 14 0 0 1 28 0 c0 6 -2 12 -14 26z" fill="${e.couleur}" stroke="#fff" stroke-width="2"/><circle cy="-26" r="6" fill="#fff"/></g>`; }).join('');
-    zone.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" class="plan">
-      <rect width="${W}" height="${H}" fill="#e8efe3"/>
-      <g fill="#d3e5c8"><rect x="10" y="10" width="90" height="60" rx="8"/><rect x="250" y="210" width="120" height="100" rx="8"/><circle cx="300" cy="60" r="40"/><rect x="20" y="270" width="80" height="50" rx="8"/></g>
-      <path d="M0 200 C80 210 120 180 180 190 S300 230 390 210" fill="none" stroke="#9cc5e8" stroke-width="10" opacity=".7"/>
-      <g stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"><path d="M0 120 L390 100"/><path d="M150 0 L170 330"/><path d="M0 300 L390 280"/><path d="M280 0 L250 330"/></g>
-      <g stroke="#fff" stroke-width="4" fill="none"><path d="M0 50 L390 40"/><path d="M60 0 L80 330"/><path d="M350 0 L330 330"/><path d="M0 170 L390 160"/><path d="M215 0 L210 330"/></g>
-      ${course ? `<path id="trace" d="${route}" fill="none" stroke="#f7c51e" stroke-width="6" stroke-linejoin="round"/><path d="${route}" fill="none" stroke="#0b4d2c" stroke-width="2" stroke-dasharray="6 6"/>
-      <g transform="translate(${rdx.toFixed(1)} ${rdy.toFixed(1)})"><circle r="9" fill="#0b4d2c" stroke="#fff" stroke-width="2"/><text y="4" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">D</text></g>
-      <g transform="translate(${rax.toFixed(1)} ${ray.toFixed(1)})"><circle r="9" fill="#c62828" stroke="#fff" stroke-width="2"/><text y="4" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">A</text></g>` : `<path id="trace" d="${route}" fill="none" stroke="none"/>`}
-      ${reperes}
-      ${!course && S.maPos ? (() => { const [x, y] = xy(S.maPos.lat, S.maPos.lng); return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="#1d5f99" stroke="#fff" stroke-width="3"/></g>`; })() : ''}
-      <g id="coureurs-simu"></g>
-    </svg>`;
-    const trace = zone.querySelector('#trace'); const g = zone.querySelector('#coureurs-simu');
-    if (!course || !S.couches.coureurs || !trace.getTotalLength) return;
-    const long = trace.getTotalLength(); const noms = ['Thierry', 'Alice', 'Michel', 'Carine', 'Paul', 'Awa', 'Joël', 'Linda', 'Eric', 'Sandrine', 'Moi'];
-    const vit = noms.map((_, i) => 0.012 + (i % 5) * 0.002); const pos = noms.map((_, i) => (i * 0.07) % 1);
-    g.innerHTML = noms.map((n, i) => `<g class="coureur-simu"><circle r="${n === 'Moi' ? 7 : 5}" fill="${n === 'Moi' ? '#1d5f99' : '#c62828'}" stroke="#fff" stroke-width="2"/>${n === 'Moi' ? '<text y="-10" text-anchor="middle" font-size="10" font-weight="800" fill="#1d5f99">Moi</text>' : ''}</g>`).join('');
-    const pts = [...g.children]; let t0 = performance.now();
-    const pas = (t) => {
-      const dt = (t - t0) / 1000; t0 = t;
-      pts.forEach((el, i) => { pos[i] = (pos[i] + vit[i] * dt) % 1; const p = trace.getPointAtLength(pos[i] * long); el.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`); });
-      carteEtat.anim = requestAnimationFrame(pas);
-    };
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) carteEtat.anim = requestAnimationFrame(pas);
-    else pas(performance.now());
-  }
-
-  async function demarrerPosition() {
-    const accord = document.getElementById('accord-position');
-    if (!accord || !accord.checked) { toast('Cochez d’abord la case pour accepter le partage.'); return; }
-    if (D.mode === 'demo') { carteEtat.suivi = { demo: true }; majPanneauPosition(); toast('Démonstration : votre position est simulée (point bleu).'); return; }
-    if (!navigator.geolocation) { toast('La localisation n’est pas disponible sur cet appareil.'); return; }
-    let dernier = 0;
-    const id = navigator.geolocation.watchPosition(async (p) => {
-      if (Date.now() - dernier < 20000) return; dernier = Date.now();
-      try { await D.partagerPosition(appareil, prenomPublic(), (S.mes.find((m) => m.dossard) || {}).dossard, p.coords.latitude, p.coords.longitude); }
-      catch (e) { toast(e.message); arreterPosition(); }
-    }, () => { toast('Autorisez la localisation dans les réglages du téléphone.'); arreterPosition(); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
-    carteEtat.suivi = { id }; majPanneauPosition();
-  }
-  async function arreterPosition() {
-    if (carteEtat.suivi && carteEtat.suivi.id != null && navigator.geolocation) navigator.geolocation.clearWatch(carteEtat.suivi.id);
-    carteEtat.suivi = null; majPanneauPosition();
-    try { await D.arreterPosition(appareil); } catch (e) { /* hors ligne */ }
-  }
-
-  // ---------------------------------------------------------------
-  // Fil d'actualité
-  // ---------------------------------------------------------------
-  const CATS = [['', 'Tout'], ['collecte', 'Collectes'], ['reboisement', 'Reboisement'], ['evenement', 'Événements'], ['communaute', 'Communauté']];
-  const LIB_CAT = { collecte: 'Collecte', reboisement: 'Reboisement', evenement: 'Événement', communaute: 'Communauté', autre: 'Autre' };
-  const ilya = (d) => {
-    const s2 = Math.max(0, (Date.now() - new Date(d)) / 1000);
-    if (s2 < 60) return 'à l’instant'; if (s2 < 3600) return `il y a ${Math.floor(s2 / 60)} min`;
-    if (s2 < 86400) return `il y a ${Math.floor(s2 / 3600)} h`; if (s2 < 7 * 86400) return `il y a ${Math.floor(s2 / 86400)} j`;
-    return dateFr(d);
-  };
-
-  async function chargerFil() {
-    try { S.fil = await D.fil(S.filCat, appareil); S.filErr = null; } catch (e) { S.filErr = e.message; S.fil = S.fil || []; }
-    if (route() === 'fil') rendre(false); else if (route() === 'accueil' || route() === 'communaute') rendre(false);
-  }
-
-  function cartePublication(x) {
-    const ouvert = S.comOuvert === x.id;
-    return `<article class="pub" data-id="${esc(x.id)}">
-      <header class="pub-tete"><span class="pub-av">${esc((x.auteur || '?').charAt(0).toUpperCase())}</span>
-        <span class="pile" style="gap:0;flex:1"><b>${esc(x.auteur)}</b><span class="note">${esc([x.ville, ilya(x.created_at)].filter(Boolean).join(' · '))}</span></span>
-        <span class="tag pub-cat">${esc(LIB_CAT[x.categorie] || x.categorie)}</span></header>
-      ${x.statut === 'en_attente' ? `<div class="pub-attente">${I.info} En attente de validation par l'équipe. Vous seul la voyez.</div>` : ''}
-      <img class="pub-photo" src="${esc(D.urlPhoto(x.photo))}" alt="${esc(x.texte || 'Photo publiée par ' + x.auteur)}" loading="lazy">
-      ${x.statut === 'publie' ? `<div class="pub-actions">
-        <button type="button" data-action="aimer" data-id="${esc(x.id)}" aria-pressed="${!!x.j_aime}" aria-label="J'aime">${x.j_aime ? I.coeurPlein : I.coeur}<span>${x.aimes || 0}</span></button>
-        <button type="button" data-action="commentaires" data-id="${esc(x.id)}" aria-expanded="${ouvert}" aria-label="Commentaires">${I.bulle}<span>${x.commentaires || 0}</span></button>
-        <button type="button" data-action="partager-pub" data-id="${esc(x.id)}" aria-label="Partager">${I.partage}</button>
-        <button type="button" data-action="signaler" data-id="${esc(x.id)}" class="pub-signaler" aria-label="Signaler cette publication">${I.drapeau}</button>
-      </div>` : ''}
-      ${x.texte ? `<p class="pub-texte"><b>${esc(x.auteur)}</b> ${esc(x.texte)}</p>` : ''}
-      ${x.lieu ? `<p class="pub-lieu">${I.lieu}${esc(x.lieu)}</p>` : ''}
-      ${ouvert ? `<div class="pub-coms" id="coms-${esc(x.id)}">${(S.coms[x.id] || []).map((c) => `<p><b>${esc(c.auteur)}</b> ${esc(c.texte)} <span class="note">${ilya(c.created_at)}</span></p>`).join('') || '<p class="note">Soyez le premier à commenter.</p>'}
-        <form data-form="commentaire" data-id="${esc(x.id)}" class="com-form" novalidate><input name="texte" maxlength="500" placeholder="Ajouter un commentaire…" aria-label="Votre commentaire" required><button class="btn petit" type="submit">Envoyer</button><p class="erreur" role="alert"></p></form></div>` : ''}
-    </article>`;
-  }
-
-  V.fil = () => {
-    if (!S.fil && !S.filCharge) { S.filCharge = true; chargerFil(); }
-    return `<header class="barre-acc"><a class="rond-clair" href="#communaute" aria-label="Retour">${I.retour}</a><h1>Fil d'actualité</h1>${S.staff ? `<a class="rond-clair" href="#publier" aria-label="Publier une photo">${I.plus}</a>` : '<span style="width:40px"></span>'}</header>
-      <div class="cats" role="group" aria-label="Catégories">${CATS.map(([k, t]) => `<button type="button" data-action="fil-cat" data-k="${k}" aria-pressed="${S.filCat === k}">${t}</button>`).join('')}</div>
-      <div class="pile fil-liste">
-        ${S.staff ? `<a class="publier-cta" href="#publier"><span class="pub-av">O</span><span>Publier une photo au nom de L'Odyssée…</span>${I.appareil}</a>`
-          : `<p class="note" style="margin:0 16px">Les photos sont publiées par l'équipe de L'Odyssée de l'environnement. Aimez-les et commentez-les !</p>`}
-        ${!S.fil ? '<p class="vide">Chargement…</p>' : S.filErr ? `<div class="info r">${I.info}<span>${esc(S.filErr)}</span></div>` : S.fil.length ? S.fil.map(cartePublication).join('') : '<p class="vide">Aucune publication dans cette catégorie pour l’instant.</p>'}
-      </div>`;
-  };
-
-  V.publier = () => {
-    if (!S.staff) return `${entete('Publier une photo', 'fil')}<div class="pad pile"><div class="info">${I.info}<span>Seule l'équipe de L'Odyssée de l'environnement publie des photos dans le fil. Vous avez une belle photo d'une action ? Envoyez-la à l'équipe, elle pourra la partager.</span></div><a class="btn" href="#fil">Retour au fil</a></div>`;
-    if (S.pubFaite) return `${entete('Publier', 'fil')}<div class="pad pile"><div class="info">${I.ok}<span>Photo publiée dans le fil.</span></div><a class="btn" href="#fil" data-action="pub-retour">Voir le fil</a></div>`;
-    const evs = (S.evs || []).filter((e) => !passe(e) || e.bilan);
-    return `${entete('Publier une photo', 'fil')}
-      <div class="pad">
-        <form data-form="publication" novalidate>
-          <div class="photo-choix">
-            ${S.pubApercu ? `<img src="${esc(S.pubApercu)}" alt="Aperçu de la photo">` : `<span class="photo-vide">${I.appareil}<b>Ajoutez une photo</b><small>Collecte, plantation, événement…</small></span>`}
-          </div>
-          <div class="grille2">
-            <label class="btn clair fichier">${I.appareil} Prendre une photo<input type="file" accept="image/*" capture="environment" data-photo-pub hidden></label>
-            <label class="btn clair fichier">${I.image} Galerie<input type="file" accept="image/*" data-photo-pub hidden></label>
-          </div>
-          <label class="champ">Description<textarea name="texte" rows="3" maxlength="1000" placeholder="Que s'est-il passé ? Combien de sacs ramassés, d'arbres plantés ?"></textarea></label>
-          <div class="grille2">
-            <label class="champ">Catégorie<select name="categorie">${CATS.slice(1).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-            <label class="champ">Lieu<input name="lieu" maxlength="120" placeholder="Quartier, ville"></label>
-          </div>
-          ${evs.length ? `<label class="champ">Événement ou action <small>facultatif</small><select name="evenement_id"><option value="">Aucun</option>${evs.map((e) => `<option value="${esc(e.id)}">${esc(e.titre)}</option>`).join('')}</select></label>` : ''}
-          <div class="grille2">
-            <label class="champ">Signature<input name="auteur" required maxlength="80" value="L'Odyssée de l'environnement"></label>
-            <label class="champ">Ville<input name="ville" maxlength="80" value="${esc((S.profil && S.profil.ville) || '')}"></label>
-          </div>
-          <label class="case"><input type="checkbox" name="accord" required> <span>Les personnes reconnaissables sur la photo sont d'accord pour être publiées. Pour un enfant, l'accord de ses parents a été donné.</span></label>
-          <p class="erreur" role="alert"></p>
-          <button class="btn vert-fonce" type="submit">Publier</button>
-          <p class="note" style="margin:0;text-align:center">Chaque photo est vérifiée par l'équipe avant d'apparaître dans le fil.</p>
-        </form>
-      </div>`;
-  };
-
-  async function preparerPhoto(fichier) {
-    const url = URL.createObjectURL(fichier);
-    try {
-      const img = new Image(); await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = url; });
-      const max = D.mode === 'demo' ? 900 : 1600; const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      const qualite = D.mode === 'demo' ? 0.7 : 0.82;
-      const dataUrl = c.toDataURL('image/jpeg', qualite);
-      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', qualite));
-      return { dataUrl, blob };
-    } finally { URL.revokeObjectURL(url); }
-  }
-
-  // ---------------------------------------------------------------
-  // Espace organisateurs
-  // ---------------------------------------------------------------
-  V.admin = () => {
-    if (!S.staff) {
-      return `${entete('Espace organisateurs', 'accueil')}
-        <div class="pad">
-          <form data-form="connexion" class="carte" novalidate>
-            <b>Connexion de l'équipe</b>
-            <label class="champ">Adresse e-mail<input name="email" type="email" required autocomplete="username"></label>
-            <label class="champ">Mot de passe<input name="mdp" type="password" required autocomplete="current-password"></label>
-            <p class="erreur" role="alert"></p>
-            <button class="btn" type="submit">Se connecter</button>
-            ${D.mode === 'demo' ? '<p class="note">Démonstration : n’importe quelle adresse, mot de passe <b>odyssee2027</b>.</p>' : ''}
-          </form>
-          ${lienOubliMdp()}
-        </div>`;
-    }
-    return `${entete('Espace organisateurs', 'accueil', D.mode === 'demo' ? 'Mode démonstration' : 'Connecté')}
-      <div class="onglets-adm" id="adm-onglets" role="group" aria-label="Rubriques">${ongletsAdm()}</div>
-      <div class="pad pile" id="adm">${admContenu()}</div>
-      <div class="pad" style="display:flex;gap:8px;flex-wrap:wrap;padding-top:0">
-        <button class="btn contour petit" data-action="adm-charger">Actualiser</button>
-        <button class="btn contour petit" data-action="deconnexion">Se déconnecter</button>
-      </div>`;
-  };
-
-  // Console de l'équipe : tous les événements, quel que soit l'organisateur.
-  const urlAppli = () => location.origin + location.pathname.replace(/index\.html$/, '');
-  const lienOrganisateur = (e) => urlAppli() + '#event/' + encodeURIComponent(e.slug) + '/organisateur';
-  // Équipe d'un événement (super-admin) : la personne reçoit un compte (e-mail + mot de passe saisis ici,
-  // créé par la fonction serveur organisation-creer-acces) et un rôle dans l'organisation de l'événement.
-  const ROLES_EQUIPE = [['owner', 'Responsable (tous les droits)'], ['admin', 'Administrateur'], ['scanner', 'Accueil des invités (scan)'], ['lecteur', 'Lecteur (consultation)']];
-  function blocEquipe(e, A) {
-    const q = A.equipe;
-    const liste = !q ? '<p class="vide">Chargement…</p>' : q.erreur ? `<p class="erreur">${esc(q.erreur)}</p>`
-      : (q.membres || []).length ? (q.membres || []).map((m) => `<div class="org-ligne"><span>${esc(m.email)} <em class="note">· ${esc((ROLES_EQUIPE.find((r) => r[0] === m.role) || [0, m.role])[1])}</em></span>
-          ${A.equipeConf === m.user_id ? `<span style="display:flex;gap:6px;align-items:center"><button class="btn r petit" type="button" data-action="adm-equipe-retirer" data-id="${esc(e.id)}" data-user="${esc(m.user_id)}">Confirmer</button><button class="btn contour petit" type="button" data-action="adm-equipe-non">Non</button></span>`
-            : `<button class="lien" type="button" data-action="adm-equipe-retirer-demande" data-user="${esc(m.user_id)}">Retirer</button>`}</div>`).join('')
-      : '<p class="note" style="margin:0">Personne pour le moment.</p>';
-    return `<div class="carte pile equipe-ev" style="gap:8px;background:#f7f8f7">
-        <b>Équipe de ${esc(q && q.organisation ? q.organisation.nom : 'l\'organisation')}</b>
-        ${liste}
-        <form data-form="adm-equipe" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
-          <label class="champ">Adresse e-mail<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
-          <label class="champ">Mot de passe <small>12 caractères, avec lettres et chiffres · facultatif si la personne a déjà un compte</small><input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password"></label>
-          <label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-          <p class="erreur" role="alert"></p>
-          <button class="btn petit" type="submit">Ajouter à l'équipe</button>
-          <span class="note">La personne se connecte ensuite avec cet e-mail et ce mot de passe (bouton « Copier le lien organisateur »). Les droits valent pour tous les événements de cette organisation. Un compte qui existe déjà garde son mot de passe.</span>
-        </form>
-        ${blocInvitation(e, A)}
-      </div>`;
-  }
-  // Invitation par lien : la personne crée elle-même son compte et confirme son adresse.
-  function blocInvitation(e, A) {
-    const q = A.equipe || {}; const lien = A.invitLien && A.invitLien.id === e.id ? A.invitLien : null;
-    const nomRole = (k) => (ROLES_EQUIPE.find((r) => r[0] === k) || [0, k])[1];
-    const msg = lien ? `Bonjour, voici ton invitation à rejoindre l'équipe de « ${e.titre} » sur Odyssée Event-Connect (${nomRole(lien.role)}).\nCrée ton compte ici (lien personnel, valable 7 jours, à usage unique) : ${lien.url}` : '';
-    return `<div class="pile" style="gap:8px;border-top:1px solid var(--ligne,#d7dcd9);padding-top:10px">
-        <b>Ou inviter par lien</b>
-        <span class="note" style="margin:0">La personne ouvre le lien, crée son compte (e-mail + mot de passe) et confirme son adresse par e-mail : son accès est alors activé.</span>
-        ${lien ? `<div class="carte pile" style="gap:8px"><b>Lien d'invitation · ${esc(nomRole(lien.role))}</b>
-            <input class="champ-lien" readonly value="${esc(lien.url)}" aria-label="Lien d'invitation" data-selectionner>
-            <div class="grille2"><button class="btn petit" type="button" data-action="adm-lien-copier" data-lien="${esc(lien.url)}">Copier le lien</button>
-              <a class="btn wa petit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a></div>
-            <a class="btn contour petit" href="mailto:?subject=${encodeURIComponent('Invitation : équipe « ' + e.titre + ' »')}&body=${encodeURIComponent(msg)}">Envoyer par e-mail</a>
-            <span class="note">Ce lien ne sera plus affiché : copiez-le maintenant. Usage unique, valable 7 jours.</span></div>` : ''}
-        <form data-form="adm-invitation" data-id="${esc(e.id)}" class="pile" style="gap:8px" novalidate autocomplete="off">
-          <label class="champ">Rôle<select name="role">${ROLES_EQUIPE.map(([k, t]) => `<option value="${k}"${k === 'admin' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-          <label class="champ">Réserver à l'adresse <small>facultatif : seule cette adresse pourra utiliser le lien</small><input name="email" type="email" maxlength="254" autocomplete="off"></label>
-          <p class="erreur" role="alert"></p>
-          <button class="btn contour petit" type="submit">Créer un lien d'invitation</button>
-        </form>
-        ${(q.invitations || []).length ? `<span class="note" style="margin:0"><b>Invitations en attente</b></span>${q.invitations.map((i) => `<div class="org-ligne"><span>${esc(nomRole(i.role))}${i.email ? ' · ' + esc(i.email) : ''} <em class="note">· expire le ${esc(new Date(i.expire_le).toLocaleDateString('fr-BE'))}</em></span>
-            <button class="lien" type="button" data-action="adm-invitation-annuler" data-id="${esc(e.id)}" data-inv="${esc(i.id)}">Annuler</button></div>`).join('')}` : ''}
-      </div>`;
-  }
-  async function chargerEquipe(id) {
-    const A = S.adm; A.equipe = null; majAdm();
-    try { A.equipe = await D.equipeEvenement(id); } catch (err) { A.equipe = { erreur: err.message || 'Chargement impossible' }; }
-    if (A.equipeEv === id) majAdm();
-  }
-  function vueTousEvenements(A) {
-    const orgs = {}; (A.orgs || []).forEach((o) => { orgs[o.id] = o.nom; });
-    const ajd = aujourdhui();
-    const evs = (A.evs || []).filter((e) => e.rubrique !== 'action')
-      .sort((a, b) => { const pa = (a.date_fin || a.date_debut || '9999') < ajd, pb = (b.date_fin || b.date_debut || '9999') < ajd;
-        return pa !== pb ? (pa ? 1 : -1) : String(a.date_debut || '9999').localeCompare(String(b.date_debut || '9999')) * (pa ? -1 : 1); });
-    const somme = (l) => l.reduce((x, p) => x + (Number(p.personnes) || 1), 0);
-    const aVerifier = (A.ins || []).filter((i) => i.statut === 'paiement_declare').length;
-    const carte = (e) => {
-      const fini = (e.date_fin || e.date_debut || '9999') < ajd;
-      let chiffres;
-      if (e.inscription === 'course20km') {
-        const act = (A.ins || []).filter((i) => i.statut !== 'annule');
-        chiffres = `<div class="stat"><b>${act.length}</b><span>inscrits</span></div><div class="stat"><b>${act.filter((i) => i.statut === 'paye').length}</b><span>payés</span></div>`;
-      } else {
-        const ps = (A.par || []).filter((p) => p.evenement_id === e.id && p.statut !== 'annule');
-        // Même règle que pointage_resume (021) : un pass de groupe scanné fait entrer tout le groupe.
-        const scannes = ps.filter((p) => p.arrivee_le);
-        chiffres = `<div class="stat"><b>${somme(ps)}</b><span>inscrits (${ps.length} pass)</span></div><div class="stat"><b>${somme(scannes)}</b><span>entrés (${scannes.length} pass scanné${scannes.length > 1 ? 's' : ''})</span></div>`;
-      }
-      const msg = `Bonjour, voici ton espace organisateur pour « ${e.titre} » dans Odyssée Event-Connect : ${e.slug ? lienOrganisateur(e) : ''}\nConnecte-toi avec l'adresse e-mail que tu nous as donnée (mot de passe oublié ? le lien est sous le formulaire de connexion).`;
-      return `<article class="carte pile adm-ev" style="gap:8px">
-        <span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
-          <b style="font-size:17px">${esc(e.titre)}</b>
-          <span class="org-badge ${e.publie ? 'present' : ''}">${fini ? 'Terminé' : e.publie ? 'Publié' : 'Brouillon'}</span>
-        </span>
-        <span class="note">${esc(orgs[e.organisation_id] || "L'Odyssée de l'environnement")}${quand(e) ? ' · ' + esc(quand(e)) : ''}${e.ville ? ' · ' + esc(e.ville) : ''}</span>
-        <div class="stats">${chiffres}</div>
-        ${e.inscription === 'course20km' && aVerifier ? `<button class="btn r petit" type="button" data-action="adm-onglet" data-k="verification">${aVerifier} paiement${aVerifier > 1 ? 's' : ''} à vérifier</button>` : ''}
-        ${e.slug ? `<div class="grille2">
-            <a class="btn petit" href="#event/${encodeURIComponent(e.slug)}/organisateur">Gérer</a>
-            <a class="btn contour petit" href="#event/${encodeURIComponent(e.slug)}/pointage">Accueil des invités</a>
-            <button class="btn contour petit" type="button" data-action="adm-lien-copier" data-lien="${esc(lienOrganisateur(e))}">Copier le lien organisateur</button>
-            <a class="btn wa petit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
-          </div>
-          <a class="lien-equipe" href="#event/${encodeURIComponent(e.slug)}">Voir la page publique</a>`
-          : '<p class="note" style="margin:0">Pas encore d\'adresse d\'espace (slug) : cet événement n\'a pas de page ni d\'espace organisateur.</p>'}
-        ${e.organisation_id ? `<button class="btn contour petit" type="button" data-action="adm-equipe" data-id="${esc(e.id)}" aria-expanded="${A.equipeEv === e.id}">${A.equipeEv === e.id ? 'Fermer l\'équipe' : 'Équipe : ajouter un organisateur'}</button>
-          ${A.equipeEv === e.id ? blocEquipe(e, A) : ''}` : ''}
-        ${e.inscription === 'course20km' ? '<button class="lien" type="button" data-action="adm-onglet" data-k="tableau">Outils du 10 KM (quota, paiements, dossards) ›</button>' : ''}
-      </article>`;
-    };
-    return `<p class="note" style="margin:0 0 10px">Tous les événements, quel que soit l'organisateur. « Gérer » ouvre l'espace organisateur de l'événement (votre compte d'équipe y a tous les droits). Le lien organisateur est à envoyer à la personne qui organise : elle se connecte avec son propre compte.</p>
-      <div class="pile">${evs.length ? evs.map(carte).join('') : '<p class="vide">Aucun événement.</p>'}</div>
-      <p class="note" style="margin-top:10px">Créer ou modifier un événement : onglet <button class="lien" type="button" data-action="adm-onglet" data-k="evenements">Créer et modifier</button>.</p>`;
-  }
-
-  function ongletsAdm() {
-    const aVerifier = (S.adm.ins || []).filter((i) => i.statut === 'paiement_declare').length;
-    const tabs = [['tous', 'Tous les événements'], ['evenements', 'Créer et modifier'], ['participations', 'Participations'],
-      ['tableau', '10 KM · tableau de bord'], ['verification', `10 KM · paiements à vérifier${aVerifier ? ` (${aVerifier})` : ''}`], ['inscriptions', '10 KM · inscriptions'], ['retrait', '10 KM · retrait dossards'], ['dons', 'Dons'], ['commandes', 'Boutique'], ['benevoles', 'Bénévoles'], ['candidatures', 'Ambassadeurs et demandes'], ['groupes', 'Groupes locaux'], ['contenus', 'Formations'], ['fil', 'Fil et photos'], ['carte', 'Carte et suivi'], ['annonces', 'Actualités'], ['resultats', 'Résultats'], ['fonds', 'Fonds']];
-    return tabs.map(([k, t]) => `<button type="button" data-action="adm-onglet" data-k="${k}" aria-pressed="${S.adm.onglet === k}">${t}</button>`).join('');
-  }
-
-  function admContenu() {
-    const A = S.adm;
-    if (A.chargement) return '<p class="vide">Chargement…</p>';
-    if (A.erreur) return `<div class="info r">${I.info}<span>${esc(A.erreur)}</span></div>`;
-    if (A.onglet === 'tous') return vueTousEvenements(A);
-    const ins = A.ins; const actifs = ins.filter((i) => i.statut !== 'annule');
-    if (A.onglet === 'tableau') {
-      const payes = ins.filter((i) => i.statut === 'paye');
-      const par = (k) => `${payes.filter((i) => i.distance === k).length} / ${actifs.filter((i) => i.distance === k).length}`;
-      const stat = (v, t) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`;
-      const enRetard = ins.filter((i) => i.statut === 'paiement_declare' && Date.now() - new Date(i.paiement_declare_at).getTime() > 24 * 3600e3).length;
-      const alerteVerif = enRetard ? `<div class="info r" style="margin-bottom:12px">${I.info}<span><b>${enRetard} paiement${enRetard > 1 ? 's' : ''} déclaré${enRetard > 1 ? 's' : ''} depuis plus de 24 h</b> attend${enRetard > 1 ? 'ent' : ''} une vérification. <button class="lien" type="button" data-action="adm-onglet" data-k="verification">Les vérifier</button></span></div>` : '';
-      const ei = (S.etat && S.etat.inscriptions) || null;
-      const expirees = ins.filter(delaiDepasse).length;
-      const reglages = ei ? `
-        <form data-form="reglages" class="carte pile" novalidate style="gap:6px;margin-bottom:12px">
-          <b>Ouverture des inscriptions</b>
-          <span class="note">${ei.ouvertes ? '<b style="color:var(--vert)">Ouvertes</b>' : '<b style="color:var(--rouge)">Fermées</b>'} · ${(ei.quota - ei.restantes).toLocaleString('fr-FR')} places tenues sur ${ei.quota.toLocaleString('fr-FR')} · ${ei.restantes.toLocaleString('fr-FR')} restantes${expirees ? ` · ${expirees.toLocaleString('fr-FR')} inscription${expirees > 1 ? 's' : ''} non payée${expirees > 1 ? 's' : ''} hors délai (place libérée)` : ''}.</span>
-          ${actifs.length > ei.quota ? `<div class="info r">${I.info}<span>Le quota est inférieur au nombre d'inscriptions déjà faites (${actifs.length.toLocaleString('fr-FR')}) : aucune nouvelle inscription ne passera, celles déjà faites sont conservées.</span></div>` : ''}
-          <span class="radios" role="radiogroup" aria-label="Inscriptions">
-            <label><input type="radio" name="ouvertes" value="oui" ${ei.ouvertes ? 'checked' : ''}> Ouvertes</label>
-            <label><input type="radio" name="ouvertes" value="non" ${ei.ouvertes ? '' : 'checked'}> Fermées</label></span>
-          <label class="champ">Quota de la vague (places, annulées non comptées)<input name="quota" type="number" min="0" max="100000" step="1" inputmode="numeric" required value="${esc(ei.quota)}"></label>
-          <label class="champ">Délai pour payer (heures) <span class="note">au-delà, une inscription non payée libère sa place</span><input name="delai" type="number" min="1" max="720" step="1" inputmode="numeric" required value="${esc(ei.delai_paiement_heures || 48)}"></label>
-          <label class="champ">Message affiché quand c'est fermé <span class="note">facultatif</span><textarea name="message" maxlength="300" rows="2" placeholder="Ex. : Inscriptions suspendues pour maintenance, reprise à 18 h.">${esc(ei.message || '')}</textarea></label>
-          <p class="note">En cas d'incident (paiements anormaux, panne), fermer ici suspend aussitôt les nouvelles inscriptions ; celles déjà faites restent consultables et payables.</p>
-          <p class="erreur" role="alert"></p>
-          <button class="btn petit" type="submit">Enregistrer</button>
-        </form>` : '';
-      return `${alerteVerif}${reglages}
-        <div class="stats">
-          ${stat(actifs.length, 'inscriptions (hors annulées)')}
-          ${stat(payes.length, 'validées, dossard attribué')}
-          ${stat(ins.filter((i) => i.statut === 'paiement_declare').length, 'paiements à vérifier')}
-          ${stat(ins.filter((i) => i.statut === 'en_attente').length, 'en attente de paiement')}
-          ${stat(par('3'), '3 km : validées / total')}
-          ${stat(par('5'), '5 km : validées / total')}
-          ${stat(par('10'), '10 km : validées / total')}
-          ${stat(payes.filter((i) => i.retire).length, 'dossards retirés')}
-          ${stat(fcfa(payes.reduce((a, i) => a + i.montant, 0)), 'inscriptions encaissées')}
-          ${stat(fcfa((S.etat && S.etat.fonds.collecte) || 0), 'Fonds de solidarité')}
-          ${stat(A.ben.filter((b) => b.statut !== 'decline').length, 'bénévoles candidats')}
-          ${stat(A.ben.filter((b) => b.statut === 'retenu').length, 'bénévoles retenus')}
-          ${stat(A.evs.filter((e) => e.publie).length, 'événements et actions publiés')}
-          ${stat(A.par.filter((p) => p.statut !== 'annule').reduce((s2, p) => s2 + p.personnes, 0), 'participants aux actions')}
-          ${stat(A.cand.filter((c) => c.type === 'ambassadeur').length, 'candidatures ambassadeur')}
-          ${stat(A.cand.filter((c) => c.statut === 'nouveau').length, 'demandes à traiter')}
-          ${stat((A.pubs || []).filter((x) => x.statut === 'en_attente').length, 'photos à valider')}
-        </div>
-        <div class="carte pile"><b>Exporter</b>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn petit" data-action="csv" data-k="ins">Inscriptions (CSV)</button>
-            <button class="btn petit" data-action="csv" data-k="dons">Dons (CSV)</button>
-            <button class="btn petit" data-action="csv" data-k="cmd">Boutique (CSV)</button>
-            <button class="btn petit" data-action="csv" data-k="ben">Bénévoles (CSV)</button>
-          </div>
-          <p class="note">Le fichier s'ouvre dans Excel ou Google Sheets.</p>
-        </div>`;
-    }
-    if (A.onglet === 'verification') {
-      return `
-        <div class="info">${I.info}<span>Pour chaque paiement déclaré, retrouvez l'identifiant de transaction sur le relevé Mobile Money de l'association (MTN ou Orange) et vérifiez le montant. <b>Trouvé et juste</b> : Valider (le dossard est attribué). <b>Introuvable ou montant faux</b> : Refuser avec un motif ; le coureur le voit et peut déclarer le bon identifiant.</span></div>
-        <div class="filtres">
-          <input type="search" data-filtre="vq" placeholder="Identifiant de transaction, référence, téléphone" value="${esc(A.vq || '')}" aria-label="Rechercher un paiement">
-          <select data-filtre="vop" aria-label="Opérateur"><option value="">MTN et Orange</option><option value="mtn" ${A.vop === 'mtn' ? 'selected' : ''}>MTN</option><option value="orange" ${A.vop === 'orange' ? 'selected' : ''}>Orange</option></select>
-        </div>
-        <div id="adm-liste" class="pile">${admVerification()}</div>`;
-    }
-    if (A.onglet === 'inscriptions') {
-      return `
-        <div class="filtres">
-          <input type="search" data-filtre="q" placeholder="Nom, référence, téléphone, dossard" value="${esc(A.q)}" aria-label="Rechercher">
-          <select data-filtre="statut" aria-label="Statut"><option value="">Tous les statuts</option>${['paiement_declare', 'en_attente', 'paye', 'annule'].map((s) => `<option value="${s}" ${A.statut === s ? 'selected' : ''}>${STATUT[s]}</option>`).join('')}</select>
-          <select data-filtre="dist" aria-label="Distance"><option value="">Toutes distances</option>${C.distances.map((d) => `<option value="${d.id}" ${A.dist === d.id ? 'selected' : ''}>${d.km}</option>`).join('')}</select>
-        </div>
-        <div id="adm-liste" class="pile">${admListe()}</div>
-        <div class="carte pile" style="gap:6px;margin-top:12px"><b>Après la course : effacer les coordonnées</b>
-          <span class="note">Efface noms complets, téléphones, e-mails, contacts d'urgence, dates de naissance précises et identifiants de transaction. Garde, pour les résultats : prénom, initiale du nom, année de naissance, sexe, épreuve, catégorie, dossard et résultat ; pour la comptabilité : référence, statut, montants et dates. Irréversible. Possible seulement après le jour de la course ; à faire <b>au plus tard le ${esc(dateFr(dateLimiteEffacement()))}</b> (fait automatiquement ce jour-là si la planification est activée dans Supabase).</span>
-          ${A.anonConfirm ? `<div class="info r">${I.info}<span>Confirmer l'effacement des coordonnées de toutes les inscriptions ? Cette action ne peut pas être annulée.</span></div>
-          <div style="display:flex;gap:8px"><button class="btn petit" data-action="adm-anonymiser-ok">Oui, effacer</button><button class="btn contour petit" data-action="adm-anonymiser-non">Annuler</button></div>`
-          : `<button class="btn contour petit" data-action="adm-anonymiser" ${new Date() <= new Date(C.evenement.depart) ? 'disabled' : ''}>Effacer les coordonnées…</button>`}</div>`;
-    }
-    if (A.onglet === 'retrait') {
-      return `
-        <div class="carte pile"><b>Retrait des dossards</b>
-          <label class="champ">Référence, numéro de dossard ou téléphone<input type="search" data-filtre="retrait" value="${esc(A.r || '')}" inputmode="search" autocomplete="off"></label>
-          <p class="note">Scannez le QR code affiché sur le téléphone du coureur, ou tapez sa référence, son numéro ou son téléphone.</p>
-          <div id="scan-zone" class="pile">${boutonScan()}</div></div>
-        <div id="adm-liste" class="pile">${admRetrait()}</div>`;
-    }
-    if (A.onglet === 'dons') {
-      if (!A.dons.length) return '<p class="vide">Aucun don pour l’instant.</p>';
-      return A.dons.slice(0, 300).map((d) => `
-        <div class="carte ligne-adm">
-          <div class="haut"><b>${fcfa(d.montant)}</b><span class="statut s-${esc(d.statut)}">${esc(STATUT[d.statut] || d.statut)}</span></div>
-          <span class="meta">${esc(d.reference)} · ${esc(d.nom || 'Anonyme')} · ${esc(d.telephone)} · ${dateFr(d.created_at, true)}</span>
-          ${d.transaction_id ? `<span class="meta">${d.operateur === 'orange' ? 'Orange Money' : 'MTN MoMo'} · transaction <b>${esc(d.transaction_id)}</b></span>` : ''}
-          <div class="actions">${['en_attente', 'paiement_declare'].includes(d.statut) ? `<button class="btn petit" data-action="valider-don" data-id="${esc(d.id)}">Valider le don</button><button class="btn contour petit" data-action="annuler-don" data-id="${esc(d.id)}">Annuler</button>` : ''}</div>
-        </div>`).join('');
-    }
-    if (A.onglet === 'commandes') {
-      if (!A.cmd.length) return '<p class="vide">Aucune précommande pour l’instant.</p>';
-      return A.cmd.slice(0, 300).map((c) => `
-        <div class="carte ligne-adm">
-          <div class="haut"><b>${esc(c.nom)}</b><span class="statut s-${esc(c.statut)}">${esc(STATUT[c.statut] || c.statut)}</span></div>
-          <span class="meta">${esc(c.reference)} · ${esc(c.telephone)}${c.inscription_ref ? ` · inscription ${esc(c.inscription_ref)}` : ''} · ${dateFr(c.created_at, true)}</span>
-          <span>${(c.articles || []).map((a) => `${esc(a.qte)} × ${esc(nomArticle(a.id))}${a.taille ? ` (${esc(a.taille)})` : ''}`).join(' · ')}</span>
-          <label class="champ" style="max-width:240px">Statut<select data-action-change="statut-commande" data-id="${esc(c.id)}">${['nouvelle', 'confirmee', 'payee', 'livree', 'annulee'].map((s) => `<option value="${s}" ${c.statut === s ? 'selected' : ''}>${STATUT[s]}</option>`).join('')}</select></label>
-        </div>`).join('');
-    }
-
-
-    if (A.onglet === 'evenements') {
-      const edit = A.evEdit && (A.evEdit === 'nouveau' ? { rubrique: 'action', type: 'collecte', inscription: 'participation', publie: false } : A.evs.find((e) => e.id === A.evEdit));
-      if (edit) {
-        const opt = (liste, v) => liste.map(([k, t]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${t}</option>`).join('');
-        return `<form data-form="evenement" data-id="${esc(edit.id || '')}" class="carte" novalidate>
-          <b>${edit.id ? 'Modifier' : 'Créer'} un événement ou une action</b>
-          <div class="grille2">
-            <label class="champ">Rubrique<select name="rubrique">${opt([['evenement', 'Événement'], ['action', 'Action environnementale']], edit.rubrique)}</select></label>
-            <label class="champ">Type<select name="type">${opt(Object.entries(TYPES).map(([k, [t]]) => [k, t]), edit.type)}</select></label>
-          </div>
-          <label class="champ">Titre<input name="titre" required maxlength="140" value="${esc(edit.titre || '')}"></label>
-          <label class="champ">Résumé <small>une phrase</small><input name="resume" maxlength="300" value="${esc(edit.resume || '')}"></label>
-          <label class="champ">Description<textarea name="description" rows="4" maxlength="5000">${esc(edit.description || '')}</textarea></label>
-          <div class="grille2">
-            <label class="champ">Date de début<input name="date_debut" type="date" value="${esc(edit.date_debut || '')}"></label>
-            <label class="champ">Date de fin <small>facultatif</small><input name="date_fin" type="date" value="${esc(edit.date_fin || '')}"></label>
-          </div>
-          <label class="champ">Date en texte <small>remplace l'affichage, ex. « Date à confirmer »</small><input name="date_texte" maxlength="80" value="${esc(edit.date_texte || '')}"></label>
-          <div class="grille2">
-            <label class="champ">Lieu<input name="lieu" maxlength="140" value="${esc(edit.lieu || '')}"></label>
-            <label class="champ">Ville<input name="ville" maxlength="80" value="${esc(edit.ville || '')}"></label>
-          </div>
-          <div class="grille2">
-            <label class="champ">Inscription<select name="inscription">${opt([['participation', 'Dans l’appli'], ['externe', 'Lien externe'], ['aucune', 'Pas d’inscription'], ['course20km', 'Course 10 KM']], edit.inscription)}</select></label>
-            <label class="champ">Places <small>vide = illimité</small><input name="places" type="number" min="1" value="${esc(edit.places || '')}"></label>
-          </div>
-          <label class="champ">Lien externe <small>https://…</small><input name="lien" type="url" maxlength="300" value="${esc(edit.lien || '')}"></label>
-          <label class="champ">Photo <small>adresse d'une image en ligne (https://…)</small><input name="image" type="url" maxlength="500" value="${esc(edit.image || '')}"></label>
-          <div class="grille2"><label class="champ">Latitude <small>pour la carte</small><input name="lat" inputmode="decimal" value="${esc(edit.lat == null ? '' : edit.lat)}" placeholder="3.8667"></label>
-          <label class="champ">Longitude<input name="lng" inputmode="decimal" value="${esc(edit.lng == null ? '' : edit.lng)}" placeholder="11.5167"></label></div>
-          <fieldset class="carte pile" style="margin:0;gap:10px"><legend style="font-weight:800;font-size:14px;padding:0 4px">Bilan, après l'action</legend>
-            <div class="grille2">
-              <label class="champ">Déchets collectés (kg)<input name="dechets_kg" type="number" min="0" step="0.1" value="${esc(edit.dechets_kg || '')}"></label>
-              <label class="champ">Arbres plantés<input name="arbres" type="number" min="0" value="${esc(edit.arbres || '')}"></label>
-            </div>
-            <label class="champ">Déchets recyclés (kg)<input name="recycles_kg" type="number" min="0" step="0.1" value="${esc(edit.recycles_kg || '')}"></label>
-            <label class="champ">Personnes sensibilisées<input name="sensibilises" type="number" min="0" value="${esc(edit.sensibilises || '')}"></label>
-            <label class="champ">Compte rendu<textarea name="bilan" rows="3" maxlength="2000">${esc(edit.bilan || '')}</textarea></label>
-          </fieldset>
-          <label class="case"><input type="checkbox" name="publie" ${edit.publie ? 'checked' : ''}> <span>Publier dans l'appli</span></label>
-          <p class="erreur" role="alert"></p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn petit" type="submit">Enregistrer</button><button class="btn contour petit" type="button" data-action="ev-annuler">Annuler</button></div>
-        </form>`;
-      }
-      const nb = (id) => A.par.filter((p) => p.evenement_id === id && p.statut !== 'annule').reduce((s2, p) => s2 + p.personnes, 0);
-      return `<button class="btn" data-action="ev-nouveau">Créer un événement ou une action</button>` + (A.evs.length ? A.evs.map((e) => `
-        <div class="carte ligne-adm">
-          <div class="haut"><b>${esc(e.titre)}</b><span class="statut ${e.publie ? 's-paye' : 's-nouvelle'}">${e.publie ? 'Publié' : 'Brouillon'}</span></div>
-          <span class="meta">${e.rubrique === 'action' ? 'Action' : 'Événement'} · ${esc((TYPES[e.type] || TYPES.autre)[0])} · ${esc(quand(e))}${e.ville ? ' · ' + esc(e.ville) : ''}</span>
-          <span class="meta">${nb(e.id)} inscrit(s)${e.places ? ' sur ' + esc(e.places) : ''}${e.dechets_kg > 0 || e.arbres > 0 || e.sensibilises > 0 ? ' · bilan saisi' : ''}</span>
-          <div class="actions"><button class="btn petit" data-action="ev-modifier" data-id="${esc(e.id)}">Modifier</button><button class="btn contour petit" data-action="ev-participants" data-id="${esc(e.id)}">Participants</button><button class="btn contour petit" data-action="ev-supprimer" data-id="${esc(e.id)}">Supprimer</button></div>
-        </div>`).join('') : '<p class="vide">Aucun événement.</p>');
-    }
-    if (A.onglet === 'participations') {
-      const l = A.par.filter((p) => !A.parEv || p.evenement_id === A.parEv);
-      const titre = (id) => { const e = A.evs.find((x) => x.id === id); return e ? e.titre : '—'; };
-      return `<div class="filtres"><select data-filtre="parEv" aria-label="Événement"><option value="">Tous les événements</option>${A.evs.map((e) => `<option value="${esc(e.id)}" ${A.parEv === e.id ? 'selected' : ''}>${esc(e.titre)}</option>`).join('')}</select>
-        <button class="btn petit" data-action="csv" data-k="par">Exporter (CSV)</button></div>
-        <p class="note">${l.filter((p) => p.statut !== 'annule').reduce((s2, p) => s2 + p.personnes, 0)} personne(s) inscrite(s) · ${l.filter((p) => p.statut === 'present').reduce((s2, p) => s2 + p.personnes, 0)} présente(s)</p>
-        <div id="adm-liste" class="pile">${l.length ? l.slice(0, 300).map((p) => `
-        <div class="carte ligne-adm">
-          <div class="haut"><b>${esc(p.prenom)} ${esc(p.nom)}${p.personnes > 1 ? ` + ${p.personnes - 1}` : ''}</b><span class="statut s-par-${esc(p.statut)}">${esc(STATUT_PAR[p.statut])}</span></div>
-          <span class="meta">${esc(p.reference)} · ${esc(titre(p.evenement_id))} · ${esc(p.telephone)}${p.email ? ' · ' + esc(p.email) : ''}</span>
-          ${p.message ? `<span class="meta">« ${esc(p.message)} »</span>` : ''}
-          <label class="champ" style="max-width:240px">Présence<select data-action-change="statut-participation" data-id="${esc(p.id)}">${Object.entries(STATUT_PAR).map(([k, t]) => `<option value="${k}" ${p.statut === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-        </div>`).join('') : '<p class="vide">Aucune participation.</p>'}</div>`;
-    }
-    if (A.onglet === 'candidatures') {
-      const l = A.cand.filter((c) => !A.candType || c.type === A.candType);
-      const LIB = { ambassadeur: 'Ambassadeur', projet: 'Projet', partenaire: 'Partenaire' };
-      return `<div class="filtres"><select data-filtre="candType" aria-label="Type"><option value="">Toutes les demandes</option>${Object.entries(LIB).map(([k, t]) => `<option value="${k}" ${A.candType === k ? 'selected' : ''}>${t}s</option>`).join('')}</select>
-        <button class="btn petit" data-action="csv" data-k="cand">Exporter (CSV)</button></div>
-        <div id="adm-liste" class="pile">${l.length ? l.slice(0, 300).map((c) => `
-        <div class="carte ligne-adm">
-          <div class="haut"><b>${esc(c.organisation || [c.prenom, c.nom].filter(Boolean).join(' '))}</b><span class="statut s-cand-${esc(c.statut)}">${esc(STATUT_CAND[c.statut])}</span></div>
-          <span class="meta">${LIB[c.type]} · ${esc(c.reference)} · ${esc(c.telephone)}${c.email ? ' · ' + esc(c.email) : ''}${c.ville ? ' · ' + esc(c.ville) : ''} · ${dateFr(c.created_at, true)}</span>
-          ${c.titre ? `<b>${esc(c.titre)}</b>` : ''}<span style="white-space:pre-line">${esc(c.message)}</span>
-          <label class="champ" style="max-width:240px">Suivi<select data-action-change="statut-candidature" data-id="${esc(c.id)}">${Object.entries(STATUT_CAND).map(([k, t]) => `<option value="${k}" ${c.statut === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-        </div>`).join('') : '<p class="vide">Aucune demande.</p>'}</div>`;
-    }
-    if (A.onglet === 'groupes') {
-      const g = A.grEdit && (A.grEdit === 'nouveau' ? { publie: true } : A.grs.find((x) => x.id === A.grEdit));
-      return `${g ? `<form data-form="groupe" data-id="${esc(g.id || '')}" class="carte" novalidate><b>${g.id ? 'Modifier' : 'Créer'} un groupe local</b>
-          <div class="grille2"><label class="champ">Nom<input name="nom" required maxlength="100" value="${esc(g.nom || '')}"></label><label class="champ">Ville<input name="ville" required maxlength="80" value="${esc(g.ville || '')}"></label></div>
-          <label class="champ">Description<input name="description" maxlength="500" value="${esc(g.description || '')}"></label>
-          <label class="champ">Lien pour rejoindre <small>groupe WhatsApp, Telegram… (https://)</small><input name="lien" type="url" maxlength="300" value="${esc(g.lien || '')}"></label>
-          <label class="case"><input type="checkbox" name="publie" ${g.publie !== false ? 'checked' : ''}> <span>Afficher dans l'appli</span></label>
-          <p class="erreur" role="alert"></p>
-          <div style="display:flex;gap:8px"><button class="btn petit" type="submit">Enregistrer</button><button class="btn contour petit" type="button" data-action="gr-annuler">Annuler</button></div></form>`
-        : '<button class="btn" data-action="gr-nouveau">Créer un groupe local</button>'}
-        ${A.grs.map((x) => `<div class="carte ligne-adm"><div class="haut"><b>${esc(x.nom)}</b><span class="meta">${esc(x.ville)}</span></div>${x.lien ? `<span class="meta">${esc(x.lien)}</span>` : ''}
-          <div class="actions"><button class="btn petit" data-action="gr-modifier" data-id="${esc(x.id)}">Modifier</button><button class="btn contour petit" data-action="gr-supprimer" data-id="${esc(x.id)}">Supprimer</button></div></div>`).join('')}`;
-    }
-    if (A.onglet === 'contenus') {
-      const c = A.ctEdit && (A.ctEdit === 'nouveau' ? { type: 'guide', publie: false } : A.cts.find((x) => x.id === A.ctEdit));
-      if (c) {
-        return `<form data-form="contenu" data-id="${esc(c.id || '')}" class="carte" novalidate><b>${c.id ? 'Modifier' : 'Créer'} un contenu</b>
-          <div class="grille2"><label class="champ">Type<select name="type">${[['guide', 'Guide'], ['video', 'Vidéo'], ['quiz', 'Quiz']].map(([k, t]) => `<option value="${k}" ${c.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <label class="champ">Thème<input name="theme" maxlength="60" value="${esc(c.theme || '')}" placeholder="Déchets, climat, eau…"></label></div>
-          <label class="champ">Titre<input name="titre" required maxlength="140" value="${esc(c.titre || '')}"></label>
-          <label class="champ">Résumé<input name="resume" maxlength="300" value="${esc(c.resume || '')}"></label>
-          <label class="champ">Texte <small>guide ou présentation de la vidéo</small><textarea name="corps" rows="6" maxlength="20000">${esc(c.corps || '')}</textarea></label>
-          <label class="champ">Lien <small>vidéo YouTube, document… (https://)</small><input name="lien" type="url" maxlength="300" value="${esc(c.lien || '')}"></label>
-          <label class="champ">Questions du quiz <small>« ? » question, « - » mauvaise réponse, « * » bonne réponse, « > » explication</small>
-            <textarea name="quiz" rows="9" placeholder="? Que faire des épluchures ?&#10;- Les brûler&#10;* Les composter&#10;> Le compost devient un engrais naturel.">${esc(c.quiz ? quizTexte(c.quiz) : '')}</textarea></label>
-          <label class="case"><input type="checkbox" name="publie" ${c.publie ? 'checked' : ''}> <span>Publier dans l'appli</span></label>
-          <p class="erreur" role="alert"></p>
-          <div style="display:flex;gap:8px"><button class="btn petit" type="submit">Enregistrer</button><button class="btn contour petit" type="button" data-action="ct-annuler">Annuler</button></div></form>`;
-      }
-      return `<button class="btn" data-action="ct-nouveau">Créer un guide, une vidéo ou un quiz</button>` + A.cts.map((x) => `<div class="carte ligne-adm"><div class="haut"><b>${esc(x.titre)}</b><span class="statut ${x.publie ? 's-paye' : 's-nouvelle'}">${x.publie ? 'Publié' : 'Brouillon'}</span></div>
-        <span class="meta">${({ guide: 'Guide', video: 'Vidéo', quiz: 'Quiz' })[x.type]}${x.theme ? ' · ' + esc(x.theme) : ''}${x.quiz ? ` · ${x.quiz.length} question(s)` : ''}</span>
-        <div class="actions"><button class="btn petit" data-action="ct-modifier" data-id="${esc(x.id)}">Modifier</button><button class="btn contour petit" data-action="ct-supprimer" data-id="${esc(x.id)}">Supprimer</button></div></div>`).join('');
-    }
-
-    if (A.onglet === 'fil') {
-      const l = A.pubs || [];
-      const bouton = '<a class="btn petit" href="#publier" style="align-self:flex-start;margin-bottom:8px">Publier une photo</a>';
-      if (!l.length) return bouton + '<p class="vide">Aucune publication pour l’instant.</p>';
-      const LIB = { en_attente: 'À valider', publie: 'Publiée', masque: 'Masquée' };
-      return bouton + `<p class="note">Avant de publier : pas d'enfant reconnaissable sans l'accord de ses parents, personnes d'accord pour être prises en photo, contenu conforme à la charte.</p>` + l.map((x) => `
-        <div class="carte ligne-adm">
-          <div class="haut"><b>${esc(x.auteur)}${x.ville ? ' · ' + esc(x.ville) : ''}</b><span class="statut ${x.statut === 'publie' ? 's-paye' : x.statut === 'masque' ? 's-annule' : 's-en_attente'}">${LIB[x.statut]}</span></div>
-          <img src="${esc(D.urlPhoto(x.photo))}" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px">
-          <span class="meta">${esc(LIB_CAT[x.categorie] || x.categorie)} · ${dateFr(x.created_at, true)}${x.lieu ? ' · ' + esc(x.lieu) : ''}${x.signalements ? ` · <b style="color:var(--rouge)">${esc(x.signalements)} signalement(s)</b>` : ''}</span>
-          ${x.texte ? `<span>${esc(x.texte)}</span>` : ''}
-          <div class="actions">${x.statut !== 'publie' ? `<button class="btn petit" data-action="moderer" data-id="${esc(x.id)}" data-v="publie">Publier</button>` : ''}${x.statut !== 'masque' ? `<button class="btn contour petit" data-action="moderer" data-id="${esc(x.id)}" data-v="masque">Masquer</button>` : ''}</div>
-          ${(x.commentaires || []).length ? `<div class="pile" style="gap:4px;border-top:1px solid var(--ligne);padding-top:8px">${x.commentaires.map((c) => `<span class="meta" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span><b>${esc(c.auteur)}</b> ${esc(c.texte)}${c.statut === 'masque' ? ' (masqué)' : ''}</span>${c.statut !== 'masque' ? `<button class="btn contour petit" data-action="masquer-com" data-id="${esc(c.id)}">Masquer</button>` : ''}</span>`).join('')}</div>` : ''}
-        </div>`).join('');
-    }
-    if (A.onglet === 'carte') {
-      const actif = A.suivi && A.suivi.actif;
-      const pt = A.ptEdit && (A.ptEdit === 'nouveau' ? { type: 'collecte', publie: true } : (A.pts || []).find((x) => x.id === A.ptEdit));
-      return `<div class="carte pile" style="gap:8px"><b>Suivi des coureurs en direct</b>
-          <span class="note">${actif ? 'Ouvert : les coureurs qui l’acceptent partagent leur position.' : 'Fermé. Ouvrez-le le matin de la course : il se ferme tout seul après 8 heures, et les positions sont effacées à la fermeture.'}</span>
-          <button class="btn ${actif ? 'contour' : ''} petit" style="align-self:flex-start" data-action="suivi" data-v="${actif ? 0 : 1}">${actif ? 'Fermer le suivi' : 'Ouvrir le suivi pour 8 heures'}</button></div>
-        ${pt ? `<form data-form="point" data-id="${esc(pt.id || '')}" class="carte" novalidate><b>${pt.id ? 'Modifier' : 'Ajouter'} un point de collecte</b>
-            <label class="champ">Nom<input name="nom" required maxlength="120" value="${esc(pt.nom || '')}"></label>
-            <div class="grille2"><label class="champ">Type<select name="type">${Object.entries(TYPES_POINT).map(([k, t]) => `<option value="${k}" ${pt.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-            <label class="champ">Horaires<input name="horaires" maxlength="200" value="${esc(pt.horaires || '')}"></label></div>
-            <label class="champ">Adresse<input name="adresse" maxlength="200" value="${esc(pt.adresse || '')}"></label>
-            <div class="grille2"><label class="champ">Latitude<input name="lat" required inputmode="decimal" value="${esc(pt.lat == null ? '' : pt.lat)}" placeholder="3.8667"></label>
-            <label class="champ">Longitude<input name="lng" required inputmode="decimal" value="${esc(pt.lng == null ? '' : pt.lng)}" placeholder="11.5167"></label></div>
-            <button type="button" class="btn clair petit" data-action="ma-position">${I.lieu} Utiliser ma position actuelle</button>
-            <p class="note" style="margin:0">Ou sur openstreetmap.org : clic droit sur le lieu, « Afficher l'adresse », puis copiez les deux nombres.</p>
-            <label class="case"><input type="checkbox" name="publie" ${pt.publie !== false ? 'checked' : ''}> <span>Afficher sur la carte</span></label>
-            <p class="erreur" role="alert"></p>
-            <div style="display:flex;gap:8px"><button class="btn petit" type="submit">Enregistrer</button><button class="btn contour petit" type="button" data-action="pt-annuler">Annuler</button></div></form>`
-          : '<button class="btn" data-action="pt-nouveau">Ajouter un point de collecte</button>'}
-        ${(A.pts || []).map((x) => `<div class="carte ligne-adm"><div class="haut"><b>${esc(x.nom)}</b><span class="meta">${esc(TYPES_POINT[x.type] || x.type)}</span></div>
-          <span class="meta">${esc([x.adresse, x.horaires].filter(Boolean).join(' · '))} · ${esc(Number(x.lat).toFixed(5))}, ${esc(Number(x.lng).toFixed(5))}</span>
-          <div class="actions"><button class="btn petit" data-action="pt-modifier" data-id="${esc(x.id)}">Modifier</button><button class="btn contour petit" data-action="pt-supprimer" data-id="${esc(x.id)}">Supprimer</button></div></div>`).join('')}
-        <p class="note">Pour placer un événement ou une action sur la carte, renseignez sa latitude et sa longitude dans « Événements et actions ».</p>`;
-    }
-    if (A.onglet === 'benevoles') {
-      if (!A.ben.length) return '<p class="vide">Aucune candidature pour l’instant.</p>';
-      const lib = Object.fromEntries(MISSIONS.map(([id, t]) => [id, t]));
-      const parMission = MISSIONS.map(([id, t]) => `${t} : ${A.ben.filter((b) => b.statut !== 'decline' && (b.missions || []).includes(id)).length}`).join(' · ');
-      return `<p class="note">${parMission}</p>` + A.ben.slice(0, 300).map((b) => `
-        <div class="carte ligne-adm">
-          <div class="haut"><b>${esc(b.prenom)} ${esc(b.nom)}</b><span class="statut s-ben-${esc(b.statut)}">${esc(STATUT_BEN[b.statut] || b.statut)}</span></div>
-          <span class="meta">${esc(b.reference)} · ${esc(b.telephone)}${b.email ? ' · ' + esc(b.email) : ''}${b.ville ? ' · ' + esc(b.ville) : ''}${b.taille_tshirt ? ' · t-shirt ' + esc(b.taille_tshirt) : ''}</span>
-          <span>${(b.missions || []).map((m) => esc(lib[m] || m)).join(' · ')}</span>
-          ${b.disponibilites ? `<span class="meta">${esc(b.disponibilites)}</span>` : ''}
-          <label class="champ" style="max-width:240px">Statut<select data-action-change="statut-benevole" data-id="${esc(b.id)}">${Object.entries(STATUT_BEN).map(([k, t]) => `<option value="${k}" ${b.statut === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-        </div>`).join('');
-    }
-    if (A.onglet === 'annonces') {
-      return `
-        <form data-form="annonce" class="carte" novalidate>
-          <b>Publier une actualité</b>
-          <label class="champ">Titre<input name="titre" required maxlength="120"></label>
-          <label class="champ">Texte<textarea name="texte" required maxlength="2000" rows="5"></textarea></label>
-          <p class="erreur" role="alert"></p>
-          <button class="btn" type="submit">Publier</button>
-          <p class="note">L'actualité apparaît tout de suite sur l'accueil de l'appli.</p>
-        </form>
-        ${A.ann.length ? A.ann.map((a) => `<div class="carte ligne-adm"><div class="haut"><b>${esc(a.titre)}</b><span class="meta">${dateFr(a.created_at, true)}</span></div><span style="white-space:pre-line">${esc(a.texte)}</span><div class="actions"><button class="btn contour petit" data-action="supprimer-annonce" data-id="${esc(a.id)}">Supprimer</button></div></div>`).join('') : '<p class="vide">Aucune actualité publiée.</p>'}`;
-    }
-    if (A.onglet === 'resultats') {
-      const n = (S.etat && S.etat.resultats) || 0;
-      return `
-        <div class="info">${I.info}<span>${n ? `${n} temps publiés. Ils sont visibles dans l'écran « Résultats ».` : 'Aucun résultat publié.'}</span></div>
-        <form data-form="import-resultats" class="carte" novalidate>
-          <b>Importer les temps</b>
-          <p class="note">Collez une ligne par coureur : numéro de dossard puis temps (h:mm:ss ou mm:ss), séparés par un point-virgule, une virgule, une tabulation ou une espace. Vous pouvez copier deux colonnes depuis Excel. Un dossard déjà importé est mis à jour.</p>
-          <label class="champ">Dossards et temps<textarea name="lignes" rows="8" placeholder="1;1:05:42&#10;2;1:07:10&#10;5001;42:18"></textarea></label>
-          <label class="champ">Ou un fichier CSV<input name="fichier" type="file" accept=".csv,.txt,text/csv,text/plain"></label>
-          <p class="erreur" role="alert"></p>
-          <button class="btn" type="submit">Importer</button>
-        </form>
-        ${n ? '<button class="btn contour petit" data-action="vider-resultats">Effacer tous les résultats</button>' : ''}`;
-    }
-    if (A.onglet === 'fonds') {
-      const f = (S.etat && S.etat.fonds) || { collecte: 0, donateurs: 0, objectif: C.fonds.objectif };
-      return `
-        <form data-form="fonds" class="carte" novalidate>
-          <b>Ajuster le Fonds</b>
-          <p class="note">Les dons et les dons ajoutés aux inscriptions s'ajoutent tout seuls à la validation. Ce formulaire sert aux versements reçus autrement (espèces, virement d'un sponsor).</p>
-          <label class="champ">Montant collecté (FCFA)<input name="collecte" type="number" min="0" step="1" required value="${esc(f.collecte)}"></label>
-          <label class="champ">Nombre de donateurs<input name="donateurs" type="number" min="0" step="1" required value="${esc(f.donateurs)}"></label>
-          <p class="erreur" role="alert"></p>
-          <button class="btn" type="submit">Enregistrer</button>
-        </form>`;
-    }
-    return '';
-  }
-
-  function carteInscription(i, retrait) {
-    const d = distance(i.distance);
-    const actions = [];
-    if (['en_attente', 'paiement_declare'].includes(i.statut)) actions.push(`<button class="btn petit" data-action="valider" data-id="${esc(i.id)}">Valider le paiement</button>`, `<button class="btn contour petit" data-action="annuler" data-id="${esc(i.id)}">Annuler</button>`);
-    if (i.statut === 'paye') actions.push(i.retire ? `<button class="btn contour petit" data-action="retrait" data-id="${esc(i.id)}" data-v="0">Annuler le retrait</button>` : `<button class="btn ${retrait ? 'j' : ''} petit" data-action="retrait" data-id="${esc(i.id)}" data-v="1">Remettre le dossard</button>`);
-    return `
-      <div class="carte ligne-adm">
-        <div class="haut"><b>${esc(i.prenom)} ${esc(i.nom)}</b><span class="statut s-${esc(i.statut)}">${esc(STATUT[i.statut] || i.statut)}${delaiDepasse(i) ? ' · délai dépassé' : ''}</span></div>
-        ${i.dossard ? `<span style="font-size:${retrait ? 40 : 20}px;font-weight:800;line-height:1.1">Dossard ${esc(i.dossard)}${i.retire ? ' · retiré' : ''}</span>` : ''}
-        <span class="meta">${esc(i.reference)} · ${esc(d.km)} · ${CAT[i.categorie] || ''} · ${fcfa(i.montant)}${i.don ? ` + don ${fcfa(i.don)}` : ''}</span>
-        <span class="meta">${esc(i.telephone)} · ${i.sexe === 'F' ? 'Femme' : 'Homme'} · né(e) le ${dateFr(i.date_naissance)} · urgence : ${esc(i.urgence_nom)} ${esc(i.urgence_tel)}</span>
-        ${i.transaction_id ? `<span class="meta">${i.operateur === 'orange' ? 'Orange Money' : 'MTN MoMo'} · transaction <b>${esc(i.transaction_id)}</b></span>` : ''}
-        ${i.categorie === 'etudiant' && retrait ? `<div class="info j">${I.info}<span>Vérifier la carte d'étudiant.</span></div>` : ''}
-        <div class="actions">${actions.join('')}</div>
-      </div>`;
-  }
-
-  function admListe() {
-    const A = S.adm; const q = A.q.trim().toLowerCase(); const qn = window.ODC_DATA.chiffres(q);
-    const res = A.ins.filter((i) => (!A.statut || i.statut === A.statut) && (!A.dist || i.distance === A.dist) && (!q ||
-      `${i.nom} ${i.prenom} ${i.reference}`.toLowerCase().includes(q) || (qn && (window.ODC_DATA.chiffres(i.telephone).includes(qn) || String(i.dossard || '') === qn))));
-    if (!res.length) return `<p class="vide">${A.ins.length ? 'Aucun résultat.' : 'Aucune inscription pour l’instant.'}</p>`;
-    return `<p class="note">${res.length} résultat${res.length > 1 ? 's' : ''}${res.length > 200 ? ' · 200 premiers affichés' : ''}</p>` + res.slice(0, 200).map((i) => carteInscription(i)).join('');
-  }
-
-  // Paiements déclarés, du plus ancien au plus récent (les plus urgents d'abord)
-  function admVerification() {
-    const A = S.adm; const q = String(A.vq || '').trim().toLowerCase(); const qn = window.ODC_DATA.chiffres(q);
-    const tous = A.ins.filter((i) => i.statut === 'paiement_declare');
-    const res = tous.filter((i) => (!A.vop || i.operateur === A.vop) && (!q || String(i.transaction_id || '').toLowerCase().includes(q)
-        || String(i.reference || '').toLowerCase().includes(q) || (qn.length >= 6 && window.ODC_DATA.chiffres(i.telephone).includes(qn))))
-      .sort((a, b) => String(a.paiement_declare_at || '').localeCompare(String(b.paiement_declare_at || '')));
-    if (!tous.length) return '<p class="vide">Aucun paiement à vérifier. Tout est à jour.</p>';
-    if (!res.length) return '<p class="vide">Aucun paiement ne correspond.</p>';
-    const vieux = tous.filter((i) => Date.now() - new Date(i.paiement_declare_at).getTime() > 24 * 3600e3).length;
-    return `<p class="note">${res.length} paiement${res.length > 1 ? 's' : ''} à vérifier${vieux ? ` · <b style="color:var(--rouge)">${vieux} en attente depuis plus de 24 h</b>` : ''}</p>`
-      + res.slice(0, 200).map((i) => {
-        const d = distance(i.distance); const age = Date.now() - new Date(i.paiement_declare_at).getTime();
-        const ageTxt = age < 3600e3 ? `il y a ${Math.max(1, Math.round(age / 60000))} min` : age < 48 * 3600e3 ? `il y a ${Math.round(age / 3600e3)} h` : `il y a ${Math.round(age / 86400e3)} jours`;
-        const refus = A.refus === i.id;
-        return `
-        <div class="carte ligne-adm">
-          <div class="haut"><b>${esc(i.prenom)} ${esc(i.nom)}</b><span class="statut s-paiement_declare"${age > 24 * 3600e3 ? ' style="background:#fde2e1;color:var(--rouge)"' : ''}>${ageTxt}</span></div>
-          <span><b style="font-size:17px">${fcfa((i.montant || 0) + (i.don || 0))}</b> · ${esc(i.operateur === 'orange' ? 'Orange Money' : 'MTN MoMo')} · transaction <span class="ref">${esc(i.transaction_id || '')}</span></span>
-          <span class="note">Réf. ${esc(i.reference)} · ${esc(d ? d.km : i.distance)} · ${esc(i.telephone || '')}${i.refus_nombre ? ` · déjà refusé ${i.refus_nombre} fois` : ''}</span>
-          ${refus ? `
-          <form data-form="refus" data-id="${esc(i.id)}" class="pile" style="gap:6px" novalidate>
-            <label class="champ">Motif (le coureur le verra)
-              <select name="motif">
-                <option>Identifiant de transaction introuvable sur notre relevé</option>
-                <option>Montant reçu différent du montant à payer</option>
-                <option>Paiement reçu sur un autre numéro que celui de l'association</option>
-                <option value="autre">Autre motif…</option>
-              </select></label>
-            <label class="champ">Autre motif <span class="note">si « Autre motif »</span><input name="autre" maxlength="200"></label>
-            <p class="erreur" role="alert"></p>
-            <div style="display:flex;gap:8px"><button class="btn petit" type="submit">Confirmer le refus</button><button class="btn contour petit" type="button" data-action="refus-non">Annuler</button></div>
-          </form>` : `
-          <div class="actions"><button class="btn petit" data-action="valider" data-id="${esc(i.id)}">Valider le paiement</button><button class="btn contour petit" data-action="refus" data-id="${esc(i.id)}">Refuser…</button></div>`}
-        </div>`;
-      }).join('');
-  }
-
-  function admRetrait() {
-    const q = String(S.adm.r || '').trim(); if (!q) return '';
-    const up = q.toUpperCase(); const qn = window.ODC_DATA.chiffres(q);
-    const res = S.adm.ins.filter((i) => i.reference === up || (qn && (String(i.dossard || '') === qn || (qn.length >= 8 && window.ODC_DATA.chiffres(i.telephone).endsWith(qn.slice(-9))))));
-    if (!res.length) return '<p class="vide">Aucun coureur trouvé.</p>';
-    return res.slice(0, 10).map((i) => carteInscription(i, true)).join('');
-  }
-
-  async function admCharger() {
-    S.adm.chargement = true; S.adm.erreur = null; majAdm();
-    try {
-      const [ins, dons, cmd, ben, ann, evs, par, cand, grs, cts] = await Promise.all([D.inscriptions(), D.dons(), D.commandes(), D.benevoles(), D.annonces(),
-        D.evenementsAdmin(), D.participations(), D.candidatures(), D.groupesAdmin(), D.contenusAdmin()]);
-      const [pubs, pts, suivi] = await Promise.all([D.publicationsAdmin(), D.pointsAdmin(), D.suiviEtat()]);
-      Object.assign(S.adm, { ins, dons, cmd, ben, ann, evs, par, cand, grs, cts, pubs, pts, suivi });
-      try { S.adm.orgs = D.organisationsAdmin ? await D.organisationsAdmin() : []; } catch (e) { S.adm.orgs = []; }
-      S.etat = await D.etatPublic(); S.annonces = ann;
-    } catch (e) { S.adm.erreur = e.message; }
-    S.adm.chargement = false; majAdm();
-  }
-  function majAdm() {
-    const el = document.getElementById('adm'); if (el) el.innerHTML = admContenu(); else if (route() === 'admin') rendre(false);
-    const o = document.getElementById('adm-onglets'); if (o) o.innerHTML = ongletsAdm();
-  }
-
-
-  // Quiz : format texte de l'espace organisateurs
-  function lireQuiz(t) {
-    const qs = []; let cur = null;
-    for (const brut of String(t || '').split(/\r?\n/)) {
-      const l = brut.trim(); if (!l) continue;
-      if (l.startsWith('?')) { cur = { q: l.slice(1).trim(), choix: [], bonne: -1, explication: '' }; qs.push(cur); }
-      else if (!cur) throw new Error('Commencez chaque question par « ? »');
-      else if (l.startsWith('*')) { cur.bonne = cur.choix.length; cur.choix.push(l.slice(1).trim()); }
-      else if (l.startsWith('-')) cur.choix.push(l.slice(1).trim());
-      else if (l.startsWith('>')) cur.explication = l.slice(1).trim();
-      else throw new Error('Ligne non comprise : ' + l);
-    }
-    qs.forEach((q, i) => { if (q.choix.length < 2 || q.bonne < 0) throw new Error(`Question ${i + 1} : il faut au moins 2 réponses dont une marquée « * »`); });
-    return qs;
-  }
-  const quizTexte = (qs) => qs.map((q) => [`? ${q.q}`, ...q.choix.map((c, k) => `${k === q.bonne ? '*' : '-'} ${c}`), q.explication ? `> ${q.explication}` : ''].filter(Boolean).join('\n')).join('\n\n');
-
-  // Lecture d'une liste « dossard ; temps »
-  function lireTemps(texteBrut) {
-    const lignes = []; const rejets = []; const vus = new Set();
-    for (const brut of String(texteBrut).split(/\r?\n/)) {
-      const l = brut.trim(); if (!l) continue;
-      const m = /^(\d{1,5})[\s;,\t]+(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,]\d+)?$/.exec(l);
-      if (!m) { if (!/dossard/i.test(l)) rejets.push(l); continue; }
-      const sec = (Number(m[2] || 0) * 3600) + Number(m[3]) * 60 + Number(m[4]);
-      if (Number(m[4]) > 59 || (m[2] && Number(m[3]) > 59) || sec < 60 || sec > 36000) { rejets.push(l); continue; }
-      const dossard = Number(m[1]); if (vus.has(dossard)) { rejets.push(l + ' (doublon)'); continue; }
-      vus.add(dossard); lignes.push({ dossard, secondes: sec });
-    }
-    return { lignes, rejets };
-  }
-
-  function csv(k) {
-    const A = S.adm;
-    const tables = {
-      ins: [A.ins, ['reference', 'created_at', 'statut', 'dossard', 'retire', 'nom', 'prenom', 'sexe', 'date_naissance', 'telephone', 'email', 'ville', 'distance', 'categorie', 'montant', 'don', 'operateur', 'transaction_id', 'urgence_nom', 'urgence_tel']],
-      dons: [A.dons, ['reference', 'created_at', 'statut', 'montant', 'nom', 'telephone', 'operateur', 'transaction_id']],
-      cmd: [A.cmd, ['reference', 'created_at', 'statut', 'nom', 'telephone', 'inscription_ref', 'articles']],
-      ben: [A.ben, ['reference', 'created_at', 'statut', 'nom', 'prenom', 'telephone', 'email', 'ville', 'missions', 'disponibilites', 'taille_tshirt']],
-      par: [A.par.filter((p) => !A.parEv || p.evenement_id === A.parEv).map((p) => ({ ...p, evenement: (A.evs.find((e) => e.id === p.evenement_id) || {}).titre })), ['reference', 'created_at', 'evenement', 'statut', 'prenom', 'nom', 'telephone', 'email', 'personnes', 'message']],
-      cand: [A.cand.filter((c) => !A.candType || c.type === A.candType), ['reference', 'created_at', 'type', 'statut', 'organisation', 'prenom', 'nom', 'telephone', 'email', 'ville', 'titre', 'message']]
-    };
-    const [rows, cols] = tables[k];
-    const cell = (v) => { let s = v == null ? '' : Array.isArray(v) ? v.map((a) => (typeof a === 'object' ? `${a.qte}x ${a.id}${a.taille ? ' ' + a.taille : ''}` : a)).join(' | ') : String(v); if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    const texte = '﻿' + [cols.join(';')].concat(rows.map((r) => cols.map((c) => cell(r[c])).join(';'))).join('\r\n');
-    const nom = `odyssee-${({ ins: 'inscriptions', dons: 'dons', cmd: 'boutique', ben: 'benevoles', par: 'participations', cand: 'demandes' })[k]}-${new Date().toISOString().slice(0, 10)}.csv`;
-    try {
-      const url = URL.createObjectURL(new Blob([texte], { type: 'text/csv;charset=utf-8' }));
-      const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch (e) { /* téléchargement bloqué */ }
-    // Pas de copie automatique dans le presse-papiers : il contiendrait des données personnelles
-    // accessibles à d'autres applications du poste.
-    toast('Fichier téléchargé : ' + rows.length + ' ligne' + (rows.length > 1 ? 's' : '') + '.');
-  }
+  const ADM = window.ODC_ADMIN({ C, CAT, D, I, LIB_CAT, MISSIONS, S, STATUT, STATUT_BEN, STATUT_CAND, STATUT_PAR, TYPES, TYPES_POINT, V, attente, aujourdhui, boutonScan, compte, copier, dateFr, dateLimiteEffacement, delaiDepasse, distance, entete, esc, fcfa, nomArticle, passe, quand,
+    rendre: (h) => rendre(h), route: () => route(), toast: (m) => toast(m), lienOubliMdp: () => lienOubliMdp() });
+  const { basculerActif, admCharger, admListe, admRetrait, admVerification, chargerEquipe, csv, lireQuiz, lireTemps, majAdm, urlAppli } = ADM;
 
   // ---------------------------------------------------------------
   // Rendu et navigation
   // ---------------------------------------------------------------
   // Espaces des organisations (js/espaces.js) : « application dans l'application »
-  const ESP = window.ODC_ESPACES ? window.ODC_ESPACES({ S, D, esc, entete, I, segments, lienOnglet, passQR, rendre: (h) => rendre(h) }) : null;
+  // Espace privé (060) : bandeau « privé » et dons, comme sur la page d'un événement.
+  const blocPrive = (slug) => {
+    const e = (S.evs || []).find((x) => x.slug === slug);
+    if (!e || !estPrive(e)) return '';
+    return `<div class="info j">${I.info}<span><b>Événement privé.</b> Seules les personnes qui ont reçu le lien d'invitation peuvent le voir et s'inscrire.</span></div>${blocDons(e, passe(e))}`;
+  };
+  const ESP = window.ODC_ESPACES ? window.ODC_ESPACES({ S, D, esc, entete, I, segments, lienOnglet, passQR, rendre: (h) => rendre(h), blocPrive }) : null;
   V.espace = () => (S.evOnglet === 'organisateur' && ORG && S.evContext ? ORG.vue(S.evContext)
     : ESP ? ESP.vue() : `${entete('Espace', 'evenements')}<p class="vide">Indisponible.</p>`);
   // Espace organisateur (js/organisateur.js) : l'organisation gère son événement
@@ -3393,11 +2213,23 @@
       if (!S.billetLien || S.billetLien.ref !== ref || S.billetLien.jeton !== (m[1] || '')) S.billetLien = { ref, jeton: m[1] || '' };
       S.evContext = null; S.evOnglet = null; S.evGarde = null; return 'billet';
     }
+    // Invitation à un événement privé : #inv/<code> (migration 060).
+    if (h.indexOf('inv/') === 0) {
+      const code = h.slice(4).split(/[/?&]/)[0].toLowerCase();
+      S.evContext = null; S.evOnglet = null; S.evGarde = null;
+      if (!RX_INV.test(code)) S.invErreur = 'introuvable'; else setTimeout(() => ouvrirInvitation(code), 0);
+      return 'invitation';
+    }
     // Espace d'un événement : #event/<slug> ouvre l'événement et met l'app à ses couleurs.
     if (h.indexOf('event/') === 0) {
       const morceaux = h.slice(6).split('/');
       let slug = morceaux[0] || ''; try { slug = decodeURIComponent(slug); } catch (e) { /* lien abîmé */ }
       S.evOnglet = EV_ONGLETS.includes(morceaux[1]) ? morceaux[1] : 'accueil';
+      const evRaccourci = (S.evs || []).find((e) => e.raccourci && e.raccourci === slug && !(S.evs || []).some((x) => x.slug === slug));
+      if (evRaccourci) {   // lien court (056) arrivé avant que sa page d'aperçu existe : on remet le nom de l'événement
+        history.replaceState(null, '', location.pathname + '#event/' + encodeURIComponent(evRaccourci.slug) + (morceaux[1] ? '/' + morceaux[1] : ''));
+        slug = evRaccourci.slug;
+      }
       const ev = (S.evs || []).find((e) => e.slug === slug);
       if (ev && ev.mini_app && ESP) {                  // espace multi-activités : couleurs de l'espace ou de son organisation
         const esp = S.espace && S.espace.slug === ev.slug ? S.espace : null;
@@ -3432,14 +2264,30 @@
 
   // Theming dynamique : surcharge les variables CSS déjà utilisées partout dans l'app.
   const THEME_DEFAUT = { '--vert': '#0b4d2c', '--vert-f': '#083b22', '--jaune': '#f7c51e' };
+  // Revue 1 n°69 : contrastes lisibles quelles que soient les couleurs de l'organisation.
+  // La couleur principale porte du texte blanc (≥ 4,5:1) ; l'accent écrit sur fond clair
+  // (compte à rebours…) passe par --jaune-texte, assombri jusqu'à 4,5:1 sur blanc.
+  const rgbHex = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim()); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const luminance = (c) => { const l = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const contrasteBlanc = (c) => 1.05 / (luminance(c) + 0.05);
+  const hexRgb = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  function assombrirPourBlanc(h, cible) {
+    let c = rgbHex(h); if (!c) return h;
+    for (let i = 0; i < 40 && contrasteBlanc(c) < cible; i++) c = c.map((v) => v * 0.94);
+    return hexRgb(c);
+  }
   function appliquerTheme(ev) {
     const r = document.documentElement.style;
-    if (ev && ev.couleur) {
-      r.setProperty('--vert', ev.couleur);
-      r.setProperty('--vert-f', ev.couleur);
-      r.setProperty('--jaune', ev.couleur_accent || THEME_DEFAUT['--jaune']);
+    if (ev && ev.couleur && rgbHex(ev.couleur)) {
+      const vert = assombrirPourBlanc(ev.couleur, 4.5);
+      r.setProperty('--vert', vert);
+      r.setProperty('--vert-f', vert);
+      const acc = rgbHex(ev.couleur_accent) ? ev.couleur_accent : THEME_DEFAUT['--jaune'];
+      r.setProperty('--jaune', acc);
+      r.setProperty('--jaune-texte', assombrirPourBlanc(acc, 4.5));
     } else {
       for (const k in THEME_DEFAUT) r.setProperty(k, THEME_DEFAUT[k]);
+      r.setProperty('--jaune-texte', assombrirPourBlanc(THEME_DEFAUT['--jaune'], 4.5));
     }
   }
 
@@ -3483,7 +2331,7 @@
   let suggCle = '';
   function suggestionsRecherche() {
     const dl = document.getElementById('pc-suggestions'); if (!dl || !S.evs) return;
-    const evs = S.evs.filter((e) => !passe(e));
+    const evs = evsPublics().filter((e) => !passe(e));
     const cle = evs.map((e) => e.id).join(','); if (cle === suggCle) return; suggCle = cle;
     const vus = new Set(), l = [];
     for (const v of [...evs.map((e) => e.titre), ...evs.map((e) => e.ville), ...evs.map((e) => e.organisation_nom)]) {
@@ -3579,6 +2427,7 @@
     if (r === 'admin' && !S.staff) { try { S.staff = await D.session(); } catch (e) { S.staff = false; } }
     rendre(true);
     if (r === 'profil') majCompteEquipe();
+    if (r === 'parametres') majRaccourciEquipe();
     if (r === 'admin' && S.staff) admCharger();
     if (['accueil', 'fonds', 'course', 'actualites', 'resultats', 'evenements', 'explorer', 'actions', 'evenement', 'organisation'].includes(r)) chargerEtat();
     if (r === 'impact') { S.impact = null; S.impactCharge = false; rendre(false); }
@@ -3588,6 +2437,12 @@
   });
 
   // Session d'équipe (super-admin, organisateur, accueil) visible dans le profil, pour pouvoir s'en déconnecter.
+  // Paramètres : raccourci réservé à l'équipe (le serveur revérifie chaque action).
+  async function majRaccourciEquipe() {
+    if (S.staff) return;
+    let ok = false; try { ok = await D.session(); } catch (e) { ok = false; }
+    if (ok) { S.staff = true; if (route() === 'parametres') rendre(false); }
+  }
   async function majCompteEquipe() {
     let c = null; try { c = await D.compteConnecte(); } catch (e) { c = null; }
     if (c !== S.compteEquipe) { S.compteEquipe = c; if (route() === 'profil') rendre(false); }
@@ -3710,12 +2565,20 @@
     else if (a === 'ouvrir-ev') { S.evSel = b.dataset.id; location.hash = 'evenement'; }
     else if (a === 'ouvrir-contenu') { S.contSel = b.dataset.id; S.quiz = null; location.hash = 'contenu'; }
     else if (a === 'quiz-rep') {
-      const c = S.contenus.find((x) => x.id === S.contSel); const k = Number(b.dataset.k);
-      S.quiz.rep = k; if (k === c.quiz[S.quiz.i].bonne) S.quiz.score += 1; rendre(false);
+      // Revue 1 n°79 : la bonne réponse n'est plus dans la page ; le serveur corrige question par question.
+      const c = S.contenus.find((x) => x.id === S.contSel); const k = Number(b.dataset.k); const Q = S.quiz;
+      if (!c || !Q || Q.rep != null || Q.attente) return;
+      Q.attente = true; rendre(false);
+      D.verifierReponseQuiz(c.id, Q.i, k).then((r) => {
+        if (S.quiz !== Q) return;
+        Q.rep = k; Q.corr = { bonne: Number(r && r.bonne), juste: !!(r && r.juste), explication: (r && r.explication) || '' };
+        if (Q.corr.juste) Q.score += 1;
+      }).catch(() => { toast('Connexion impossible. Vérifiez votre réseau, puis choisissez à nouveau.'); })
+        .finally(() => { Q.attente = false; if (S.quiz === Q) rendre(false); });
     }
     else if (a === 'quiz-suivant') {
       const c = S.contenus.find((x) => x.id === S.contSel);
-      if (S.quiz.i + 1 < c.quiz.length) { S.quiz.i += 1; S.quiz.rep = null; }
+      if (S.quiz.i + 1 < c.quiz.length) { S.quiz.i += 1; S.quiz.rep = null; S.quiz.corr = null; }
       else {
         S.quiz.fini = true;
         const avant = S.quizFaits[c.id];
@@ -3749,7 +2612,7 @@
     else if (a === 'quiz-recommencer') { S.quiz = null; rendre(true); }
     else if (a === 'effacer-local') {
       if (b.dataset.confirme !== '1') { b.dataset.confirme = '1'; b.textContent = 'Confirmer : tout effacer de ce téléphone'; return; }
-      if (carteEtat.suivi) await arreterPosition();   // partage de position arrêté avant d'annoncer l'effacement
+      if (CARTES.etatCarte().suivi) await arreterPosition();   // partage de position arrêté avant d'annoncer l'effacement
       // Toutes les données de l'appli sur ce téléphone (y compris l'identifiant d'appareil et les préférences du visuel)
       ['odc_mes', 'odc_moi', 'odc_don', 'odc_parts', 'odc_cands', 'odc_quiz', 'odc_profil', 'odc_vu', 'odc_photo', 'odc_genre_visuel', 'odc_appareil'].forEach((k) => stockage.effacer(k));
       try { Object.keys(sessionStorage).filter((k) => /^odc_/.test(k)).forEach((k) => sessionStorage.removeItem(k)); } catch (e) { /* stockage indisponible */ }
@@ -3758,6 +2621,9 @@
     }
     else if (a === 'ev-nouveau') { S.adm.evEdit = 'nouveau'; majAdm(); window.scrollTo(0, 0); }
     else if (a === 'ev-modifier') { S.adm.evEdit = b.dataset.id; majAdm(); window.scrollTo(0, 0); }
+    else if (a === 'ev-actif-demande') { S.adm.evActif = b.dataset.id; majAdm(); }
+    else if (a === 'ev-actif-non') { S.adm.evActif = null; majAdm(); }
+    else if (a === 'ev-actif') { await basculerActif(b.dataset.id, b.dataset.v === '1'); S.evs = null; chargerEtat(); }
     else if (a === 'ev-annuler') { S.adm.evEdit = null; majAdm(); }
     else if (a === 'ev-participants') { S.adm.parEv = b.dataset.id; S.adm.onglet = 'participations'; rendre(false); }
     else if (a === 'gr-nouveau') { S.adm.grEdit = 'nouveau'; majAdm(); }
@@ -3779,6 +2645,7 @@
     else if (a === 'scan-pt') { clearTimeout(S.ptRelance); demarrerScan(surPointage); }
     else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); oublierCompteLocal(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
     else if (a === 'part-autre') { S.partFaite = null; rendre(false); }
+    else if (a === 'don-autre') { if (S.donsFaits) delete S.donsFaits[S.evSel]; rendre(false); }
     else if (a === 'partager-wa') {
       const e = S.evContext; if (!e || !e.slug) return;
       if (!(await partagerFichier(S.affiche && S.affiche.slug === e.slug ? S.affiche.fichier : null, e))) ouvrirWhatsApp(e);
@@ -3820,6 +2687,7 @@
     else if (a === 'une-defiler') { const c = document.getElementById('une-carrousel'); if (c) c.scrollBy({ left: Number(b.dataset.d) * c.clientWidth * 0.8, behavior: 'smooth' }); }
     else if (a === 'taille') { S.panier[b.dataset.id].taille = b.dataset.t; rendreBoutique(); }
     else if (a === 'nouvelle-commande') { S.commandeFaite = null; S.panier = {}; rendre(true); }
+    else if (a === 'param-evenements') { S.adm.onglet = 'tous'; location.hash = '#admin'; }
     else if (a === 'adm-onglet') { if (scan) arreterScan(); S.adm.onglet = b.dataset.k; rendre(false); }
     else if (a === 'adm-equipe') { const id = b.dataset.id; S.adm.equipeConf = null; S.adm.equipeEv = S.adm.equipeEv === id ? null : id; if (S.adm.equipeEv) chargerEquipe(id); else majAdm(); }
     else if (a === 'adm-invitation-annuler') {
@@ -3833,6 +2701,10 @@
       try { await avecMfa(() => D.retirerEquipe(b.dataset.id, b.dataset.user)); toast('Personne retirée de l\'équipe'); }
       catch (err) { toast(err.message); }
       S.adm.equipeConf = null; chargerEquipe(b.dataset.id);
+    }
+    else if (a === 'copier-texte') {
+      const t = b.dataset.texte || ''; const l = b.dataset.libelle || 'Copié';
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(l)).catch(() => toast('Copie impossible : ' + t));
     }
     else if (a === 'copier-lien') {
       const l = b.dataset.lien;
@@ -3878,6 +2750,7 @@
     const t = ev.target;
     if (t.dataset.cadre === 'zoom' && S.cadre) { S.cadre.zoom = parseFloat(t.value) || 1; dessinerCadre(); return; }
     if (t.dataset.cadre === 'prenom' && S.cadre) { S.cadre.prenom = t.value.slice(0, 40); dessinerCadre(); return; }
+    if (t.dataset.org) { if (ORG) ORG.saisie(t); return; }
     if (t.dataset.ex) S.exNb = 24;
     if (t.dataset.ex === 'exQ') { S.exQ = t.value.slice(0, 80); const r = document.getElementById('ex-res'); if (r) r.innerHTML = exResultats(); return; }
     if (t.dataset.hub === 'q') {
@@ -4193,16 +3066,32 @@
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
         if (!emailValide(v.email)) return echec("L'adresse e-mail est obligatoire : vérifiez-la.");
         await ESP.soumettre(f, v);
+      } else if (type === 'contribution') {
+        const e = (S.evs || []).find((x) => x.id === S.evSel) || S.evContext;
+        if (!e || !estPrive(e)) return echec('Événement introuvable : rouvrez le lien d\'invitation.');
+        const m = Number(String(v.montant || '').replace(',', '.'));
+        if (!String(v.nom || '').trim()) return echec('Indiquez votre nom.');
+        if (!(m > 0)) return echec('Indiquez un montant.');
+        const moyens = Array.isArray(e.dons_moyens) ? e.dons_moyens : [];
+        const k = Math.max(0, Math.min(Number(v.moyen) || 0, moyens.length - 1));
+        await D.declarerContribution({ evenement_id: e.id, invitation: e.invitation, nom: v.nom, montant: m, message: v.message, moyen: moyens[k] ? moyens[k].type : null });
+        S.donsFaits = S.donsFaits || {}; S.donsFaits[e.id] = { montant: m, i: k, nom: String(v.nom || '').trim() };
+        toast('Merci ! Les organisateurs sont prévenus de votre don.'); rendre(false);
       } else if (type === 'participation') {
         if (!window.ODC_DATA.telValide(v.telephone)) return echec('Le numéro de téléphone est obligatoire : vérifiez-le.');
         if (!emailValide(v.email)) return echec("L'adresse e-mail est obligatoire : vérifiez-la (votre billet y est envoyé).");
         const e = S.evs.find((x) => x.id === S.evSel);
+        const cats = e && Array.isArray(e.categories) ? e.categories : [];
+        const cat = cats.find((c) => c.id === v.categorie) || null;
+        if (cats.length && !cat) return echec('Choisissez une catégorie de billet.');
         // consentement : la case est obligatoire dans le formulaire ; le serveur en garde la date (033).
-        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: v.personnes, message: v.message, consentement: !!v.consentement, lier_compte: !!S.cpt };
+        const champs = { evenement_id: S.evSel, nom: v.nom, prenom: v.prenom, telephone: v.telephone, email: v.email, personnes: cat && cat.personnes ? cat.personnes : v.personnes, message: v.message, consentement: !!v.consentement, lier_compte: !!S.cpt };
+        if (cat) champs.categorie = cat.id;
+        if (e && estPrive(e)) champs.invitation = e.invitation;
         let ref, jeton = null;
         if (D.creerBillet) { const b = await D.creerBillet(champs); ref = b.reference; jeton = b.jeton; } else ref = await D.creerParticipation(champs);
-        const n = Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
-        S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '', compte: !!S.cpt }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
+        const n = cat && cat.personnes ? cat.personnes : Math.max(1, Math.min(parseInt(v.personnes, 10) || 1, 20));
+        S.parts = [{ reference: ref, jeton, personnes: n, prenom: v.prenom, evenement_id: S.evSel, titre: e ? e.titre : '', compte: !!S.cpt, categorie: cat ? cat.nom : null }].concat(S.parts).slice(0, 50); stockage.ecrire('odc_parts', S.parts);
         S.partFaite = S.evSel; chargerEtat();
         // Petit retour au toucher sur téléphone quand l'inscription réussit (revue 2 n°60), si l'appareil le permet.
         try { if (navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate(60); } catch (x) { /* sans vibration */ }
@@ -4279,10 +3168,11 @@
     rendre(false);
     if (route() === 'admin' && S.staff) admCharger();
     if (route() === 'profil') majCompteEquipe();
+    if (route() === 'parametres') majRaccourciEquipe();
     if (D.surSession && !S.sessionSuivie) {
       S.sessionSuivie = true;
       D.surSession(async (ev, uid) => {
-        if (ev === 'SIGNED_OUT') { const avait = !!S.cpt; oublierCompteLocal(); if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
+        if (ev === 'SIGNED_OUT') { const avait = !!S.cpt || S.staff; oublierCompteLocal(); S.staff = false; if (avait) rendre(false); return; }   // invalide aussi une lecture en cours
         // Identité de la session dès le démarrage : sert à reconnaître un changement de compte.
         if (ev === 'INITIAL_SESSION') {
           // Données du compte gardées sur l'appareil : propriétaire noté (odc_cpt_uid). Autre identité
