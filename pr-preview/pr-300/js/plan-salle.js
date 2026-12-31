@@ -38,8 +38,8 @@ function objetSur(o, id) {
   return null;
 }
 function versPlan(e) {
-  const p = { salle: { w: e.salle.w, h: e.salle.h }, objets: e.objets, places: {}, cats: {}, ajouts: {} };
-  for (const i of Object.keys(e.invites).sort()) { const x = e.invites[i]; if (x.t) p.places[i] = [x.t, x.s]; if (x.ajout) p.ajouts[i] = { nom: x.nom, o: x.o, a: !!x.a, cat: x.cat || '' }; else if (x.catLibre) p.cats[x.ref] = x.cat; }
+  const p = { salle: { w: e.salle.w, h: e.salle.h }, objets: Object.fromEntries(Object.keys(e.objets).sort().map((i) => [i, objetSur(e.objets[i], i)])), places: {}, cats: {}, ajouts: {} };
+  for (const i of Object.keys(e.invites).sort()) { const x = e.invites[i]; if (x.t) p.places[i] = [x.t, x.s]; if (x.ajout) p.ajouts[i] = { nom: x.nom, o: x.o, a: !!x.a, cat: x.cat || '' }; else if (x.catLibre) p.cats[x.ref] = x.cat || ''; }
   return p;
 }
 function depuisPlan(p) {
@@ -57,6 +57,24 @@ function depuisPlan(p) {
   return e;
 }
 const photo = () => clone(versPlan(E));
+const net = (p) => versPlan(depuisPlan(p));   // même forme pour tous les plans : on peut comparer élément par élément
+/* Fusion de deux plans partis du même point (base) : ce qui a changé ici (moi) est gardé, le reste vient de l'autre appareil (eux).
+ * Couvre aussi la réponse perdue : si la base a déjà reçu ces changements, la fusion redonne le même plan. */
+function fusion(base, moi, eux) {
+  const b = net(base), m = net(moi), x = net(eux), pareil = (u, v) => JSON.stringify(u) === JSON.stringify(v), f = { salle: pareil(m.salle, b.salle) ? x.salle : m.salle };
+  for (const k of ['objets', 'cats', 'ajouts', 'places']) {
+    const ici = {}, la = {};
+    for (const i of new Set([...Object.keys(b[k]), ...Object.keys(m[k]), ...Object.keys(x[k])])) { if (!pareil(m[k][i], b[k][i])) { if (i in m[k]) ici[i] = m[k][i]; } else if (i in x[k]) la[i] = x[k][i]; }
+    f[k] = { ...ici, ...la };   // les changements d'ici d'abord : ils gardent leur chaise
+  }
+  const pris = new Set(), places = {};
+  for (const [i, [t, s0]] of Object.entries(f.places)) {   // chaise prise deux fois : une autre chaise de la même table, sinon « à placer »
+    const o = f.objets[t]; if (!o || o.k !== 'table') continue; let s = s0;
+    if (s >= o.n || pris.has(t + '/' + s)) { s = 0; while (s < o.n && (pris.has(t + '/' + s) || Object.values(f.places).some((v) => v[0] === t && v[1] === s))) s++; }
+    if (s < o.n) { pris.add(t + '/' + s); places[i] = [t, s]; }
+  }
+  f.places = places; return f;
+}
 let mode = 'salle', selObj = null, selInv = null, tracer = false, zoom = 0, pret = false, drag = null, apercu = null;
 let passe = [], futur = [], minToast = 0, filtre = 'tous';
 
@@ -301,7 +319,7 @@ function rendreVues(ti, inv, vu) {
   $('i-cats').hidden = $('j-cats').hidden = !lc.length; $('v-cats').checked = parCat;
   $('i-cats').lastElementChild.innerHTML = tc.map((c) => barreH(c || 'Sans catégorie', de(c).filter(estPlace).length, de(c).length).replace('<i style="', `<i style="background:${c ? CATS[lc.indexOf(c) % 6] : '#6d7b73'};`)).join('');
   $('j-cats').lastElementChild.innerHTML = tc.map((c) => barreH(c || 'Sans catégorie', de(c).filter((p) => p.a).length, de(c).length)).join('');
-  $('j-titre').textContent = `Arrivées : ${ar} sur ${inv.length}${inv.length ? ` (${Math.round(100 * ar / inv.length)} %)` : ''}`; $('j-jauge').style.width = (inv.length ? 100 * ar / inv.length : 0) + '%';
+  $('j-titre').textContent = `Arrivées : ${ar} sur ${inv.length}${inv.some((p) => p.ajout) ? ` (dont ${inv.filter((p) => p.ajout).length} sans billet)` : ''}${inv.length ? ` (${Math.round(100 * ar / inv.length)} %)` : ''}`; $('j-jauge').style.width = (inv.length ? 100 * ar / inv.length : 0) + '%';
   const nb = (k) => ti.filter((t) => etatTable(t, assis(t).filter(Boolean).length) === k).length;
   $('j-etats').innerHTML = [['', 'Toutes', ti.length], ['pleine', 'Complètes', nb('pleine')], ['partielle', 'Places libres', nb('partielle')], ['reservee', 'Réservées', nb('reservee')], ['vide', 'Vides', nb('vide')]].map(([k, t, n]) => `<button data-etat="${k}" aria-pressed="${etatVu === k}">${t} : ${n}</button>`).join('');
   $('j-filtres').innerHTML = [['tous', 'Tous'], ['non', 'Attendus'], ['oui', 'Arrivés']].map(([k, t]) => `<button data-fj="${k}" aria-pressed="${filtreJ === k}">${t}</button>`).join('');
@@ -662,26 +680,31 @@ $('x-plan').onclick = () => copier(JSON.stringify({ salle: E.salle, objets: E.ob
 
 /* ---------- Enregistrement, liste et arrivées ----------
  * Un seul envoi à la fois, avec le numéro de version lu : si un autre appareil a enregistré
- * entre-temps, la base refuse d'écraser et renvoie son plan, qui est repris ici.
- * Réseau coupé : le plan reste sur l'appareil et repart tout seul. */
+ * entre-temps, la base refuse d'écraser et renvoie son plan : les deux sont fusionnés, puis renvoyés.
+ * Réseau coupé ou réponse perdue : le plan reste sur l'appareil, avec son point de départ, et repart tout seul. */
 const LOCAL = 'odc_plan_salle_' + EV;
 let version = 0, envoye = '', sale = false, enCours = false, minuterie = 0, curseur = null, ecart = '';
 const etat = (t) => { $('etat').textContent = t; };
 const texteErreur = (err) => (err && err.utilisateur ? err.message : 'Connexion impossible. Vérifie le réseau.');
+function garder() { try { localStorage.setItem(LOCAL, JSON.stringify({ version, base: envoye ? JSON.parse(envoye) : {}, plan: versPlan(E) })); } catch { /* stockage plein ou refusé */ } }
 function enregistrer() {
-  sale = true; etat('Enregistrement…'); try { localStorage.setItem(LOCAL, JSON.stringify({ version, plan: versPlan(E) })); } catch { /* stockage plein ou refusé */ }
-  clearTimeout(minuterie); minuterie = setTimeout(envoyer, 700);
+  sale = true; etat('Enregistrement…'); garder(); clearTimeout(minuterie); minuterie = setTimeout(envoyer, 700);
 }
 async function envoyer() {
   if (enCours || !sale) return; if (drag) { clearTimeout(minuterie); minuterie = setTimeout(envoyer, 700); return; }
   const p = photo(), t = JSON.stringify(p); if (t === envoye) { sale = false; etat('Enregistré'); return; }
   enCours = true; let suite = 0;
   try {
-    const r = await D.enregistrerPlanSalle(EV, p, version); version = r.version;
-    if (r.conflit) { E = depuisPlan(r.plan); envoye = JSON.stringify(versPlan(E)); sale = false; passe = []; futur = []; selObj = null; toast('Le plan vient d\'être modifié sur un autre appareil : voici sa dernière version. Refais ton dernier changement.'); etat('Enregistré'); rendre(); }
-    else { envoye = t; sale = JSON.stringify(versPlan(E)) !== t; if (sale) suite = 300; else etat('Enregistré'); }
+    const r = await D.enregistrerPlanSalle(EV, p, version);
+    if (!r.conflit) { version = r.version; envoye = t; sale = JSON.stringify(versPlan(E)) !== t; if (sale) { garder(); suite = 300; } else etat('Enregistré'); }
+    else if (drag) suite = 700;   // un élément est tenu : on reprend quand il est posé
+    else {
+      version = r.version;
+      if (r.plan) { E = depuisPlan(fusion(envoye ? JSON.parse(envoye) : {}, photo(), r.plan)); envoye = JSON.stringify(net(r.plan)); toast('Un autre appareil a aussi modifié le plan : les deux versions ont été réunies.'); } else envoye = '';
+      passe = []; futur = []; selObj = null; sale = JSON.stringify(versPlan(E)) !== envoye; if (sale) { garder(); suite = 300; } else etat('Enregistré'); rendre();
+    }
     if (!sale) try { localStorage.removeItem(LOCAL); } catch { /* rien */ }
-  } catch (err) { etat('Pas encore enregistré'); if (err && err.utilisateur && !/connexion|réseau/i.test(err.message)) toast(err.message); suite = 6000; }
+  } catch (err) { etat('Pas encore enregistré'); const refus = err && err.utilisateur && !/connexion|réseau/i.test(err.message); if (refus) toast(err.message); suite = refus ? 30000 : 6000; }
   enCours = false; if (suite) { clearTimeout(minuterie); minuterie = setTimeout(envoyer, suite); }
 }
 addEventListener('beforeunload', (e) => { if (sale) e.preventDefault(); });
@@ -719,8 +742,10 @@ async function demarrer() {
     $('ev-titre').textContent = [infos.titre, infos.date].filter(Boolean).join(' · '); $('e-titre').value = `Plan de salle, ${infos.titre}`.slice(0, 60); if (e.slug) $('retour').href = `./#event/${encodeURIComponent(e.slug)}/organisateur`;
     version = p.version; let depart = p.plan, garde = null; try { garde = JSON.parse(localStorage.getItem(LOCAL)); } catch { /* rien */ }
     E = depuisPlan(depart); envoye = JSON.stringify(versPlan(E)); pret = true; etat(peutEcrire() ? 'Enregistré' : 'Consultation seule');
-    if (garde && garde.version === version && peutEcrire()) { E = depuisPlan(garde.plan); if (JSON.stringify(versPlan(E)) !== envoye) enregistrer(); }
-    else if (garde) { try { localStorage.removeItem(LOCAL); } catch { /* rien */ } if (garde.version !== version && peutEcrire()) toast('Un changement fait hors connexion a été écarté : le plan a été modifié depuis sur un autre appareil.'); }
+    if (garde && garde.plan && peutEcrire()) {   // changements restés sur cet appareil (réseau coupé, réponse perdue, page fermée)
+      E = depuisPlan(garde.version === version || !depart ? garde.plan : fusion(garde.base, garde.plan, depart));
+      if (JSON.stringify(versPlan(E)) !== envoye) { enregistrer(); toast('Tes derniers changements ont été retrouvés sur cet appareil.'); } else try { localStorage.removeItem(LOCAL); } catch { /* rien */ }
+    }
     if (tables().length && invites().length) mode = 'invites'; rendre(); setTimeout(suivre, 4000);
   } catch (err) { refuser(texteErreur(err)); }
 }
