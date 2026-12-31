@@ -95,6 +95,17 @@ with sync_playwright() as p:
     g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(2200)
     verifier("retour du réseau après un autre appareil : tout est réuni", {"Buffet", "Vestiaire", "Scène"} <= set(noms()) and len(plan()["plan"]["places"]) == 5, noms())
 
+    # Suppressions : chacun a supprimé un élément différent et vidé une chaise ; rien ne doit revenir, même après deux conflits de suite
+    g.goto(URL + "robots.txt")
+    g.evaluate("""(ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')), c = (x) => JSON.parse(JSON.stringify(x)), base = c(l[ev].plan), moi = c(base), eux = c(base), v = l[ev].version, sup = (p, n) => { for (const k in p.objets) if (p.objets[k].nom === n) delete p.objets[k]; };
+      sup(moi, 'Buffet'); delete moi.places['PAR-AAAA02/0']; sup(eux, 'Vestiaire'); delete eux.places['PAR-AAAA01/3'];
+      l[ev] = { version: v + 1, plan: eux }; localStorage.setItem('odc_demo_plans', JSON.stringify(l)); localStorage.setItem('odc_plan_salle_' + ev, JSON.stringify({ version: v, base, plan: moi })); }""", ev)
+    g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(300)
+    g.evaluate("""(ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')); l[ev].version++; l[ev].plan.salle.h = 1200; localStorage.setItem('odc_demo_plans', JSON.stringify(l)); }""", ev)   # second conflit avant l'envoi
+    g.wait_for_timeout(3000); f = plan()["plan"]
+    verifier("suppressions des deux côtés respectées, deux conflits de suite", "Buffet" not in noms() and "Vestiaire" not in noms() and "Scène" in noms() and f["salle"]["h"] == 1200
+             and sorted(f["places"]) == ["PAR-AAAA01/0", "PAR-AAAA01/1", "PAR-AAAA01/2"] , [noms(), sorted(f["places"]), f["salle"]])
+
     # Plan abîmé ou piégé dans la base : nettoyé avant affichage
     g.evaluate("""(ev) => { const d = {}; d[ev] = { version: 50, plan: { salle: { w: '"><script>', h: null }, objets: { t1: { k: 'table', n: '9e9', x: '"/><image href=x onerror=window.PIEGE=1>', y: 5, f: 'zz', nom: '<b>T</b>' }, 'a"b': { k: 'zone' }, z: 5, m: { k: 'autre' } }, places: { 'PAR-AAAA01/0': ['t1', 0], 'PAR-AAAA01/1': ['t1', 0], 'X/0': ['t1', 1] }, ajouts: null, cats: 4 } }; localStorage.setItem('odc_demo_plans', JSON.stringify(d)); }""", ev)
     g.close(); g = ouvrir("plan-salle.html#" + ev)
