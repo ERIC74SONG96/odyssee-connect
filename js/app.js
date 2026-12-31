@@ -1010,6 +1010,7 @@
   async function pointerCode(texte, tel4) {
     arreterScan();
     const ev = S.evContext; if (!ev) return;
+    S.ptTable = null; majTable();
     try {
       const r = await D.pointerBillet(String(texte || ''), ev.id, tel4);
       if (S.ptEv !== ev.id) return;   // on a changé d'événement pendant la vérification
@@ -1033,6 +1034,48 @@
     const c = document.getElementById('pt-compteurs'); if (c) c.innerHTML = compteursPointage();
     clearTimeout(S.ptRelance);
     if (S.ptAuto !== false && S.ptDernier.resultat !== 'erreur') S.ptRelance = setTimeout(() => { if (document.getElementById('scan-zone') && ongletEv() === 'pointage' && !scan) demarrerScan(surPointage); }, 2200);
+    montrerTable(ev, S.ptDernier);
+  }
+  // ---------- Table de l'invité (plan de salle) ----------
+  // Affichée après la réponse du billet, sans jamais la retarder. Le plan n'est lisible que par un responsable
+  // ou un administrateur : pour un compte « scanner », le serveur refuse et l'écran reste comme avant.
+  const majTable = () => { const z = document.getElementById('pt-table'); if (z) z.innerHTML = htmlTable(); };
+  const suiteScan = () => { clearTimeout(S.ptRelance); if (S.ptAuto !== false) S.ptRelance = setTimeout(() => { if (document.getElementById('scan-zone') && ongletEv() === 'pointage' && !scan) demarrerScan(surPointage); }, 3500); };
+  async function montrerTable(ev, r) {
+    const P = window.ODC_PLACEMENT; if (!P || !D.planSalle || !r || !r.reference || !['accepte', 'deja'].includes(r.resultat) || S.ptSansPlan === ev.id) return;
+    const t = S.ptTable = { ev: ev.id, ref: r.reference, nb: Math.max(1, r.personnes || 1), occupe: true };
+    try {
+      const x = await D.planSalle(ev.id); if (S.ptTable !== t) return;
+      t.plan = x.plan; t.ecrit = x.role !== 'lecteur'; t.occupe = false;
+      if (!P.tables(t.plan).length) S.ptTable = null;
+      else if (P.places(t.plan, t.ref, t.nb).manque.length && t.ecrit) {
+        if (stockage.lire('odc_pt_hasard') === true) { await placerTable(null); return; }
+        if (!scan) clearTimeout(S.ptRelance);   // on laisse le temps de choisir ; le bouton « Scanner » reste disponible
+      }
+    } catch (e) {
+      if (S.ptTable !== t) return;
+      if (reseauKo(e)) { t.occupe = false; t.erreur = 'Table non lue : pas de réseau. L\'entrée est bien enregistrée.'; } else { S.ptTable = null; S.ptSansPlan = ev.id; }
+    }
+    majTable();
+  }
+  async function placerTable(idTable) {
+    const t = S.ptTable, P = window.ODC_PLACEMENT; if (!t || (t.occupe && idTable !== null)) return; t.occupe = true; t.erreur = null; majTable();
+    try { const plan = await P.placer(D, t.ev, t.ref, t.nb, idTable); if (S.ptTable !== t) return; t.plan = plan; t.neuf = true; suiteScan(); }
+    catch (e) { if (S.ptTable !== t) return; t.erreur = e.utilisateur ? e.message : 'Table non enregistrée. Vérifiez le réseau et réessayez.'; try { t.plan = (await D.planSalle(t.ev)).plan || t.plan; } catch (x) { /* plan précédent gardé */ } }
+    t.occupe = false; majTable();
+  }
+  function htmlTable() {
+    const t = S.ptTable, P = window.ODC_PLACEMENT; if (!t) return ''; const auto = stockage.lire('odc_pt_hasard') === true;
+    const err = t.erreur ? `<div class="info r">${I.info}<span>${esc(t.erreur)}</span></div>` : '';
+    if (!t.plan) return t.occupe ? '<p class="note" style="margin:0;text-align:center">Recherche de la table…</p>' : err;
+    const x = P.places(t.plan, t.ref, t.nb), m = x.manque.length, l = P.libres(t.plan).filter((y) => y.chaises.length >= m), reste = P.libres(t.plan).reduce((n, y) => n + y.chaises.length, 0);
+    const la = x.tables.map((y) => `<div class="pt-table"><b>${esc(y.nom)}</b><span>${y.chaises.length > 1 ? 'Chaises' : 'Chaise'} ${esc(y.chaises.join(', '))}</span></div>`).join('');
+    if (!m) return la + err;
+    if (!t.ecrit) return `${la}<div class="info j">${I.info}<span>${m > 1 ? `${m} personnes` : 'Cette personne'} sans table. Demandez à un responsable.</span></div>`;
+    return `${la}${err}<div class="carte pile" style="gap:10px"><b>${t.nb > 1 ? `${m} personne${m > 1 ? 's' : ''} sur ${t.nb} sans table` : 'Pas encore de table'}</b>
+      ${reste ? `<button class="btn" type="button" data-action="pt-hasard"${t.occupe ? ' disabled' : ''}>${t.occupe ? 'Un instant…' : 'Donner une table au hasard'}</button>` : '<span class="note">Il n\'y a plus de place libre. Ajoutez une table dans le plan de salle.</span>'}
+      ${l.length ? `<label class="champ">Ou choisir la table<select id="pt-choix">${l.map((y) => `<option value="${esc(y.id)}">${esc(y.nom)} · ${y.chaises.length} place${y.chaises.length > 1 ? 's' : ''} libre${y.chaises.length > 1 ? 's' : ''}${y.reservee ? ' · réservée' : ''}</option>`).join('')}</select></label><button class="btn contour" type="button" data-action="pt-choisir"${t.occupe ? ' disabled' : ''}>Placer à cette table</button>` : ''}
+      <button class="lien" type="button" data-action="pt-hasard-auto">${auto ? 'Arrêter le placement au hasard automatique' : 'Toujours donner une table au hasard, sans demander'}</button></div>`;
   }
   function resultatPointage() {
     const r = S.ptDernier; if (!r) return '';
@@ -1063,7 +1106,7 @@
           ${lienOubliMdp()}
         </div>`;
     }
-    if (S.ptEv !== e.id) { S.ptEv = e.id; S.ptResume = null; S.ptDernier = null; S.ptRefus = null; S.ptCharge = false; }
+    if (S.ptEv !== e.id) { S.ptEv = e.id; S.ptResume = null; S.ptDernier = null; S.ptTable = null; S.ptRefus = null; S.ptCharge = false; }
     if (!S.ptResume && !S.ptCharge) {
       S.ptCharge = true;
       const evId = e.id;   // une réponse tardive d'un autre événement est ignorée
@@ -1080,6 +1123,7 @@
       <div class="pad pile">
         <div class="stats" id="pt-compteurs">${compteursPointage()}</div>
         <div id="pt-res" aria-live="assertive">${resultatPointage()}</div>
+        <div id="pt-table" class="pile" style="gap:10px" aria-live="polite">${htmlTable()}</div>
         <div id="pt-file">${htmlFile()}</div>
         <div id="scan-zone" data-mode="pointage">${boutonPointage()}</div>
         <form data-form="pointage-manuel" class="carte" novalidate style="gap:8px">
@@ -2642,8 +2686,11 @@
       } catch (e) { toast(e.message); }
     }
     else if (a === 'scan') demarrerScan();
+    else if (a === 'pt-hasard') placerTable('');
+    else if (a === 'pt-choisir') { const c = document.getElementById('pt-choix'); if (c && c.value) placerTable(c.value); }
+    else if (a === 'pt-hasard-auto') { const oui = stockage.lire('odc_pt_hasard') !== true; stockage.ecrire('odc_pt_hasard', oui); if (oui) placerTable(''); else majTable(); toast(oui ? 'Les personnes sans table en recevront une au hasard.' : 'Vous choisirez la table de chaque personne.'); }
     else if (a === 'scan-pt') { clearTimeout(S.ptRelance); demarrerScan(surPointage); }
-    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); oublierCompteLocal(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; rendre(true); }
+    else if (a === 'pt-deconnexion') { clearTimeout(S.ptRelance); arreterScan(); oublierCompteLocal(); try { await D.deconnexion(); } catch (x) { /* déjà déconnecté */ } S.pointeur = false; S.staff = false; S.org = null; S.ptResume = null; S.ptRefus = null; S.ptDernier = null; S.ptTable = null; S.ptSansPlan = null; rendre(true); }
     else if (a === 'part-autre') { S.partFaite = null; rendre(false); }
     else if (a === 'don-autre') { if (S.donsFaits) delete S.donsFaits[S.evSel]; rendre(false); }
     else if (a === 'partager-wa') {

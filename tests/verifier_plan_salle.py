@@ -222,7 +222,7 @@ with sync_playwright() as p:
     verifier("modèle posé dans l'autre salle seulement", len(la) == 1 and all(k in a5 for k in av_t) and lieu()[qui][0] == la[0], [la, lieu()])
     g.click("#z-3d"); g.wait_for_timeout(300); verifier("autre salle en 3D", "Terrasse" in g.inner_html("#sol") and "NaN" not in g.inner_html("#sol")); g.click("#z-3d")
     g.reload(); g.wait_for_timeout(1500); verifier("autre salle retrouvée après rechargement", obj()[es] == a5[es] and g.locator(sol).count() > 0, obj().get(es))
-    g.click("#m-export"); verifier("autre salle sur la feuille imprimée", "Terrasse" in g.inner_html("#sol")); g.click("#m-salle"); g.locator(sol).first.click(position={"x": 5, "y": 5}, force=True); g.click("#selection [data-sel=suppr]"); g.wait_for_timeout(1100); a6 = obj()
+    g.click("#m-export"); verifier("autre salle sur la feuille imprimée", "Terrasse" in g.inner_html("#sol")); g.click("#m-salle"); g.wait_for_timeout(400); g.locator(sol).first.click(position={"x": 5, "y": 5}, force=True); g.click("#selection [data-sel=suppr]"); g.wait_for_timeout(1100); a6 = obj()
     verifier("autre salle supprimée : ses tables et ses invités restent", es not in a6 and la[0] in a6 and 0 <= a6[la[0]]["x"] <= W and lieu()[qui][0] == la[0], a6.get(la[0]))
 
     # Plan abîmé ou piégé dans la base : nettoyé avant affichage
@@ -236,6 +236,33 @@ with sync_playwright() as p:
     for m in ("salle", "invites", "listes", "jour", "export"):
         g.click("#m-" + m); g.wait_for_timeout(100)
         verifier(f"téléphone, {m} : pas de débordement", g.evaluate("document.documentElement.scrollWidth") <= 390)
+    # Accueil : la table s'affiche au scan ; sans table, au hasard ou au choix. Le plan reste ouvert sur un autre appareil (g).
+    g.goto(URL + "robots.txt")
+    g.evaluate("""(ev) => { const d = JSON.parse(localStorage.getItem('odc_demo_v1')), T = (id, n, x) => ({ id, k: 'table', f: 'rect', n, x: 300, y: 300, o: +id.slice(1), nom: 'Table ' + id.slice(1), ...x });
+      d.participations = d.participations.filter((x) => x.evenement_id !== ev); let i = 0; for (const [r, p, n] of [['PAR-SCAN01', 'Awa', 2], ['PAR-SCAN02', 'Bill', 1], ['PAR-SCAN03', 'Chloe', 3], ['PAR-SCAN04', 'Denis', 9]]) d.participations.push({ id: r, reference: r, evenement_id: ev, prenom: p, nom: 'Test', telephone: '+32470112233', email: 'a@exemple.be', personnes: n, statut: 'inscrit', created_at: '2026-12-0' + (++i) + 'T10:00:00Z' });
+      localStorage.setItem('odc_demo_v1', JSON.stringify(d)); localStorage.setItem('odc_demo_plans', JSON.stringify({ [ev]: { version: 70, plan: { salle: { w: 1400, h: 900 }, objets: { t1: T('t1', 4), t2: T('t2', 4, { x: 700 }), t3: T('t3', 8, { x: 1100, vip: true }) }, places: { 'PAR-SCAN01/0': ['t1', 0], 'PAR-SCAN01/1': ['t1', 1] }, cats: {}, ajouts: {} } } })); }""", ev)
+    # Une seule copie de la base par page : le plan voit ainsi l'inscription faite plus bas, comme avec le vrai serveur
+    g.add_init_script("let v; Object.defineProperty(window, 'ODC_DATA', { get: () => v, set: (x) => { const c = x.creer; let u; v = { ...x, creer: () => u || (u = c()) }; } });")
+    g.set_viewport_size({"width": 1280, "height": 800}); g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(1300)
+    tel = ctx.new_page(); tel.on("pageerror", lambda e: erreurs.append(str(e))); tel.set_viewport_size({"width": 390, "height": 780}); tel.goto(URL + "#event/cmci-nouvel-an-2027/pointage"); tel.wait_for_timeout(1800)
+    if tel.locator("form[data-form=connexion-pointage]").count():
+        tel.fill("form[data-form=connexion-pointage] [name=email]", "equipe@exemple.cm"); tel.fill("form[data-form=connexion-pointage] [name=mdp]", "odyssee2027"); tel.click("form[data-form=connexion-pointage] button"); tel.wait_for_timeout(1500)
+
+    def scanner(ref):
+        tel.fill("form[data-form=pointage-manuel] [name=code]", ref); tel.fill("form[data-form=pointage-manuel] [name=tel4]", "2233"); tel.click("form[data-form=pointage-manuel] button[type=submit]"); tel.wait_for_timeout(1500); return tel.inner_text("#pt-res") + " | " + tel.inner_text("#pt-table")
+    r = scanner("PAR-SCAN01"); verifier("scan : table et chaises affichées", "Entrée autorisée" in r and "Table 1" in r and "Chaises 1, 2" in r and tel.locator("#pt-table button").count() == 0, r)
+    r = scanner("PAR-SCAN03"); verifier("scan : sans table, on propose", "3 personnes sur 3 sans table" in r and tel.locator("#pt-choix option").count() == 2, r)
+    tel.click("[data-action=pt-hasard]"); tel.wait_for_timeout(1500); r = tel.inner_text("#pt-table"); verifier("scan : au hasard, groupe ensemble, jamais une table VIP", "Table 2" in r and "Chaises 1, 2, 3" in r, r)
+    r = scanner("PAR-SCAN02"); tel.select_option("#pt-choix", "t3"); tel.click("[data-action=pt-choisir]"); tel.wait_for_timeout(1500); r = tel.inner_text("#pt-table"); verifier("scan : table choisie", "Table 3" in r and lieu()["PAR-SCAN02/0"] == ["t3", 0], [r, lieu()])
+    r = scanner("PAR-SCAN04"); tel.click("[data-action=pt-hasard]"); tel.wait_for_timeout(1200); r = tel.inner_text("#pt-table"); verifier("scan : plus assez de places, rien n'est changé", "Il ne reste que" in r and len(lieu()) == 6, [r, len(lieu())])
+    # Inscription faite après l'ouverture du plan, placée au scan ; le plan ouvert ailleurs modifie et enregistre aussitôt
+    # (créée par la page du plan elle-même : en démonstration, chaque page garde sa copie de la base)
+    ref5 = g.evaluate("(ev) => window.ODC_DATA.creer().creerBillet({ evenement_id: ev, prenom: 'Eva', nom: 'Sur place', telephone: '+32470112233', email: 'eva@exemple.be', personnes: 1, consentement: true }).then((b) => b.reference)", ev)
+    tel.reload(); tel.wait_for_timeout(1800); r = scanner(ref5); tel.click("[data-action=pt-hasard-auto]"); tel.wait_for_timeout(1300); r = tel.inner_text("#pt-table"); verifier("scan : au hasard sans demander", "Table" in r and ref5 + "/0" in lieu() and tel.evaluate("localStorage.getItem('odc_pt_hasard')") == "true", [r, lieu()])
+    g.click("#m-salle"); g.locator("[data-el='0']").click(); g.wait_for_timeout(2500)
+    verifier("table donnée au scan gardée par le plan ouvert ailleurs", ref5 + "/0" in lieu() and len(lieu()) == 7 and "Scène" in noms(), [lieu(), noms()])
+    verifier("scan sur téléphone : pas de débordement", tel.evaluate("document.documentElement.scrollWidth") <= 390)
+    tel.close()
     verifier("aucune erreur JavaScript", not erreurs, erreurs[:2])
     nav.close()
 
