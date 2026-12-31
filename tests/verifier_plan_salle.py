@@ -132,6 +132,29 @@ with sync_playwright() as p:
         g.select_option("#mo-type", m); g.fill("#mo-places", str(n)); g.click("#mo-creer"); g.wait_for_timeout(1100); o = plan()["plan"]["objets"].values(); q = sum(x["n"] for x in o if x["k"] == "table")
         verifier(f"modèle {m} : {n} places, scène gardée", q >= n and q < n + 8 and "Scène" in noms() and all(x["k"] != "table" or 0 <= x["x"] <= 3000 and 0 <= x["y"] <= 2500 for x in o) and "dépasse" not in g.inner_text("#toast"), [q, g.inner_text("#toast")])
     g.click("#z-3d"); g.wait_for_timeout(200); g.click("#z-3d")
+    g.select_option("#mo-type", "u"); g.fill("#mo-places", "200"); g.click("#mo-creer"); g.wait_for_timeout(1100)
+    verifier("modèle en U : limite annoncée", "180 places" in g.inner_text("#toast") and g.input_value("#mo-places") == "180", g.inner_text("#toast"))
+    # Modèle posé sur des personnes déjà placées : elles sont rassises ; trop petit : le nombre est annoncé
+    lieu = lambda: plan()["plan"]["places"]
+    g.select_option("#mo-type", "rect"); g.fill("#mo-places", "16"); g.click("#mo-creer"); g.click("#m-invites"); g.click("#i-auto"); g.wait_for_timeout(1200); total = len(lieu())
+    g.click("#m-salle"); g.select_option("#mo-type", "classe"); g.fill("#mo-places", "12"); g.click("#mo-creer"); g.wait_for_timeout(1200)
+    verifier("modèle posé : personnes rassises", total == 6 and len(lieu()) == 6 and len({tuple(v) for v in lieu().values()}) == 6, lieu())
+    g.fill("#mo-places", "2"); g.click("#mo-creer"); g.wait_for_timeout(1200)
+    verifier("modèle trop petit : personnes à replacer annoncées", "4 personnes sans chaise" in g.inner_text("#toast") and len(lieu()) == 2, g.inner_text("#toast")); g.click("#annuler"); g.wait_for_timeout(1200)
+    # Groupe vers une table trop petite : ceux qui ne tiennent pas gardent leur place
+    g.select_option("#mo-type", "rect"); g.fill("#mo-places", "16"); g.click("#mo-creer"); g.locator("#barre >> text=Table haute").click(); g.fill("#o-n", "2"); g.press("#o-n", "Tab"); g.wait_for_timeout(1200)
+    petite = next(x["id"] for x in plan()["plan"]["objets"].values() if x.get("f") == "haute"); av = lieu(); g.click("#m-invites"); g.click("#i-multi")
+    for k in range(5):
+        g.locator("#i-liste [data-inv]").nth(k).click()
+    g.locator(f"#l-tables [data-lot='{petite}']").click(); g.wait_for_timeout(1200); ap = lieu()
+    verifier("groupe trop grand : personne ne perd sa place", len(ap) == len(av) and sum(v[0] == petite for v in ap.values()) == 2 and sum(ap[k] == av[k] for k in av) == len(av) - 2 and "3 personnes choisies" in g.inner_text("#l-titre"), [av, ap]); g.click("#l-fin")
+    # Même table modifiée sur deux appareils : déplacée ici, chaise posée à la main là-bas
+    g.goto(URL + "robots.txt")
+    tid = g.evaluate("""(ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')), c = (x) => JSON.parse(JSON.stringify(x)), base = c(l[ev].plan), v = l[ev].version, id = Object.keys(base.objets).find((k) => base.objets[k].f === 'haute'), moi = c(base), eux = c(base);
+      moi.objets[id].x = 777; moi.objets[id].nom = 'Bar'; eux.objets[id].pos = [[90, 10], [-80, 20]]; eux.objets[id].L = 65;
+      l[ev] = { version: v + 1, plan: eux }; localStorage.setItem('odc_demo_plans', JSON.stringify(l)); localStorage.setItem('odc_plan_salle_' + ev, JSON.stringify({ version: v, base, plan: moi })); return id; }""", ev)
+    g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(2500); t = plan()["plan"]["objets"][tid]
+    verifier("même table sur deux appareils : tout est gardé", t["x"] == 777 and t["nom"] == "Bar" and t.get("pos") == [[90, 10], [-80, 20]] and t.get("L") == 65, t)
 
     # Plan abîmé ou piégé dans la base : nettoyé avant affichage
     g.evaluate("""(ev) => { const d = {}; d[ev] = { version: 50, plan: { salle: { w: '"><script>', h: null }, objets: { t1: { k: 'table', n: '9e9', x: '"/><image href=x onerror=window.PIEGE=1>', y: 5, f: 'zz', nom: '<b>T</b>' }, 'a"b': { k: 'zone' }, z: 5, m: { k: 'autre' } }, places: { 'PAR-AAAA01/0': ['t1', 0], 'PAR-AAAA01/1': ['t1', 0], 'X/0': ['t1', 1] }, ajouts: null, cats: 4 } }; localStorage.setItem('odc_demo_plans', JSON.stringify(d)); }""", ev)

@@ -66,11 +66,16 @@ const photo = () => clone(versPlan(E));
 const net = (p) => versPlan(depuisPlan(p));   // même forme pour tous les plans : on peut comparer élément par élément
 /* Fusion de deux plans partis du même point (base) : ce qui a changé ici (moi) est gardé, le reste vient de l'autre appareil (eux).
  * Couvre aussi la réponse perdue : si la base a déjà reçu ces changements, la fusion redonne le même plan. */
+function fusionObjet(b, m, x) {   // même élément modifié des deux côtés ; forme, nombre et position des chaises vont ensemble
+  const d = (u, v, k) => JSON.stringify(u[k]) !== JSON.stringify(v[k]), ens = ['f', 'n', 'pos'], moi = ens.some((k) => d(m, b, k)), f = {};
+  for (const k of new Set([...Object.keys(m), ...Object.keys(x)])) { const src = (ens.includes(k) ? moi : d(m, b, k)) ? m : x; if (k in src) f[k] = src[k]; }
+  return objetSur(f, m.id) || m;
+}
 function fusion(base, moi, eux) {
   const b = net(base), m = net(moi), x = net(eux), pareil = (u, v) => JSON.stringify(u) === JSON.stringify(v), f = { salle: pareil(m.salle, b.salle) ? x.salle : m.salle };
   for (const k of ['objets', 'cats', 'ajouts', 'places']) {
     const ici = {}, la = {};
-    for (const i of new Set([...Object.keys(b[k]), ...Object.keys(m[k]), ...Object.keys(x[k])])) { if (!pareil(m[k][i], b[k][i])) { if (i in m[k]) ici[i] = m[k][i]; } else if (i in x[k]) la[i] = x[k][i]; }
+    for (const i of new Set([...Object.keys(b[k]), ...Object.keys(m[k]), ...Object.keys(x[k])])) { if (!pareil(m[k][i], b[k][i])) { if (i in m[k]) ici[i] = k === 'objets' && b[k][i] && x[k][i] ? fusionObjet(b[k][i], m[k][i], x[k][i]) : m[k][i]; } else if (i in x[k]) la[i] = x[k][i]; }
     f[k] = { ...ici, ...la };   // les changements d'ici d'abord : ils gardent leur chaise
   }
   const pris = new Set(), places = {};
@@ -138,7 +143,7 @@ function chaises(t) {   // c : chaises autour du centre ; d : sens du dossier ; 
 /* Change le nombre de chaises en gardant celles qui ont été posées à la main. */
 function nChaises(o, n) {
   n = borne(Math.round(n) || 1, 1, MAX_CH);
-  if (o.pos) { o.pos = o.pos.slice(0, n); while (o.pos.length < n) { const [x, y] = o.pos[o.pos.length - 1] || [0, 0]; o.pos.push([x + 62, y]); } }
+  if (o.pos) { o.pos = o.pos.slice(0, n); while (o.pos.length < n) { const [x, y] = o.pos[o.pos.length - 1] || [0, 0]; o.pos.push([borne(x + 62, -3000, 3000), y]); } }
   o.n = n; reduire(o);
 }
 function enleverChaise(o, i) {   // cette chaise précisément : les autres personnes gardent la leur
@@ -404,6 +409,7 @@ $('g-ajouter').onclick = () => {
 };
 /* Modèles de salle : un point de départ, que l'organisateur modifie ensuite librement. Les tables sont remplacées, le reste du plan est gardé. */
 function modele(type, places) {
+  const rang0 = new Map(tables().map((t, i) => [t.id, i])), assises = invites().filter(estPlace).sort((a, b) => rang0.get(a.t) - rang0.get(b.t) || a.s - b.s);
   for (const o of tables()) delete E.objets[o.id]; const { w, h } = E.salle; let num = 0, serre = 0;
   const pose = (x, y, o) => { const id = nid(); if (x < 0 || y < 0 || x > w || y > h) serre++; E.objets[id] = { id, k: 'table', f: 'rect', a: 0, n: 1, x: Math.round(borne(x, 0, w)), y: Math.round(borne(y, 0, h)), nom: (o.f === 'rangee' ? 'Rangée ' : 'Table ') + (++num), o: nouvO(), ...o }; };
   const bord = (m, L, y) => Array.from({ length: m }, (_, i) => [Math.round(-L / 2 + L * (i + .5) / m), y]);
@@ -423,12 +429,14 @@ function modele(type, places) {
     if (cote) { pose(w / 2 - LH / 2 + 35, y0 + 35 + LC / 2, { n: cote, L: LC, l: 70, a: 90, pos: bord(cote, LC, 67) }); pose(w / 2 + LH / 2 - 35, y0 + 35 + LC / 2, { n: cote, L: LC, l: 70, a: 90, pos: bord(cote, LC, -67) }); if (y0 + LC > h || LH + 130 > w) serre++; }
   }
   if (type === 'tablee') paquets(places, MAX_CH).forEach((n, i) => { pose(w / 2, h * (i + 1) / (Math.ceil(places / MAX_CH) + 1), { n }); if (Math.ceil(n / 2) * 72 > w) serre++; });
-  for (const p of Object.values(E.invites)) if (p.t && !E.objets[p.t]) { p.t = null; p.s = 0; }
-  selObj = null; return serre;
+  // Les personnes déjà placées sont rassises dans le même ordre : les voisins d'avant restent voisins autant que possible.
+  const ou = tables().flatMap((t) => Array.from({ length: t.n }, (_, i) => [t.id, i])); assises.forEach((p, i) => { [p.t, p.s] = ou[i] || [null, 0]; });
+  selObj = null; return { serre, perdus: Math.max(0, assises.length - ou.length) };
 }
 $('mo-creer').onclick = () => {
-  const n = borne(Math.round(+$('mo-places').value) || invites().length || 40, 1, 2000); $('mo-places').value = n; let serre = 0; changer(() => { serre = modele($('mo-type').value, n); });
-  toast(serre ? 'Modèle posé, mais il dépasse ou se serre : agrandis la salle ou déplace les tables. « Annuler » revient en arrière.' : 'Modèle posé. Tu peux tout déplacer et modifier. « Annuler » revient en arrière.');
+  const type = $('mo-type').value, max = type === 'u' ? 3 * MAX_CH : 2000, voulu = Math.round(+$('mo-places').value) || invites().length || 40, n = borne(voulu, 1, max); $('mo-places').value = n; let x = { serre: 0, perdus: 0 }; changer(() => { x = modele(type, n); });
+  if (!pret || !peutEcrire()) return;
+  toast([voulu > max ? `Ce modèle va jusqu'à ${max} places.` : '', x.perdus ? `${pl(x.perdus, 'personne')} sans chaise : à replacer.` : '', x.serre ? 'Les tables dépassent ou se serrent : agrandis la salle ou déplace-les.' : '', 'Modèle posé, tu peux tout modifier. « Annuler » revient en arrière.'].filter(Boolean).join(' '));
 };
 const ch = (l) => l.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2"/>`).join('');
 const ICONES = [['t:ronde', 'Table ronde', '<circle cx="14" cy="14" r="6"/>' + ch([[14, 4], [14, 24], [4, 14], [24, 14], [7, 7], [21, 7], [7, 21], [21, 21]])], ['t:rect', 'Table longue', '<rect x="4" y="10" width="20" height="8" rx="1"/>' + ch([[8, 5], [14, 5], [20, 5], [8, 23], [14, 23], [20, 23]])], ['t:carree', 'Table carrée', '<rect x="9" y="9" width="10" height="10" rx="1"/>' + ch([[14, 4], [14, 24], [4, 14], [24, 14]])],
@@ -652,10 +660,11 @@ document.querySelector('aside').addEventListener('click', (e) => {
   else if (v) { const p = selInv && E.invites[selInv]; if (!p) return toast('Choisis d\'abord une personne, puis touche la table.'); if (versTable(p, E.objets[v.dataset.vers])) { selInv = null; rendre(); } }
 });
 function basculer(id) { if (lot.has(id)) lot.delete(id); else lot.add(id); rendre(); }
-function versLot(id) {   // place les personnes choisies sur les chaises libres, dans l'ordre où elles ont été touchées
-  const t = E.objets[id], g = [...lot].map((i) => E.invites[i]).filter(Boolean); if (!t || !g.length) return; let n = 0;
-  changer(() => { for (const p of g) { p.t = null; p.s = 0; } const l = libres(t); g.forEach((p, i) => { if (i < l.length) { p.t = t.id; p.s = l[i]; n++; } }); });
-  if (peutEcrire()) { lot.clear(); toast(n < g.length ? `${pl(n, 'personne')} à ${t.nom}. ${g.length - n} sans place : à placer ailleurs.` : `${pl(n, 'personne')} à ${t.nom}.`); } rendre();
+function versLot(id) {   // seules les personnes qui ont une chaise bougent ; les autres gardent leur place et restent choisies
+  const t = E.objets[id], g = [...lot].map((i) => E.invites[i]).filter(Boolean); if (!t || !g.length) return; if (!peutEcrire()) return changer(() => {});
+  const deja = g.filter((p) => p.t === t.id && estPlace(p)), l = libres(t), vont = g.filter((p) => !deja.includes(p)).slice(0, l.length), n = deja.length + vont.length;
+  changer(() => vont.forEach((p, i) => { p.t = t.id; p.s = l[i]; })); for (const p of [...deja, ...vont]) lot.delete(p.id);
+  toast(lot.size ? `${pl(n, 'personne')} à ${t.nom}. ${pl(lot.size, 'personne')} n'${lot.size > 1 ? 'ont' : 'a'} pas bougé, faute de place : choisis une autre table.` : `${pl(n, 'personne')} à ${t.nom}.`); rendre();
 }
 $('i-multi').onclick = () => { multi = !multi; lot.clear(); selInv = null; if (sim) { sim = null; simOuvert = false; } rendre(); };
 $('l-fin').onclick = () => { multi = false; lot.clear(); rendre(); };
