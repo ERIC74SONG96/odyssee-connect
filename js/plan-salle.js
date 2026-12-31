@@ -914,7 +914,7 @@ async function envoyer() {
   const p = photo(), t = JSON.stringify(p); if (t === envoye) { sale = false; etat('Enregistré'); return; }
   enCours = true; let suite = 0;
   try {
-    const r = await D.enregistrerPlanSalle(EV, p, version);
+    const r = await D.enregistrerPlanSalle(EV, p, version); if (r.conflit) await connaitre(r.plan);
     if (!r.conflit) { version = r.version; envoye = t; sale = JSON.stringify(versPlan(E)) !== t; if (sale) { garder(); suite = 300; } else etat('Enregistré'); }
     else if (drag) suite = 700;   // un élément est tenu : on reprend quand il est posé
     else {
@@ -931,6 +931,13 @@ async function lireListe() {
   const l = []; let total = 1; while (l.length < total) { const r = await D.orgInscrits(EV, null, l.length); total = r.total; if (!r.lignes || !r.lignes.length) break; l.push(...r.lignes); }
   return l.filter((x) => x.statut !== 'annule').sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 }
+/* Le plan reçu place une inscription que cet appareil ne connaît pas encore (table donnée au scan) : on relit la liste
+ * avant de le reprendre, sinon sa place disparaîtrait au prochain enregistrement. */
+const inconnues = new Map();   // référence absente de la liste → heure du dernier essai (relu au plus une fois par minute)
+async function connaitre(plan) {
+  const l = [...new Set(Object.keys((plan && plan.places) || {}).filter((i) => i.includes('/')).map((i) => i.split('/')[0]))].filter((r) => Date.now() - (inconnues.get(r) || 0) > 60000 && !liste.some((x) => x.reference === r));
+  if (!l.length) return; const neuve = await lireListe(); liste = neuve; for (const r of l) if (!neuve.some((x) => x.reference === r)) inconnues.set(r, Date.now());
+}
 async function actualiser(dire) {
   const l = await lireListe(); if (drag) return; const av = new Set(liste.map((x) => x.reference)); liste = l; sim = null; simOuvert = false; E = depuisPlan(versPlan(E)); rendre();
   if (dire) { const n = l.filter((x) => !av.has(x.reference)).length; toast(n ? `${pl(n, 'nouvelle inscription')}.` : 'La liste est à jour.'); }
@@ -943,7 +950,7 @@ async function suivre() {   // toutes les 10 secondes, page visible : entrées s
       for (const a of r.arrivees || []) { const l = liste.find((x) => x.reference === a.reference); if (l && !l.arrivee_le) { l.arrivee_le = a.arrivee_le; neuf = true; for (const p of Object.values(E.invites)) if (p.ref === a.reference) p.a = true; } }
       const c = r.compteurs || {}, som = (f) => liste.filter(f).reduce((n, x) => n + (x.personnes || 1), 0), sg = `${c.inscrits}/${c.presents}`;
       if ((c.inscrits !== som(() => true) || c.presents !== som((x) => x.arrivee_le)) && sg !== ecart) { ecart = sg; await actualiser(false); } else if (neuf) rendre();
-      if (!sale && !enCours) { const q2 = await D.planSalle(EV); if (!sale && !enCours && !drag && q2.version > version) { version = q2.version; E = depuisPlan(q2.plan); envoye = JSON.stringify(versPlan(E)); passe = []; futur = []; rendre(); } }
+      if (!sale && !enCours) { const q2 = await D.planSalle(EV); if (q2.version > version) await connaitre(q2.plan); if (!sale && !enCours && !drag && q2.version > version) { version = q2.version; E = depuisPlan(q2.plan); envoye = JSON.stringify(versPlan(E)); passe = []; futur = []; rendre(); } }
     } catch { /* prochain passage */ }
   }
   setTimeout(suivre, 10000);

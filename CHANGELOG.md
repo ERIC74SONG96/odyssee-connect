@@ -6,6 +6,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Accueil : table de l'invité au moment du scan (31/12, odc-v119, aucune migration)
+- Après un billet accepté ou déjà entré, l'écran affiche en grand la table et les chaises de la personne ou de la famille.
+- Sans table (inscription sur place, par exemple) : « Donner une table au hasard » ou choisir la table. Le hasard garde un groupe ensemble et évite les tables réservées ou VIP. Réglage pour le faire sans demander.
+- Visible avec un compte responsable ou administrateur ; un compte « scanner » garde l'écran habituel. L'entrée n'attend jamais le plan.
+- Plan de salle : une table donnée au scan n'est jamais perdue quand le plan est ouvert sur un autre appareil.
+
 ### Plan de salle : autres salles à côté (31/12, odc-v118, aucune migration)
 - « Autre salle » : une annexe, une terrasse ou une salle des enfants posée hors du grand plan. On la glisse, on la renomme, on choisit sa taille ; ses tables et ses éléments la suivent. Les salles ne se recouvrent jamais.
 - Ses tables sont dans les mêmes listes, le même jour J et le même PDF. Les modèles et les ajouts vont dans la salle choisie.

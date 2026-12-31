@@ -16,7 +16,7 @@
   var surProd = HOTES_PUBLICS.indexOf(location.hostname) !== -1;
   var demo = !!(c && c.demo === true && !c.supabaseUrl) && !surProd;
   var FICHIERS = ['js/vendor/qrcode.min.js', 'js/data.js', 'js/parcours.js', 'js/espaces.js', 'js/organisateur.js', 'js/admin.js', 'js/course.js', 'js/cartes.js', 'js/communaute.js', 'js/fil.js',
-    'js/motdepasse.js', 'js/creation.js', 'js/rejoindre.js', 'js/cadre.js', 'js/app.js'];
+    'js/motdepasse.js', 'js/creation.js', 'js/rejoindre.js', 'js/cadre.js', 'js/placement.js', 'js/app.js'];
 
   // Le texte de panne n'est écrit dans la page qu'en cas de vraie panne : un robot qui lit la page
   // sans l'exécuter (moteur de recherche, outil d'analyse) ne doit pas croire que le site est hors service.
