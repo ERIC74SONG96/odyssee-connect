@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Plan de salle · Odyssée Event-Connect</title>
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="stylesheet" href="css/polices.css">
+<link rel="stylesheet" href="css/plan-salle.css">
+</head>
+<body>
+<header>
+  <a id="retour" href="./">Retour</a><div><h1>Plan de salle</h1><p id="ev-titre"></p></div>
+  <div class="modes" role="group" aria-label="Mode">
+    <button id="m-salle" aria-pressed="true">Dessiner</button><button id="m-invites" aria-pressed="false">Placer</button><button id="m-jour" aria-pressed="false">Jour J</button><button id="m-export" aria-pressed="false">Exporter</button>
+  </div>
+  <div class="outils"><span id="etat" role="status">Chargement…</span><button id="annuler" disabled>Annuler</button><button id="refaire" disabled>Refaire</button></div>
+</header>
+<div class="bilan" id="bilan" aria-live="polite"></div>
+
+<main>
+  <nav id="barre" aria-label="Ajouter au plan"></nav>
+  <div class="plan">
+    <div id="defile"><svg id="sol" role="img" aria-label="Plan de la salle vu de dessus"></svg></div>
+    <div id="vide" hidden><b>La salle est vide</b><span>Touche un élément de la barre d'outils, ou ajoute plusieurs tables à la fois.</span></div>
+    <div id="consigne" role="status" hidden><span></span><button id="lacher">Terminer</button></div>
+    <div id="flot" hidden></div><svg id="mini" role="img" aria-label="Partie visible du plan" hidden></svg>
+    <div class="pied"><div class="cles"><span><i style="background:#0f6b43"></i>Complète</span><span><i style="background:#f2a024"></i>Places libres</span><span><i style="background:#2563c9"></i>Réservée</span></div><div class="zoom"><button id="z-grille" aria-pressed="true">Grille</button><button id="z-3d" aria-pressed="false">Vue 3D</button><button id="z-tour" hidden>Tourner</button><button id="z-moins" aria-label="Réduire">−</button><button id="z-tout">Tout voir</button><button id="z-plus" aria-label="Agrandir">+</button></div></div>
+  </div>
+  <aside>
+    <section id="deplacer" hidden><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><h2 id="d-nom"></h2><p class="note" id="d-ou"></p></div><button id="d-non">Fermer</button></div>
+      <b id="d-titre">Déplacer vers</b><div id="d-tables"></div>
+      <div class="deux"><button id="d-arrive">Arrivé</button><button id="i-retirer">Enlever de la table</button></div>
+      <details><summary>Catégorie, message</summary><div style="display:grid;gap:8px;padding-top:8px"><label>Catégorie<input id="d-cat" list="cats" maxlength="30" autocomplete="off"></label>
+        <button id="d-message">Copier son message (table et chaise)</button><button id="i-suppr">Supprimer du plan</button></div></details></section><datalist id="cats"></datalist>
+    <section id="lot" hidden><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 id="l-titre"></h2><button id="l-fin">Terminer</button></div><div id="l-tables"></div><button id="l-enlever">Enlever de leur table</button></section>
+    <div id="p-salle" style="display:grid;gap:22px">
+      <section id="selection" hidden></section>
+      <section><h2>Ajouter plusieurs tables</h2>
+        <div class="trois"><label>Tables<input id="g-tables" type="number" min="1" max="60" value="5" inputmode="numeric"></label><label>Chaises<input id="g-chaises" type="number" min="1" max="60" value="8" inputmode="numeric"></label>
+        <label>Forme<select id="g-forme"><option value="ronde">Ronde</option><option value="rect">Longue</option><option value="carree">Carrée</option><option value="haute">Haute</option><option value="rangee">Rangée</option></select></label></div>
+        <button class="fort" id="g-ajouter">Ajouter les tables</button></section>
+      <section><h2>Partir d'un modèle</h2><div class="deux"><label>Disposition<select id="mo-type"><option value="ronde">Banquet, tables rondes</option><option value="rect">Banquet, tables longues</option><option value="theatre">Conférence, rangées</option><option value="classe">Classe</option><option value="u">En U</option><option value="tablee">Grande tablée</option><option value="haute">Cocktail</option></select></label><label>Places<input id="mo-places" type="number" min="1" max="2000" inputmode="numeric"></label></div>
+        <button id="mo-creer">Poser ce modèle</button><p class="note">Remplace les tables du plan. La scène, les murs et le reste sont gardés.</p></section>
+      <section><h2>Taille de la salle</h2><div class="deux"><label>Longueur (m)<input id="s-l" type="number" min="2" max="200" step="0.1" inputmode="decimal"></label><label>Largeur (m)<input id="s-h" type="number" min="2" max="200" step="0.1" inputmode="decimal"></label></div><button id="s-reprendre">Reprendre un plan existant</button></section>
+    </div>
+    <div id="p-invites" style="display:grid;gap:22px" hidden>
+      <section id="simuler" hidden><h2>Simuler le placement</h2>
+        <label class="ligne"><input type="checkbox" id="c-tout"> Replacer aussi ceux qui ont déjà une table</label>
+        <label class="ligne"><input type="checkbox" id="c-famille" checked> Garder les familles ensemble</label>
+        <label class="ligne"><input type="checkbox" id="c-equilibre" checked> Répartir sur toutes les tables</label>
+        <label class="ligne"><input type="checkbox" id="c-cat"> Regrouper par catégorie</label>
+        <label class="ligne"><input type="checkbox" id="c-hasard"> Mélanger au hasard</label>
+        <p id="c-bilan" role="status" style="font-weight:500"></p>
+        <div class="deux"><button class="fort" id="c-ok">Appliquer</button><button id="c-non">Annuler</button></div></section>
+      <section><div class="deux"><button id="i-actualiser">Actualiser la liste</button><button class="fort" id="i-auto">Placer tout le monde</button></div><div class="deux"><button id="i-simuler">Simuler avec des critères</button><button id="i-multi" aria-pressed="false">Choisir plusieurs personnes</button></div>
+        <label class="ligne"><input type="checkbox" id="i-famille" checked> Garder les familles ensemble</label>
+        <form id="i-ajout" style="display:flex;gap:8px"><input id="i-nom" aria-label="Nom d'un invité à ajouter" placeholder="Ajouter une personne sans billet" autocomplete="off" maxlength="80"><button>Ajouter</button></form>
+        <input id="i-q" type="search" aria-label="Chercher un invité" placeholder="Chercher un invité" autocomplete="off">
+      </section>
+      <section data-bac><div class="filtres" role="group" aria-label="Afficher" id="i-filtres"></div><div id="i-liste"></div></section>
+      <section id="i-cats" hidden><label class="ligne"><input type="checkbox" id="v-cats"> Couleurs par catégorie</label><div class="barres"></div></section>
+      <section><button id="i-vider">Vider les tables</button></section>
+    </div>
+    <div id="p-jour" style="display:grid;gap:22px" hidden>
+      <section><h2 id="j-titre"></h2><div class="barre"><i id="j-jauge"></i></div>
+        <p class="note">Les billets scannés à l'entrée apparaissent ici tout seuls. « Arrivé » fait entrer toute l'inscription, comme « Faire entrer » dans la liste des inscrits.</p>
+        <input id="j-q" type="search" aria-label="Chercher un invité" placeholder="Chercher un invité" autocomplete="off"></section>
+      <section><h2>Tables</h2><div class="etats" id="j-etats"></div></section>
+      <section><div class="filtres" role="group" aria-label="Afficher" id="j-filtres"></div><div id="j-liste"></div></section>
+      <section id="j-cats" hidden><h2>Arrivées par catégorie</h2><div class="barres"></div></section>
+    </div>
+    <div id="p-export" style="display:grid;gap:22px" hidden>
+      <section><h2>Feuille à imprimer</h2><label>Titre<input id="e-titre" maxlength="60"></label>
+        <label class="ligne"><input type="checkbox" id="e-public"> Version publique, à afficher à l'entrée : sans noms ni chiffres</label>
+        <label class="ligne"><input type="checkbox" id="e-noms" checked> Noms des invités</label>
+        <label class="ligne"><input type="checkbox" id="e-nums"> Numéros des chaises</label>
+        <label class="ligne"><input type="checkbox" id="e-leg" checked> Légende et échelle</label>
+        <label class="ligne"><input type="checkbox" id="e-arr"> Arrivées</label>
+        <label>Format<select id="e-format"><option value="A4">A4</option><option value="A3">A3</option></select></label></section>
+      <section id="e-fichiers"><button class="fort" id="x-pdf">PDF : plan et liste par table</button><div class="deux"><button id="x-image">Image du plan</button><button id="x-csv">Liste Excel (CSV)</button></div></section>
+      <section><h2>À envoyer</h2><button id="x-plan">Copier le plan (sans les noms)</button><button id="x-copier">Copier la liste par table</button><button id="x-traiteur">Copier le message pour le traiteur</button><p class="note">Le message du traiteur donne des nombres, sans aucun nom.</p></section>
+    </div>
+  </aside>
+</main>
+<dialog id="d-import"><form method="dialog">
+  <h2>Reprendre un plan existant</h2>
+  <p class="note">Colle ici un plan copié avec « Copier le plan ». La salle, les tables et les éléments actuels seront remplacés ; « Annuler » revient en arrière.</p>
+  <label>Plan copié<textarea id="d-texte" rows="6"></textarea></label>
+  <p id="d-erreur" role="alert" style="color:var(--rouge)" hidden></p>
+  <div class="deux"><button type="button" id="d-fermer">Fermer</button><button type="button" class="fort" id="d-ok">Reprendre ce plan</button></div>
+</form></dialog>
+<div id="refus" hidden><p></p><a href="./">Retour à l'application</a></div>
+<div id="fantome" hidden></div><div id="toast" role="status" hidden></div>
+
+<noscript>Activez JavaScript pour utiliser le plan de salle.</noscript>
+<script src="js/config.js" defer></script>
+<script src="js/vendor/supabase/supabase.min.js" defer></script>
+<script src="js/data.js" defer></script>
+<script src="js/plan-salle.js" defer></script>
+</body>
+</html>
