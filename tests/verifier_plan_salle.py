@@ -195,6 +195,34 @@ with sync_playwright() as p:
         g.click("#x-listes")
     verifier("PDF des listes", t.value.suggested_filename == "listes-par-table.pdf")
 
+    # Autre salle, hors du grand plan
+    g.click("#m-salle"); g.click("#z-tout"); av = lieu(); obj = lambda: plan()["plan"]["objets"]; W, H = plan()["plan"]["salle"]["w"], plan()["plan"]["salle"]["h"]; av_t = {k: (v["x"], v["y"]) for k, v in obj().items() if v["k"] == "table"}
+    g.click("[data-el=salle]"); g.fill("#o-nom", "Terrasse"); g.press("#o-nom", "Tab"); g.fill("#g-tables", "2"); g.fill("#g-chaises", "4"); g.click("#g-ajouter"); g.click("[data-el='6']"); g.wait_for_timeout(1200)
+    es = next(k for k in obj() if k.startswith("espace")); dans = lambda o, e: abs(o["x"] - e["x"]) <= e["w"] / 2 and abs(o["y"] - e["y"]) <= e["h"] / 2; hors = lambda e: e["x"] - e["w"] / 2 >= W or e["x"] + e["w"] / 2 <= 0 or e["y"] - e["h"] / 2 >= H or e["y"] + e["h"] / 2 <= 0
+    neufs = [k for k in obj() if obj()[k]["k"] == "table" and k not in av_t]; issue = next(k for k, v in obj().items() if v.get("e"))
+    verifier("autre salle : hors du grand plan, ajouts dedans", obj()[es]["nom"] == "Terrasse" and hors(obj()[es]) and len(neufs) == 2 and all(dans(obj()[k], obj()[es]) for k in neufs + [issue]), obj()[es])
+    verifier("autre salle : rien ne bouge dans la grande", all((obj()[k]["x"], obj()[k]["y"]) == v for k, v in av_t.items()) and lieu() == av)
+
+    def tirer(sel, dx, dy, coin=False):
+        b = g.locator(sel).first.bounding_box(); x, y = (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2) if coin else (b["x"] + 6, b["y"] + b["height"] - 6); g.mouse.move(x, y); g.mouse.down(); g.mouse.move(x + dx, y + dy, steps=8); g.mouse.up(); g.wait_for_timeout(1100)
+    sol = f"#sol g[data-obj='{es}'] rect"; g.keyboard.press("Escape"); a0 = obj(); tirer(sol, -40, 60); a1 = obj(); d = (a1[es]["x"] - a0[es]["x"], a1[es]["y"] - a0[es]["y"])
+    verifier("autre salle : glissée, son contenu la suit", d != (0, 0) and all((a1[k]["x"] - a0[k]["x"], a1[k]["y"] - a0[k]["y"]) == d for k in neufs + [issue]) and hors(a1[es]), [d, a1[es]])
+    g.keyboard.press("Escape"); tirer(sol, -260, -40); a2 = obj(); verifier("autre salle : jamais sur la grande", hors(a2[es]) and all(dans(a2[k], a2[es]) for k in neufs + [issue]), a2[es])
+    g.keyboard.press("Escape"); g.locator(sol).first.click(position={"x": 5, "y": 5}, force=True); tirer("#sol [data-coin]", -400, -400, True); a3 = obj()
+    verifier("autre salle : rétrécie, contenu gardé dedans", a3[es]["w"] == 200 and a3[es]["h"] == 200 and all(dans(a3[k], a3[es]) for k in neufs), a3[es]); g.click("#annuler"); g.wait_for_timeout(1100)
+    g.fill("#s-l", "60"); g.press("#s-l", "Tab"); g.wait_for_timeout(1100); a4 = obj(); W = 6000
+    verifier("grande salle agrandie : l'autre salle s'écarte avec son contenu", hors(a4[es]) and all(dans(a4[k], a4[es]) for k in neufs), a4[es]); g.click("#annuler"); g.wait_for_timeout(1100); W = plan()["plan"]["salle"]["w"]
+    g.click("#z-tout"); g.locator(f"#sol g[data-obj='{neufs[0]}']:not([data-chaise]) text").first.click(); g.keyboard.press("Escape"); r = g.locator("#sol > rect").first.bounding_box(); b = g.locator(f"#sol g[data-obj='{neufs[0]}']:not([data-chaise])").first.bounding_box(); x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    g.mouse.move(x, y); g.mouse.down(); g.mouse.move(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2, steps=10); g.mouse.up(); g.wait_for_timeout(1100); t = obj()[neufs[0]]
+    verifier("table passée d'une salle à l'autre", 0 <= t["x"] <= W and 0 <= t["y"] <= H and abs(t["x"] - W / 2) < 40, t); g.click("#annuler"); g.wait_for_timeout(1100)
+    qui = next(iter(lieu())); g.click("#m-listes"); glisser(nom(qui), f"#ls-tables [data-lt='{neufs[0]}'] .lt-tete"); verifier("invité placé dans l'autre salle", lieu()[qui][0] == neufs[0], lieu())
+    g.click("#m-salle"); g.locator(sol).first.click(position={"x": 5, "y": 5}, force=True); g.select_option("#mo-type", "rect"); g.fill("#mo-places", "8"); g.click("#mo-creer"); g.wait_for_timeout(1100); a5 = obj(); la = [k for k, v in a5.items() if v["k"] == "table" and dans(v, a5[es])]
+    verifier("modèle posé dans l'autre salle seulement", len(la) == 1 and all(k in a5 for k in av_t) and lieu()[qui][0] == la[0], [la, lieu()])
+    g.click("#z-3d"); g.wait_for_timeout(300); verifier("autre salle en 3D", "Terrasse" in g.inner_html("#sol") and "NaN" not in g.inner_html("#sol")); g.click("#z-3d")
+    g.reload(); g.wait_for_timeout(1500); verifier("autre salle retrouvée après rechargement", obj()[es] == a5[es] and g.locator(sol).count() > 0, obj().get(es))
+    g.click("#m-export"); verifier("autre salle sur la feuille imprimée", "Terrasse" in g.inner_html("#sol")); g.click("#m-salle"); g.locator(sol).first.click(position={"x": 5, "y": 5}, force=True); g.click("#selection [data-sel=suppr]"); g.wait_for_timeout(1100); a6 = obj()
+    verifier("autre salle supprimée : ses tables et ses invités restent", es not in a6 and la[0] in a6 and 0 <= a6[la[0]]["x"] <= W and lieu()[qui][0] == la[0], a6.get(la[0]))
+
     # Plan abîmé ou piégé dans la base : nettoyé avant affichage
     g.evaluate("""(ev) => { const d = {}; d[ev] = { version: 50, plan: { salle: { w: '"><script>', h: null }, objets: { t1: { k: 'table', n: '9e9', x: '"/><image href=x onerror=window.PIEGE=1>', y: 5, f: 'zz', nom: '<b>T</b>' }, 'a"b': { k: 'zone' }, z: 5, m: { k: 'autre' } }, places: { 'PAR-AAAA01/0': ['t1', 0], 'PAR-AAAA01/1': ['t1', 0], 'X/0': ['t1', 1] }, ajouts: null, cats: 4 } }; localStorage.setItem('odc_demo_plans', JSON.stringify(d)); }""", ev)
     g.close(); g = ouvrir("plan-salle.html#" + ev)
