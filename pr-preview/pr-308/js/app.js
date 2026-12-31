@@ -1021,15 +1021,16 @@
     arreterScan();
     const ev = S.evContext; if (!ev) return;
     S.ptTable = null; majTable(); clearTimeout(S.ptRelance);
-    // Un scan plus récent a pris l'écran : sa réponse et sa table restent affichées. Un refus de l'ancien est tout de même signalé.
+    // Un scan plus récent a pris l'écran : sa réponse et sa table restent affichées. Le résultat de l'ancien est signalé par un message.
     const numero = ++numeroScan; let dernier = null; const depasse = () => numero !== numeroScan;
     try {
       const r = await D.pointerBillet(String(texte || ''), ev.id, tel4);
       if (S.ptEv !== ev.id) return;   // on a changé d'événement pendant la vérification
-      if (depasse()) { if (r.resultat !== 'accepte') toast(`Billet précédent : ${(RES_PT[r.resultat] || RES_PT.invalide)[1]}${r.prenom ? ' · ' + r.prenom + ' ' + (r.initiale || '') + '.' : ''}`); return; }
+      if (depasse()) { toast(`Billet précédent : ${(RES_PT[r.resultat] || RES_PT.invalide)[1]}${r.prenom ? ' · ' + r.prenom + ' ' + (r.initiale || '') + '.' : ''}`); return; }
       dernier = r; S.ptDernier = r; const zr = document.getElementById('pt-res'); if (zr) zr.innerHTML = resultatPointage(); montrerTable(ev, r);
       if (navigator.vibrate) { try { navigator.vibrate(r.resultat === 'accepte' ? 150 : [90, 60, 90, 60, 250]); } catch (e) { /* sans vibreur */ } }
-      try { const res = await D.pointageResume(ev.id); if (S.ptEv === ev.id) S.ptResume = res; } catch (e) { /* compteurs plus tard */ }
+      // Compteurs demandés à part : une réponse lente ne retarde ni le résultat, ni la table, ni la caméra.
+      D.pointageResume(ev.id).then((res) => { if (S.ptEv !== ev.id || depasse()) return; S.ptResume = res; const zc = document.getElementById('pt-compteurs'); if (zc) zc.innerHTML = compteursPointage(); }).catch(() => { /* compteurs au prochain scan */ });
     } catch (e) {
       if (S.ptEv !== ev.id) return;   // erreur tardive d'un autre événement : rien à afficher ici
       const code = String(texte || '').trim();
