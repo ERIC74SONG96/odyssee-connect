@@ -78,8 +78,22 @@ with sync_playwright() as p:
     c = ouvrir("plan-salle.html#" + ev); c.click("#m-salle"); c.locator("#barre >> text=Scène").click(); c.wait_for_timeout(1300); apres = plan()
     verifier("second appareil : version suivante", apres["version"] == v + 1, apres["version"]); c.close()
     g.click("#m-salle"); g.fill("#s-l", "20"); g.press("#s-l", "Tab"); g.wait_for_timeout(1500)
-    fin = plan()
-    verifier("aucun travail écrasé en silence", any(x.get("nom") == "Scène" for x in fin["plan"]["objets"].values()), [x.get("nom") for x in fin["plan"]["objets"].values()])
+    fin = plan(); noms = [x.get("nom") for x in fin["plan"]["objets"].values()]
+    verifier("conflit : les deux changements sont gardés", "Scène" in noms and fin["plan"]["salle"]["w"] == 2000 and len(fin["plan"]["places"]) == 5, fin)
+
+    # Réponse perdue ou réseau coupé : la copie locale repart du point commun et rien ne disparaît
+    PERDU = """([ev, avance]) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')), base = JSON.parse(JSON.stringify(l[ev].plan)), moi = JSON.parse(JSON.stringify(base));
+      moi.objets.zz1 = { id: 'zz1', k: 'zone', nom: 'Buffet', x: 300, y: 300, w: 200, h: 90, o: 90 }; const v = l[ev].version;
+      if (avance === 'recu') l[ev] = { version: v + 1, plan: moi };
+      if (avance === 'autre') { const eux = JSON.parse(JSON.stringify(base)); eux.objets.zz2 = { id: 'zz2', k: 'zone', nom: 'Vestiaire', x: 600, y: 300, w: 200, h: 90, o: 91 }; l[ev] = { version: v + 1, plan: eux }; }
+      localStorage.setItem('odc_demo_plans', JSON.stringify(l)); localStorage.setItem('odc_plan_salle_' + ev, JSON.stringify({ version: v, base, plan: moi })); }"""
+    noms = lambda: [x.get("nom") for x in plan()["plan"]["objets"].values()]
+    g.goto("about:blank"); g.goto(URL + "robots.txt"); g.evaluate(PERDU, [ev, "recu"]); v = plan()["version"]
+    g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(2200)
+    verifier("réponse perdue : plan intact, rien en double", noms().count("Buffet") == 1 and "Scène" in noms() and plan()["version"] == v and g.evaluate("(ev) => localStorage.getItem('odc_plan_salle_' + ev)", ev) is None, noms())
+    g.goto(URL + "robots.txt"); g.evaluate("(ev) => { const l = JSON.parse(localStorage.getItem('odc_demo_plans')); delete l[ev].plan.objets.zz1; localStorage.setItem('odc_demo_plans', JSON.stringify(l)); }", ev); g.evaluate(PERDU, [ev, "autre"])
+    g.goto(URL + "plan-salle.html#" + ev); g.wait_for_timeout(2200)
+    verifier("retour du réseau après un autre appareil : tout est réuni", {"Buffet", "Vestiaire", "Scène"} <= set(noms()) and len(plan()["plan"]["places"]) == 5, noms())
 
     # Plan abîmé ou piégé dans la base : nettoyé avant affichage
     g.evaluate("""(ev) => { const d = {}; d[ev] = { version: 50, plan: { salle: { w: '"><script>', h: null }, objets: { t1: { k: 'table', n: '9e9', x: '"/><image href=x onerror=window.PIEGE=1>', y: 5, f: 'zz', nom: '<b>T</b>' }, 'a"b': { k: 'zone' }, z: 5, m: { k: 'autre' } }, places: { 'PAR-AAAA01/0': ['t1', 0], 'PAR-AAAA01/1': ['t1', 0], 'X/0': ['t1', 1] }, ajouts: null, cats: 4 } }; localStorage.setItem('odc_demo_plans', JSON.stringify(d)); }""", ev)

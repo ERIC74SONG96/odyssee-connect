@@ -11,7 +11,7 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 - Placement automatique et simulation : familles ensemble, tables équilibrées, regroupement par catégorie. Tables VIP, réservées ou accessibles.
 - Jour J : les billets scannés à l'entrée apparaissent tout seuls sur le plan ; « Arrivé » fait entrer l'inscription.
 - Export : PDF, image, liste CSV, version publique sans noms.
-- Page séparée (`plan-salle.html`) : aucun changement pour les billets, le scan et les inscriptions. Le plan enregistre des références, jamais les noms ni les coordonnées des inscrits. Deux appareils ne peuvent pas écraser le travail l'un de l'autre.
+- Page séparée (`plan-salle.html`) : aucun changement pour les billets, le scan et les inscriptions. Le plan enregistre des références, jamais les noms ni les coordonnées des inscrits. Deux appareils qui modifient le plan en même temps : les changements sont réunis. Réseau coupé : le travail reste sur l'appareil et repart au retour.
 
 ### Activer ou désactiver un événement (29/12, odc-v114, aucune migration)
 - Équipe : bouton « Activer » ou « Désactiver l'événement » sur chaque événement (Espace organisateurs → Tous les événements), avec confirmation. Raccourci dans Profil → Paramètres.
