@@ -387,7 +387,9 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
   }
   function majResultats(o) { const z = document.getElementById('org-resultats'); if (z) z.innerHTML = resultats(o); }
   function saisie(t) {
-    const o = S.org; if (!o || t.dataset.org !== 'q') return false;
+    const o = S.org; if (!o) return false;
+    if (t.dataset.org === 'invite') { if (o.invite) o.invite[t.name] = t.type === 'checkbox' ? t.checked : t.value; if (t.name === 'present') rendre(false); return true; }   // gardé si l'écran se redessine
+    if (t.dataset.org !== 'q') return false;
     o.q = t.value.slice(0, 80);
     if (listeEntiere(o)) majResultats(o);
     return true;
@@ -398,7 +400,33 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
         <button class="btn" type="submit">Chercher</button>
       </form>`;
     if (!o.inscrits && !o.chargeInscrits) { o.chargeInscrits = true; charger(o, 'inscrits').finally(() => { o.chargeInscrits = false; }); }
-    return `${recherche}<div id="org-resultats" class="pile">${resultats(o)}</div>`;
+    return `${peutEcrire() && D.orgAjouterInvite ? (o.invite && !o.invite.ref ? formInvite(o) : '<button class="btn contour" type="button" data-action="org-invite-ouvrir">Ajouter un invité</button>') : ''}${recherche}<div id="org-resultats" class="pile">${resultats(o)}</div>`;
+  }
+  // ---------- Ajouter un invité (063) ----------
+  // Personne venue sans inscription : le prénom suffit. Les champs saisis restent dans o.invite, même si l'écran se redessine.
+  const local = (d) => { const x = new Date(d); return isNaN(x) ? '' : new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+  function nouvelInvite(o) {
+    const ev = S.evContext || {}, jour = local(Date.now()).slice(0, 10), fin = ev.date_fin || ev.date_debut || '';
+    // Événement passé : on propose l'heure de la dernière entrée, sinon le début ; en cours : maintenant ; à venir : pas encore là.
+    const derniere = ((o.inscrits && o.inscrits.lignes) || []).map((x) => x.arrivee_le).filter(Boolean).sort().pop();
+    return { cle: crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, (c) => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)),
+      prenom: '', nom: '', telephone: '', email: '', personnes: '1', categorie: '', present: !!ev.date_debut && ev.date_debut <= jour,
+      arrivee: fin && fin < jour ? local(derniere || `${ev.date_debut}T${String(ev.heure_debut || '12:00').slice(0, 5)}`) : '' };
+  }
+  function formInvite(o) {
+    const i = o.invite, champ = (n, t, plus) => `<label class="champ">${t}<input name="${n}" data-org="invite" value="${esc(i[n])}" autocomplete="off" ${plus}></label>`, cats = (!i.ref && S.evContext && S.evContext.categories) || [];
+    return `<form data-form="org-invite" class="carte pile" style="gap:10px" novalidate autocomplete="off">
+        <b>${i.ref ? 'Compléter les informations' : 'Ajouter un invité'}</b>
+        <span class="note" style="margin:0">Le prénom suffit. Laissez vide ce que vous ne savez pas, sans rien inventer : vous pourrez compléter plus tard.</span>
+        <div class="grille2">${champ('prenom', 'Prénom', 'required maxlength="80"')}${champ('nom', 'Nom <small>facultatif</small>', 'maxlength="80"')}</div>
+        <div class="grille2">${champ('telephone', 'Téléphone <small>facultatif</small>', 'type="tel" inputmode="tel" maxlength="20"')}${champ('email', 'E-mail <small>facultatif</small>', 'type="email" inputmode="email" maxlength="120"')}</div>
+        ${champ('personnes', 'Nombre de personnes', 'type="number" min="1" max="20" inputmode="numeric"')}
+        ${cats.length ? `<label class="champ">Catégorie <small>facultatif</small><select name="categorie" data-org="invite"><option value="">Sans catégorie</option>${cats.map((c) => `<option value="${esc(c.id)}"${i.categorie === c.id ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select></label>` : ''}
+        ${i.ref ? '' : `<label class="case"><input type="checkbox" name="present" data-org="invite"${i.present ? ' checked' : ''}> <span>Cette personne est présente (ou était là)</span></label>
+        ${i.present ? champ('arrivee', 'Heure d\'arrivée <small>vide = maintenant</small>', `type="datetime-local" max="${local(Date.now())}"`) : ''}`}
+        <p class="erreur" role="alert"></p>
+        <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">${i.ref ? 'Enregistrer' : 'Ajouter'}</button><button class="btn contour" type="button" data-action="org-invite-fermer">Fermer</button></span>
+      </form>`;
   }
   function resultats(o) {
     if (!o.inscrits) return '<p class="vide">Chargement…</p>';
@@ -429,8 +457,9 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
           </span>
           ${actions}
           ${p.activite ? `<span class="note">${esc(p.activite)}</span>` : ''}${p.categorie ? `<span class="note">Billet ${esc(p.categorie)}</span>` : ''}
-          <span class="note"><a href="tel:${esc(String(p.telephone || '').replace(/\s/g, ''))}">${esc(p.telephone)}</a>${p.email ? ` · <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''}</span>
-          <span class="note">${esc(p.reference)} · inscrit le ${esc(fmtDate(p.created_at, true))}</span>
+          <span class="note">${[p.telephone ? `<a href="tel:${esc(String(p.telephone).replace(/\s/g, ''))}">${esc(p.telephone)}</a>` : '', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''].filter(Boolean).join(' · ') || 'Ni téléphone ni e-mail'}</span>
+          ${p.ajoute && peutEcrire() && p.statut !== 'annule' ? (o.invite && o.invite.ref === p.reference ? formInvite(o) : `<button class="btn contour petit" type="button" style="align-self:flex-start" data-action="org-invite-completer" data-ref="${esc(p.reference)}">Compléter les informations</button>`) : ''}
+          <span class="note">${esc(p.reference)} · ${p.ajoute ? 'ajouté par l\'équipe' : 'inscrit'} le ${esc(fmtDate(p.created_at, true))}</span>
           ${peutEcrire() && p.statut !== 'annule' ? (o.confirme === p.reference
             ? `<span style="display:flex;gap:8px"><button class="btn r petit" type="button" data-action="org-annuler" data-ref="${esc(p.reference)}">Confirmer l'annulation</button><button class="btn contour petit" type="button" data-action="org-annuler-non">Garder</button></span>`
             : `<button class="lien-btn" type="button" data-action="org-annuler-demande" data-ref="${esc(p.reference)}">Annuler cette inscription</button>`) : ''}
@@ -463,7 +492,7 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       return `<span class="note">Un nouveau QR sera créé et l'ancien ne marchera plus.</span>
         <span style="display:flex;gap:8px"><button class="btn petit" type="button" data-action="org-renvoyer" data-ref="${esc(p.reference)}">Créer le nouveau billet</button><button class="btn contour petit" type="button" data-action="org-renvoyer-non">Garder</button></span>`;
     }
-    return `<button class="lien-btn" type="button" data-action="org-renvoyer-demande" data-ref="${esc(p.reference)}">Renvoyer le billet (QR perdu)</button>`;
+    return `<button class="lien-btn" type="button" data-action="org-renvoyer-demande" data-ref="${esc(p.reference)}">${p.ajoute ? 'Créer son billet (QR code)' : 'Renvoyer le billet (QR perdu)'}</button>`;
   }
 
   // ---------- Programme ----------
@@ -814,6 +843,13 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
         return true;
       }
       case 'org-annuler-demande': case 'org-supprimer-demande': o.confirme = b.dataset.ref || b.dataset.id; rendre(false); return true;
+      case 'org-invite-ouvrir': o.invite = nouvelInvite(o); rendre(false); document.querySelector('form[data-form="org-invite"] [name=prenom]')?.focus(); return true;
+      case 'org-invite-fermer': o.invite = null; rendre(false); return true;
+      case 'org-invite-completer': {
+        const x = ((o.inscrits && o.inscrits.lignes) || []).find((y) => y.reference === b.dataset.ref); if (!x) return true;
+        o.invite = { ref: x.reference, prenom: x.prenom || '', nom: x.nom || '', telephone: x.telephone || '', email: x.email || '', personnes: String(x.personnes || 1) };
+        rendre(false); document.querySelector('form[data-form="org-invite"] [name=nom]')?.focus(); return true;
+      }
       case 'org-annuler-non': o.confirme = null; rendre(false); return true;
       case 'org-annuler': act(() => D.orgAnnuler(o.evId, b.dataset.ref)); return true;
       case 'org-invit-fermer': o.invitLien = null; rendre(false); return true;
@@ -893,6 +929,17 @@ ${acts.length ? `<h2>Par activité</h2><table>${acts.map((a) => ligne(a.titre, `
       return true;
     }
     if (!o) return false;
+    if (type === 'org-invite') {
+      const i = o.invite; if (!i) return true;
+      const p = { prenom: String(v.prenom || '').trim(), nom: String(v.nom || '').trim(), telephone: String(v.telephone || '').trim(), email: String(v.email || '').trim(), personnes: v.personnes || 1 };
+      if (i.ref) { await D.orgCompleterInvite(o.evId, i.ref, p); toast('Informations enregistrées'); }
+      else {
+        const r = await D.orgAjouterInvite(o.evId, { ...p, cle: i.cle, categorie: v.categorie || null, present: v.present === 'on', arrivee_le: v.present === 'on' && v.arrivee ? new Date(v.arrivee).toISOString() : null });
+        toast(r.depasse ? `${p.prenom} est ajouté. Attention : il y a maintenant plus de personnes que de places.` : `${p.prenom} est ajouté${r.arrivee_le ? ' et compté parmi les présents' : ''}.`);
+      }
+      if (S.org !== o) return true;
+      o.invite = null; await charger(o, 'tout'); return true;
+    }
     if (type === 'org-recherche') {
       o.q = String(v.q || '').trim();
       // Liste entière : elle reste affichée et filtrée pendant que la base envoie les dernières inscriptions.

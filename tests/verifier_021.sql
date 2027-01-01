@@ -18,6 +18,8 @@ insert into public.membres_organisation (organisation_id, user_id, role)
 insert into public.evenements (id, rubrique, type, titre, publie, slug, organisation_id, date_debut, inscription) values
   ('00000000-0000-0000-0000-0000002e0b01', 'evenement', 'conference', 'Conférence autre org', true, 'conf-21-autre',
    '00000000-0000-0000-0000-00000021b000', current_date + 20, 'participation');
+-- L'événement semé par 022 est daté du 31/12/2026 : on le remet dans le futur, sinon ces tests échouent une fois la date passée.
+update public.evenements set date_debut = current_date + 5, date_fin = current_date + 5 where slug = 'cmci-nouvel-an-2027';
 
 -- ---------- 1. Seed : la soirée du CMCI est publique ------------------
 do $t$ declare v record; begin

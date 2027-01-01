@@ -218,7 +218,7 @@ with sync_playwright() as p:
     g.mouse.move(x, y); g.mouse.down(); g.mouse.move(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2, steps=10); g.mouse.up(); g.wait_for_timeout(1100); t = obj()[neufs[0]]
     verifier("table passée d'une salle à l'autre", 0 <= t["x"] <= W and 0 <= t["y"] <= H and abs(t["x"] - W / 2) < 40, t); g.click("#annuler"); g.wait_for_timeout(1100)
     qui = next(iter(lieu())); g.click("#m-listes"); glisser(nom(qui), f"#ls-tables [data-lt='{neufs[0]}'] .lt-tete"); verifier("invité placé dans l'autre salle", lieu()[qui][0] == neufs[0], lieu())
-    g.click("#m-salle"); g.locator(sol).first.click(position={"x": 5, "y": 5}, force=True); g.select_option("#mo-type", "rect"); g.fill("#mo-places", "8"); g.click("#mo-creer"); g.wait_for_timeout(1100); a5 = obj(); la = [k for k, v in a5.items() if v["k"] == "table" and dans(v, a5[es])]
+    g.click("#m-salle"); g.wait_for_timeout(400); g.locator(sol).first.click(position={"x": 5, "y": 5}, force=True); g.select_option("#mo-type", "rect"); g.fill("#mo-places", "8"); g.click("#mo-creer"); g.wait_for_timeout(1100); a5 = obj(); la = [k for k, v in a5.items() if v["k"] == "table" and dans(v, a5[es])]
     verifier("modèle posé dans l'autre salle seulement", len(la) == 1 and all(k in a5 for k in av_t) and lieu()[qui][0] == la[0], [la, lieu()])
     g.click("#z-3d"); g.wait_for_timeout(300); verifier("autre salle en 3D", "Terrasse" in g.inner_html("#sol") and "NaN" not in g.inner_html("#sol")); g.click("#z-3d")
     g.reload(); g.wait_for_timeout(1500); verifier("autre salle retrouvée après rechargement", obj()[es] == a5[es] and g.locator(sol).count() > 0, obj().get(es))

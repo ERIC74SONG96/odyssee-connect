@@ -6,6 +6,12 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Espace organisateur : ajouter un invité (01/01/2027, odc-v120, migration 063)
+- « Inscrits » → « Ajouter un invité » : personne venue sans inscription, le prénom suffit. Elle compte parmi les inscrits et, si elle était là, les présents ; l'heure d'arrivée peut être corrigée après l'événement.
+- « Compléter les informations » plus tard : nom, téléphone, e-mail, nombre de personnes. Seulement pour les personnes ajoutées par l'équipe.
+- Possible après la date limite et au-delà du nombre de places (un message le signale). Le formulaire public ne change pas. Aucun accord n'est inventé : le consentement reste non enregistré pour ces personnes.
+- Tests : dates dépassées depuis le 01/01/2027 (événement de démonstration et test 021) rendues glissantes.
+
 ### Accueil : table de l'invité au moment du scan (31/12, odc-v119, aucune migration)
 - Après un billet accepté ou déjà entré, l'écran affiche en grand la table et les chaises de la personne ou de la famille.
 - Sans table (inscription sur place, par exemple) : « Donner une table au hasard » ou choisir la table. Le hasard garde un groupe ensemble et évite les tables réservées ou VIP. Réglage pour le faire sans demander.
