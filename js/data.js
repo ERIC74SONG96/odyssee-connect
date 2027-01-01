@@ -327,6 +327,9 @@
       orgMarquerEntree: (evenement, ref, entree) => rpc('org_marquer_entree', { p_evenement: evenement, p_reference: ref, p_entree: !!entree }),
       orgBloquerBillet: (evenement, ref, bloque) => rpc('org_bloquer_billet', { p_evenement: evenement, p_reference: ref, p_bloque: !!bloque }),
       orgInscrits: (evenement, recherche, decalage) => rpc('org_inscrits', { p_evenement: evenement, p_recherche: recherche || null, p_limite: 1000, p_decalage: Math.max(0, decalage || 0) }),
+      // Invité ajouté par l'équipe (063) : le prénom suffit, le reste se complète ensuite.
+      orgAjouterInvite: (evenement, p) => rpc('org_ajouter_invite', { p_evenement: evenement, p }),
+      orgCompleterInvite: (evenement, ref, p) => rpc('org_completer_invite', { p_evenement: evenement, p_reference: ref, p }),
       orgAnnuler: (evenement, ref) => rpc('org_annuler_inscription', { p_evenement: evenement, p_reference: ref }),
       orgRenvoyerBillet: (evenement, ref) => rpc('org_renvoyer_billet', { p_evenement: evenement, p_reference: ref }),
       billetPublic: (ref, jeton) => rpc('billet_public', { p_reference: ref, p_jeton: jeton }),
@@ -409,10 +412,12 @@
   // qu'aucun accord n'est signé). Montre une « mini-app » avec plusieurs activités.
   // Premier organisateur réel sans site web (accord de l'organisateur, affiche officielle)
   function exempleCmci() {
+    // Démonstration seulement : une fois la vraie date passée, l'exemple reste à venir (formulaire et accueil visibles).
+    const vraie = '2026-12-31', jour = new Date().toISOString().slice(0, 10) > vraie ? new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10) : vraie;
     return { id: 'ev-cmci-2027', created_at: new Date().toISOString(), rubrique: 'evenement', type: 'soiree', titre: 'Soirée du Nouvel An 2027',
       resume: 'Louanges, adorations et actions de grâce, buffet offert, cadeaux et surprises. Entrée gratuite sur inscription.',
       description: "Au programme : louanges, adorations et actions de grâce ; buffet offert ; cadeaux, ambiance et surprises.\n\nDress code : bleu nuit, bleu ciel, blanc et or.\n\nEntrée gratuite. Inscrivez-vous (vous pouvez inscrire votre famille) : votre pass QR sera scanné à l'arrivée.\n\nContact : +32 466 14 31 24 / +32 485 07 94 39",
-      date_debut: '2026-12-31', date_fin: '2026-12-31', date_texte: 'Jeudi 31 décembre 2026 · à partir de 20 h', lieu: 'Neerwindenstraat 53, 3400 Landen', ville: 'Landen',
+      date_debut: jour, date_fin: jour, date_texte: 'Jeudi 31 décembre 2026 · à partir de 20 h', lieu: 'Neerwindenstraat 53, 3400 Landen', ville: 'Landen',
       inscription: 'participation', lien: null, places: null, publie: true, slug: 'cmci-nouvel-an-2027', couleur: null, couleur_accent: null, hero: null,
       organisation_id: 'org-cmci', modules: {}, cadre_phrase: 'JE SERAI LÀ !', cadre_contact: '+32 466 14 31 24 / +32 485 07 94 39', logo_url: 'images/logo-cmci.png' /* démo hors ligne ; en base : https://inscription.odyssee-env.com/images/logo-cmci.png (migration 035) */, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/cmci-nouvel-an-2027.jpg' };
   }
@@ -549,6 +554,13 @@
     function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* mémoire seule */ } }
     function plansDemo() { try { return JSON.parse(localStorage.getItem('odc_demo_plans')) || {}; } catch (e) { return {}; } }
     const attendre = (v) => new Promise((r) => setTimeout(() => r(v), 250));
+    const champsInvite = (p) => {   // mêmes règles que _invite_champs (063)
+      const t = (k) => String(p[k] || '').trim(), n = Number(p.personnes || 1); if (!t('prenom')) throw erreur('Indiquez au moins le prénom');
+      if (t('telephone') && !telValide(t('telephone'))) throw erreur('Numéro de téléphone invalide');
+      if (t('email') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t('email'))) throw erreur('Adresse e-mail invalide');
+      if (!(Number.isInteger(n) && n >= 1 && n <= 20)) throw erreur('Nombre de personnes invalide');
+      return { prenom: t('prenom'), nom: t('nom'), telephone: t('telephone'), email: t('email').toLowerCase() || null, personnes: n };
+    };
     const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
     function reference(prefixe, liste) {
       let r;
@@ -1187,7 +1199,22 @@
         const nomCat = (id) => { if (!id) return null; const c = cats.find((x) => x.id === id); return c ? c.nom : id; };
         const page = l.slice(Math.max(0, decalage || 0), Math.max(0, decalage || 0) + (window.ODC_PAGE_DEMO || 1000));
         return attendre({ total: l.length, lignes: page.map((p) => ({ reference: p.reference, created_at: p.created_at, prenom: p.prenom, nom: p.nom, telephone: p.telephone,
-          email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null, bloque: !!p.bloque, categorie: nomCat(p.categorie) })) });
+          email: p.email, personnes: p.personnes, statut: p.statut, activite: titre(p.activite_id), arrivee_le: p.arrivee_le || null, bloque: !!p.bloque, categorie: nomCat(p.categorie), ajoute: !!p.ajout_equipe })) });
+      },
+      orgAjouterInvite: async (evenement, p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const c = champsInvite(p), e = d.evenements.find((x) => x.id === evenement), deja = d.participations.find((x) => x.id === p.cle);
+        if (deja) return attendre({ reference: deja.reference, arrivee_le: deja.arrivee_le || null, deja: true, depasse: false });
+        const arr = p.present ? p.arrivee_le || new Date().toISOString() : null; if (arr && new Date(arr).getTime() > Date.now() + 3e5) throw erreur("L'heure d'arrivée ne correspond pas à l'événement");
+        const n = { ...c, id: p.cle || 'i' + Date.now(), reference: reference('PAR', d.participations), created_at: new Date().toISOString(), evenement_id: evenement, statut: arr ? 'present' : 'inscrit', arrivee_le: arr, categorie: p.categorie || null, ajout_equipe: true };
+        d.participations.push(n); ecrire(); const t = d.participations.filter((x) => x.evenement_id === evenement && x.statut !== 'annule').reduce((a, x) => a + (x.personnes || 1), 0);
+        return attendre({ reference: n.reference, arrivee_le: arr, deja: false, depasse: !!(e && e.places && t > e.places) });
+      },
+      orgCompleterInvite: async (evenement, r, p) => {
+        const d = lire(); if (!d.staff) throw erreur('Accès réservé aux organisateurs de cet événement');
+        const x = d.participations.find((y) => y.evenement_id === evenement && y.reference === r); if (!x) throw erreur('Inscription introuvable');
+        if (!x.ajout_equipe) throw erreur("Cette personne s'est inscrite elle-même : ses informations ne se modifient pas ici");
+        Object.assign(x, champsInvite(p)); ecrire(); return attendre({ reference: r });
       },
       // Relu à chaque appel (et non gardé en mémoire) : deux onglets de démonstration se voient, comme deux appareils.
       planSalle: async (evenement) => {

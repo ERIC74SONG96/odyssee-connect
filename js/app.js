@@ -1093,7 +1093,7 @@
     const r = S.ptDernier; if (!r) return '';
     if (r.resultat === 'erreur') return `<div class="pt-res ko"><b>Erreur</b><span>${esc(r.message)}</span></div>`;
     const [cls, titre] = RES_PT[r.resultat] || RES_PT.invalide;
-    const qui = r.prenom ? `${esc(r.prenom)} ${esc(r.initiale || '')}.${r.personnes > 1 ? ` · <b>${esc(r.personnes)} personnes</b>` : ''}` : '';
+    const qui = r.prenom ? `${esc(r.prenom)}${r.initiale ? ` ${esc(r.initiale)}.` : ''}${r.personnes > 1 ? ` · <b>${esc(r.personnes)} personnes</b>` : ''}` : '';
     const heure = r.arrivee_le ? new Date(r.arrivee_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
     return `<div class="pt-res ${cls}" role="status"><b>${titre}${r.resultat === 'deja' && heure ? ` à ${heure}` : ''}</b>${qui ? `<span>${qui}</span>` : ''}${r.reference ? `<span class="ref">${esc(r.reference)}</span>` : ''}</div>`;
   }
