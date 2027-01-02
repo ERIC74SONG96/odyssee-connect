@@ -59,6 +59,12 @@ with sync_playwright() as p:
     f.locator("[name=organisation]").fill("École Sainte-Marie")
     f.locator("[name=type_evenement]").select_option("fete")
     f.locator("[name=email]").fill("aline")
+    # Données reçues en retard : la page se redessine pendant la saisie, rien ne doit être perdu.
+    f.evaluate("x => { x.dataset.vieux = '1'; window.dispatchEvent(new HashChangeEvent('hashchange')); }")
+    page.wait_for_selector("form[data-form=cre-demande]:not([data-vieux])")
+    page.wait_for_timeout(100)
+    garde = f.evaluate("x => [x.nom.value, x.organisation.value, x.email.value, x.type_evenement.value, document.activeElement.name]")
+    verifier("saisie gardée si la page se redessine", garde == ["Aline <b>Mbarga</b>", "École Sainte-Marie", "aline", "fete", "email"], garde)
     f.locator("[type=submit]").click()
     verifier("e-mail contrôlé", "e-mail" in f.locator(".erreur").inner_text())
     f.locator("[name=email]").fill("Aline@Exemple.be")

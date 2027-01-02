@@ -172,13 +172,20 @@ window.ODC_CREATION = function (x) {
     if (!c.demande) return `<div class="carte pile" style="gap:6px"><b>Vous n'avez pas encore d'espace ?</b>
         <span class="note">Association, école, entreprise, club, groupe d'amis : demandez votre espace organisateur en une minute.</span>
         <button class="btn j" type="button" data-action="cre-demande">Ouvrir mon espace organisateur</button></div>`;
+    // La page peut se redessiner pendant la saisie (données reçues en retard) : on reprend ce qui est déjà écrit, et le champ actif.
+    const avant = document.querySelector('form[data-form="cre-demande"]');
+    const v = avant ? Object.fromEntries(new FormData(avant)) : { email: c.compte || '' };
+    const err = avant ? avant.querySelector('.erreur').textContent : '';
+    const actif = avant && avant.contains(document.activeElement) ? document.activeElement.name : '';
+    if (actif) setTimeout(() => { const f = document.querySelector('form[data-form="cre-demande"]'); if (f && f[actif] && !f.contains(document.activeElement)) f[actif].focus({ preventScroll: true }); }, 0);
+    const val = (k) => `value="${esc(v[k] || '')}"`;
     return `<form data-form="cre-demande" class="carte pile" style="gap:10px" novalidate>
         <b>Ouvrir mon espace organisateur</b>
-        <label class="champ">Votre nom<input name="nom" required maxlength="120" autocomplete="name"></label>
-        <label class="champ">Organisation <small>association, école, entreprise, groupe…</small><input name="organisation" required maxlength="140" autocomplete="organization"></label>
-        <label class="champ">E-mail<input name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email" value="${esc(c.compte || '')}"></label>
-        <label class="champ">Type d'événement<select name="type_evenement" required><option value="">Choisir</option>${TYPES_DEMANDE.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-        <p class="erreur" role="alert"></p>
+        <label class="champ">Votre nom<input name="nom" required maxlength="120" autocomplete="name" ${val('nom')}></label>
+        <label class="champ">Organisation <small>association, école, entreprise, groupe…</small><input name="organisation" required maxlength="140" autocomplete="organization" ${val('organisation')}></label>
+        <label class="champ">E-mail<input name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email" ${val('email')}></label>
+        <label class="champ">Type d'événement<select name="type_evenement" required><option value="">Choisir</option>${TYPES_DEMANDE.map(([k, t]) => `<option value="${k}"${v.type_evenement === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <p class="erreur" role="alert">${esc(err)}</p>
         <button class="btn j" type="submit">Envoyer ma demande</button>
         <span class="note">Ces informations servent seulement à étudier votre demande et à vous répondre. Vérifiez bien l'adresse e-mail : l'accès lui sera réservé.</span>
       </form>`;
