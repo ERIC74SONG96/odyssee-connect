@@ -6,6 +6,11 @@ Numérotation : `vMAJEUR.MINEUR.CORRECTIF` (par exemple v1.1.2 = deuxième corre
 
 ## [Non publié]
 
+### Ouvrir mon espace organisateur (02/01/2027, odc-v121, migration 064)
+- Page « Créer un événement » : une personne sans espace remplit un petit formulaire (nom, organisation, e-mail, type d'événement) au lieu de passer par « Devenir partenaire ».
+- Odyris, « Demandes d'espace » (administrateurs) : accepter ou refuser. Accepter crée l'organisation et un lien personnel, réservé à l'adresse du demandeur, à lui envoyer.
+- Après acceptation du lien, un nouveau responsable trouve le bouton « Créer mon premier événement ».
+
 ### Accueil : table de l'invité au moment du scan (31/12, odc-v119, aucune migration)
 - Après un billet accepté ou déjà entré, l'écran affiche en grand la table et les chaises de la personne ou de la famille.
 - Sans table (inscription sur place, par exemple) : « Donner une table au hasard » ou choisir la table. Le hasard garde un groupe ensemble et évite les tables réservées ou VIP. Réglage pour le faire sans demander.

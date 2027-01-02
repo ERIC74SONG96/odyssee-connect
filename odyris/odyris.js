@@ -151,6 +151,7 @@ async function entrerApp(){
   majPillMfa();
   el('tab-journal').style.display = MOI.admin ? '' : 'none';
   el('tab-personnel').style.display = MOI.admin ? '' : 'none';
+  el('tab-demandes').style.display = MOI.admin ? '' : 'none';
   el('avert-mfa').classList.toggle('cache', MOI.aal==='aal2');
   ouvrirVue('bord');
   proposerEspacesAuPersonnel();          // super-admin : accès aux espaces des organisations
@@ -172,7 +173,7 @@ async function activerMfaDepuisApp(){
 }
 
 /* ------------------- ONGLETS ------------------- */
-const VUES=['bord','avalider','personnes','messages','dons','commandes','benevoles','candidatures','ambassadeurs','hackathons','journal','personnel','obord','odirect','opersonnes','oequipe','ojournal'];
+const VUES=['bord','avalider','personnes','messages','dons','commandes','benevoles','candidatures','demandes','ambassadeurs','hackathons','journal','personnel','obord','odirect','opersonnes','oequipe','ojournal'];
 function ouvrirVue(v){
   document.querySelectorAll('.side .nav a').forEach(x=>x.classList.toggle('actif', x.dataset.vue===v));
   VUES.forEach(x=> el('vue-'+x).classList.toggle('cache', x!==v));
@@ -187,6 +188,7 @@ function ouvrirVue(v){
   else if(v==='commandes') chargerCommandes();
   else if(v==='benevoles') chargerBenevoles();
   else if(v==='candidatures') chargerCandidatures();
+  else if(v==='demandes') chargerDemandes();
   else if(v==='messages'){ chargerMessages(true); MSG_TIMER=setInterval(()=> chargerMessages(), 15000); }
   else if(v==='ambassadeurs') chargerAmbassadeurs();
   else if(v==='hackathons') chargerHackathons();

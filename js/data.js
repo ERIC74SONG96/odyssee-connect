@@ -339,6 +339,7 @@
       enregistrerActivite: (p) => rpc('enregistrer_activite', { p }),
       supprimerActivite: (id) => rpc('supprimer_activite', { p_id: id }),
       creerCandidature: (f) => rpc('creer_candidature', { p: f }),
+      demanderEspace: (p) => rpc('demander_espace', { p }),
       evenementsAdmin: () => toutLire('evenements'),
       organisationsAdmin: () => toutLire('organisations'),
       participations: () => toutLire('participations'),
@@ -409,10 +410,12 @@
   // qu'aucun accord n'est signé). Montre une « mini-app » avec plusieurs activités.
   // Premier organisateur réel sans site web (accord de l'organisateur, affiche officielle)
   function exempleCmci() {
+    // Démonstration seulement : une fois la vraie date passée, l'exemple reste à venir (formulaire et accueil visibles).
+    const vraie = '2026-12-31', jour = new Date().toISOString().slice(0, 10) > vraie ? new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10) : vraie;
     return { id: 'ev-cmci-2027', created_at: new Date().toISOString(), rubrique: 'evenement', type: 'soiree', titre: 'Soirée du Nouvel An 2027',
       resume: 'Louanges, adorations et actions de grâce, buffet offert, cadeaux et surprises. Entrée gratuite sur inscription.',
       description: "Au programme : louanges, adorations et actions de grâce ; buffet offert ; cadeaux, ambiance et surprises.\n\nDress code : bleu nuit, bleu ciel, blanc et or.\n\nEntrée gratuite. Inscrivez-vous (vous pouvez inscrire votre famille) : votre pass QR sera scanné à l'arrivée.\n\nContact : +32 466 14 31 24 / +32 485 07 94 39",
-      date_debut: '2026-12-31', date_fin: '2026-12-31', date_texte: 'Jeudi 31 décembre 2026 · à partir de 20 h', lieu: 'Neerwindenstraat 53, 3400 Landen', ville: 'Landen',
+      date_debut: jour, date_fin: jour, date_texte: 'Jeudi 31 décembre 2026 · à partir de 20 h', lieu: 'Neerwindenstraat 53, 3400 Landen', ville: 'Landen',
       inscription: 'participation', lien: null, places: null, publie: true, slug: 'cmci-nouvel-an-2027', couleur: null, couleur_accent: null, hero: null,
       organisation_id: 'org-cmci', modules: {}, cadre_phrase: 'JE SERAI LÀ !', cadre_contact: '+32 466 14 31 24 / +32 485 07 94 39', logo_url: 'images/logo-cmci.png' /* démo hors ligne ; en base : https://inscription.odyssee-env.com/images/logo-cmci.png (migration 035) */, dechets_kg: 0, recycles_kg: 0, arbres: 0, sensibilises: 0, bilan: null, image: 'images/cmci-nouvel-an-2027.jpg' };
   }
@@ -1359,6 +1362,11 @@
           prenom: texte(f, 'prenom', 80, false), organisation: texte(f, 'organisation', 120, false), telephone: texte(f, 'telephone', 20, true),
           email: texte(f, 'email', 120, false), ville: texte(f, 'ville', 80, false), titre: texte(f, 'titre', 140, false), message: texte(f, 'message', 3000, true), statut: 'nouveau' };
         d.candidatures.push(c); ecrire(); return attendre(c.reference);
+      },
+      demanderEspace: async (p) => {
+        const d = lire(); d.demandes_espace = d.demandes_espace || [];
+        const deja = d.demandes_espace.find((x) => x.email === p.email && x.organisation.toLowerCase() === p.organisation.toLowerCase() && x.statut === 'nouvelle'); if (deja) return attendre({ reference: deja.reference });
+        const x = { reference: reference('ESP', d.demandes_espace), created_at: new Date().toISOString(), ...p, statut: 'nouvelle' }; d.demandes_espace.push(x); ecrire(); return attendre({ reference: x.reference });
       },
       evenementsAdmin: async () => { exigerStaff(); return attendre(lire().evenements.slice().reverse()); },
       organisationsAdmin: async () => { exigerStaff(); return attendre(lire().organisations.slice()); },
