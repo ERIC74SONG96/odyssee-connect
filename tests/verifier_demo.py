@@ -1193,7 +1193,7 @@ def main():
         sortie_equipe = bouton_sortie and "awa@exemple.be" not in p14.inner_text("main")
         compte_ok = bool(cpt_cree and ref_avant and vide_apres and retrouve and sortie_equipe)
         p14.goto(f"{URL}#creer"); p14.wait_for_timeout(900)
-        creer_ok = p14.locator("form[data-form=cre-connexion]").count() == 1 and p14.locator("a[href='#partenariat']").count() >= 1
+        creer_ok = p14.locator("form[data-form=cre-connexion]").count() == 1 and p14.locator("[data-action=cre-demande]").count() == 1
         p14.close()
         if not n_tout or n_q != 1 or types != ["Hackathon"] or not n_pc or "Yaoundé" not in villes:
             echecs.append(f"Trouver un événement : recherche ou filtres incorrects ({n_tout}, {n_q}, {types}, {n_pc}, {villes})")

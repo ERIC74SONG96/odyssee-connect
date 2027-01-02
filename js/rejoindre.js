@@ -57,6 +57,7 @@ window.ODC_REJOINDRE = function (x) {
           <div class="info">${I.ok}<span>Votre compte ${esc(r.compte || '')} fait désormais partie de l'équipe de <b>${esc(f.organisation || '')}</b> comme <b>${esc(ROLES[f.role] || f.role)}</b>.</span></div>
           ${f.slug ? `<a class="btn j" href="#event/${encodeURIComponent(f.slug)}/organisateur">Ouvrir mon espace organisateur</a>
             ${f.role === 'scanner' || f.role === 'owner' || f.role === 'admin' ? `<a class="btn contour" href="#event/${encodeURIComponent(f.slug)}/pointage">Accueil des invités (scan)</a>` : ''}` : ''}
+          ${!f.slug && (f.role === 'owner' || f.role === 'admin') ? '<a class="btn j" href="#creer">Créer mon premier événement</a>' : ''}
           ${f.role === 'owner' || f.role === 'admin' ? `<a class="btn contour" href="https://odyris.odyssee-env.com/" target="_blank" rel="noopener">Gérer mon organisation dans Odyris</a>` : ''}
           <span class="note">Pour revenir plus tard : ouvrez l'événement dans l'appli, puis « Espace organisateur », et connectez-vous avec cet e-mail et votre mot de passe.</span>
         </div>`;

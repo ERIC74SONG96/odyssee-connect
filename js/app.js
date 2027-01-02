@@ -2217,6 +2217,7 @@
       <h2 class="titre">Données utilisées</h2>
       <ul><li><b>Inscription à un événement</b> : prénom, nom, téléphone, e-mail, nombre de personnes, et les informations demandées par l'événement (par exemple une taille de t-shirt). Elles servent à vous inscrire, à vous envoyer votre billet et à vous accueillir.</li>
         <li><b>Compte</b> (facultatif) : adresse e-mail, mot de passe (jamais lisible par personne, même pas par l'éditeur), prénom, nom, téléphone, ville. Il sert à retrouver vos billets sur tous vos appareils.</li>
+        <li><b>Demande d'espace organisateur</b> : nom, organisation, e-mail et type d'événement. Elle sert à étudier votre demande et à vous répondre ; seuls les administrateurs de la plateforme la voient.</li>
         <li><b>Entrée à l'événement</b> : l'heure de votre arrivée et le membre de l'équipe d'accueil qui a scanné le billet.</li>
         <li><b>Sur votre téléphone</b> : vos billets, votre profil et vos réglages sont gardés dans l'application ; « Paramètres → Effacer mes données de ce téléphone » les supprime.</li></ul>
       <h2 class="titre">Pourquoi (base légale)</h2>

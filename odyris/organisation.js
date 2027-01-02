@@ -30,6 +30,7 @@ const LIB_ACTION_ORG = {
   organisateur_modifier_visio: 'Lien visio modifié', organisateur_voir_equipe: 'Équipe consultée',
   organisateur_supprimer_activite: 'Activité supprimée', organisation_creer_evenement: 'Événement créé',
   equipe_creer_invitation: 'Invitation créée (L\'Odyssée)', equipe_annuler_invitation: 'Invitation annulée (L\'Odyssée)',
+  demande_espace_accepter: "Demande d'espace acceptée", demande_espace_refuser: "Demande d'espace refusée",
   equipe_accepter_invitation: 'Invitation acceptée', equipe_retirer: "Retrait de l'équipe (L'Odyssée)",
   organisation_membre: 'Rôle défini (L\'Odyssée)', organisation_enregistrer: 'Fiche organisation modifiée'
 };
@@ -423,6 +424,60 @@ async function chargerOrgJournal() {
   </tbody></table>`;
 }
 
+/* ------------------- Demandes d'espace organisateur (064, administrateurs) ------------------- */
+const TYPES_DEMANDE = { conference: 'Conférence, forum, webinaire', formation: 'Atelier, formation', fete: 'Fête, soirée, cérémonie', sport: 'Course, sport', hackathon: 'Hackathon, concours', spectacle: 'Concert, spectacle', autre: 'Autre' };
+const TYPES_ORG = [['association', 'Association'], ['ecole', 'École'], ['universite', 'Université'], ['club', 'Club'], ['entreprise', 'Entreprise'], ['institution', 'Institution'], ['autre', 'Autre']];
+const LIB_DEMANDE = { nouvelle: 'À traiter', acceptee: 'Acceptée', refusee: 'Refusée' };
+// « École Sainte-Marie & Cie » → « ecole-sainte-marie-cie »
+const adresseOrg = (nom) => String(nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '');
+let DEM_OUVERTE = null;
+el('filtre-demandes').onchange = () => { DEM_OUVERTE = null; chargerDemandes(); };
+async function chargerDemandes() {
+  chargement('demandes-contenu');
+  const filtre = el('filtre-demandes').value; let l;
+  try { l = await orgRpc('odyris_demandes_espace', { p_statut: filtre || null }) || []; } catch (e) { return erreurDans('demandes-contenu', e); }
+  if (filtre !== el('filtre-demandes').value) return;
+  el('compte-demandes').textContent = l.length + ' demande' + (l.length > 1 ? 's' : '');
+  const box = el('demandes-contenu');
+  box.innerHTML = l.length ? l.map((d, k) => `<div class="av-ligne" style="flex-wrap:wrap">
+      <div class="corps"><div class="titre2">${echap(d.organisation)}</div>
+        <div class="ssx">${echap(d.nom)} · ${echap(d.email)}</div>
+        <div class="ssx">${echap(TYPES_DEMANDE[d.type_evenement] || d.type_evenement)} · ${echap(d.reference)} · ${echap(dateHeure(d.created_at))}${d.espace ? ' · espace : ' + echap(d.espace) : ''}</div></div>
+      ${d.statut !== 'nouvelle' ? `<span class="statut neutre">${LIB_DEMANDE[d.statut] || echap(d.statut)}</span>`
+        : DEM_OUVERTE === d.id ? '' : `<button class="mini" data-dacc="${k}">Accepter…</button> <button class="mini danger" data-dref="${k}">Refuser</button>`}
+      ${DEM_OUVERTE === d.id ? `<form data-dform="${k}" style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding-top:10px">
+          <label style="flex:2 1 200px">Nom de l'organisation<input class="champ-dem" name="nom" required maxlength="140" value="${echap(d.organisation)}"></label>
+          <label style="flex:2 1 180px">Adresse (lettres, chiffres, tirets)<input class="champ-dem" name="slug" required maxlength="60" value="${echap(adresseOrg(d.organisation))}"></label>
+          <label style="flex:1 1 140px">Type<select class="champ-dem" name="type">${TYPES_ORG.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+          <button class="mini" type="submit">Créer l'espace</button> <button class="mini danger" type="button" data-dfermer>Fermer</button></form>` : ''}
+    </div>`).join('') : '<div class="vide">Aucune demande.</div>';
+  box.querySelectorAll('[data-dacc]').forEach(b => b.onclick = () => { DEM_OUVERTE = l[+b.dataset.dacc].id; chargerDemandes(); });
+  box.querySelectorAll('[data-dfermer]').forEach(b => b.onclick = () => { DEM_OUVERTE = null; chargerDemandes(); });
+  box.querySelectorAll('[data-dref]').forEach(b => b.onclick = async () => {
+    const d = l[+b.dataset.dref]; if (!(await confirmer('Refuser la demande de « ' + d.organisation + ' » ? Aucun message n\'est envoyé : prévenez la personne vous-même si besoin.'))) return;
+    b.disabled = true; await actionEquipe(async () => { await orgRpc('odyris_demande_espace_refuser', { p_id: d.id }); return true; }, chargerDemandes);
+  });
+  box.querySelectorAll('[data-dform]').forEach(f => f.onsubmit = async (e) => {
+    e.preventDefault(); const d = l[+f.dataset.dform], p = { nom: f.nom.value.trim(), slug: f.slug.value.trim().toLowerCase(), type: f.type.value };
+    if (p.nom.length < 2) return toast('Indiquez le nom de l\'organisation', true);
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.slug)) return toast('Adresse : lettres sans accent, chiffres et tirets seulement', true);
+    const bt = f.querySelector('[type=submit]'); bt.disabled = true;
+    const r = await actionEquipe(() => orgRpc('odyris_demande_espace_accepter', { p_id: d.id, p }));
+    if (!r || !r.jeton) { bt.disabled = false; return; }   // saisie gardée : on corrige et on recommence
+    DEM_OUVERTE = null; montrerLienEspace(r, d.nom); toast('Espace créé'); chargerDemandes(); proposerEspacesAuPersonnel();
+  });
+}
+function montrerLienEspace(r, nom) {
+  const lien = APPLI_URL + '?invitation=' + r.jeton, z = el('demandes-lien');
+  const texte = `Bonjour ${nom},\n\nVotre demande est acceptée : l'espace « ${r.organisation} » est ouvert sur Odyssée Event-Connect.\n\nCréez votre accès avec ce lien personnel, avec l'adresse ${r.email} :\n${lien}\n\nIl est valable jusqu'au ${dateCourte(r.expire_le)} et ne sert qu'une fois.`;
+  z.innerHTML = `<div class="avert" style="display:block"><b>Espace « ${echap(r.organisation)} » créé. Envoyez ce lien à ${echap(r.email)} : il n'est affiché qu'une fois.</b>
+      <input class="lien-billet" readonly value="${echap(lien)}" aria-label="Lien d'invitation" style="width:100%;margin:8px 0">
+      <button type="button" data-dcopier>Copier le message</button> <a class="mini" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('Votre espace organisateur est ouvert')}&body=${encodeURIComponent(texte)}">Écrire l'e-mail</a>
+      <button type="button" data-dok>J'ai envoyé le lien</button></div>`;
+  z.querySelector('[data-dcopier]').onclick = async () => { try { await navigator.clipboard.writeText(texte); toast('Message copié'); } catch (e) { z.querySelector('input').select(); toast('Sélectionnez puis copiez le lien'); } };
+  z.querySelector('[data-dok]').onclick = () => { z.innerHTML = ''; };
+}
+
 /* ------------------- Démonstration (sans serveur) ------------------- */
 const DEMO_ORG = (() => {
   const org = { id: 'org-demo', slug: 'cmci-demo', nom: 'CMCI (démo)', type: 'association', logo_url: null, couleur: '#7a1f3d', couleur_accent: '#f2b705', statut: 'active', role: 'owner' };
@@ -433,6 +488,8 @@ const DEMO_ORG = (() => {
   const equipe = [{ user_id: 'u1', email: 'responsable@cmci.be', role: 'owner', depuis: '2026-11-20', moi: true, modifiable: false },
                   { user_id: 'u2', email: 'accueil@cmci.be', role: 'scanner', depuis: '2026-12-01', moi: false, modifiable: true }];
   const cle = t => (t || '').replace(/\D/g, '');
+  const demandes = [{ id: 'd1', reference: 'ESP-0A1B2C', created_at: '2027-01-02T09:00:00Z', nom: 'Aline Mbarga', organisation: 'École Sainte-Marie & Cie', email: 'aline@exemple.be', type_evenement: 'fete', statut: 'nouvelle' },
+                    { id: 'd2', reference: 'ESP-3D4E5F', created_at: '2027-01-01T18:30:00Z', nom: 'Paul Essomba', organisation: 'Club des coureurs', email: 'paul@exemple.cm', type_evenement: 'sport', statut: 'nouvelle' }];
   return {
     rpc(nom, a) {
       switch (nom) {
@@ -461,6 +518,10 @@ const DEMO_ORG = (() => {
           return { curseur: new Date(Date.now() - 15000).toISOString(), compteurs: { inscrits: 120, presents: arr.reduce((s, x) => s + x.personnes, 0), billets: 80, pointes: n },
             arrivees: arr.filter(x => new Date(x.arrivee_le).getTime() > depuis).reverse().slice(0, 30) };
         }
+        case 'odyris_demandes_espace': return demandes.filter(d => !a.p_statut || d.statut === a.p_statut).map(d => ({ ...d }));
+        case 'odyris_demande_espace_accepter': { const d = demandes.find(x => x.id === a.p_id); if (a.p.slug === org.slug) throw new Error('Cette adresse est déjà prise : choisissez-en une autre'); d.statut = 'acceptee'; d.espace = a.p.nom;
+          return { organisation: a.p.nom, slug: a.p.slug, email: d.email, jeton: 'demo'.repeat(16), expire_le: new Date(Date.now() + 14 * 864e5).toISOString() }; }
+        case 'odyris_demande_espace_refuser': { const d = demandes.find(x => x.id === a.p_id); if (d) d.statut = 'refusee'; return null; }
         case 'odyris_org_journal': return [{ at: '2026-12-31T21:12:00Z', acteur: 'accueil@cmci.be', action: 'organisateur_liste_inscrits', cible: null, aal: 'aal1' }];
         default: return null;
       }

@@ -76,3 +76,4 @@ jobs:
           python tests/verifier_demo.py
           python tests/verifier_motdepasse.py
           python tests/verifier_plan_salle.py
+          python tests/verifier_demande_espace.py

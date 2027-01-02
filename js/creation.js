@@ -94,7 +94,7 @@ window.ODC_CREATION = function (x) {
           <button class="btn" type="submit">Se connecter</button>
         </form>
         ${D.mode !== 'demo' ? '<a class="lien-equipe" href="#motdepasse-oubli">Mot de passe oublié ?</a>' : ''}
-        <span class="note">Pas encore de compte pour votre organisation ? <a href="#partenariat">Demandez-le à l'équipe d'Odyssée Event-Connect</a>.</span>
+        <span class="note">Pas encore de compte pour votre organisation ? <a href="#creer">Ouvrez votre espace organisateur</a>.</span>
       </div>`;
   }
 
@@ -165,15 +165,39 @@ window.ODC_CREATION = function (x) {
   // ---------- « Créer un événement » (#creer) : point d'entrée général ----------
   // Visiteur : explication + connexion + demande d'espace. Responsable connecté : ses organisations,
   // chacune avec son bouton de création. Les droits restent vérifiés par la base à la création.
+  // Demande d'espace (064) : l'équipe accepte ou refuse dans Odyris ; aucun compte n'est créé ici.
+  const TYPES_DEMANDE = [['conference', 'Conférence, forum, webinaire'], ['formation', 'Atelier, formation'], ['fete', 'Fête, soirée, cérémonie'], ['sport', 'Course, sport'], ['hackathon', 'Hackathon, concours'], ['spectacle', 'Concert, spectacle'], ['autre', 'Autre']];
+  function blocDemande(c) {
+    if (c.demandeFaite) return `<div class="info">${I.ok}<span><b>Demande envoyée (${esc(c.demandeFaite.reference)}).</b> Notre équipe l'étudie. Si elle est acceptée, vous recevrez à l'adresse <b>${esc(c.demandeFaite.email)}</b> un lien personnel pour créer votre accès et publier votre premier événement.</span></div>`;
+    if (!c.demande) return `<div class="carte pile" style="gap:6px"><b>Vous n'avez pas encore d'espace ?</b>
+        <span class="note">Association, école, entreprise, club, groupe d'amis : demandez votre espace organisateur en une minute.</span>
+        <button class="btn j" type="button" data-action="cre-demande">Ouvrir mon espace organisateur</button></div>`;
+    // La page peut se redessiner pendant la saisie (données reçues en retard) : on reprend ce qui est déjà écrit, et le champ actif.
+    const avant = document.querySelector('form[data-form="cre-demande"]');
+    const v = avant ? Object.fromEntries(new FormData(avant)) : { email: c.compte || '' };
+    const err = avant ? avant.querySelector('.erreur').textContent : '';
+    const actif = avant && avant.contains(document.activeElement) ? document.activeElement.name : '';
+    if (actif) setTimeout(() => { const f = document.querySelector('form[data-form="cre-demande"]'); if (f && f[actif] && !f.contains(document.activeElement)) f[actif].focus({ preventScroll: true }); }, 0);
+    const val = (k) => `value="${esc(v[k] || '')}"`;
+    return `<form data-form="cre-demande" class="carte pile" style="gap:10px" novalidate>
+        <b>Ouvrir mon espace organisateur</b>
+        <label class="champ">Votre nom<input name="nom" required maxlength="120" autocomplete="name" ${val('nom')}></label>
+        <label class="champ">Organisation <small>association, école, entreprise, groupe…</small><input name="organisation" required maxlength="140" autocomplete="organization" ${val('organisation')}></label>
+        <label class="champ">E-mail<input name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email" ${val('email')}></label>
+        <label class="champ">Type d'événement<select name="type_evenement" required><option value="">Choisir</option>${TYPES_DEMANDE.map(([k, t]) => `<option value="${k}"${v.type_evenement === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <p class="erreur" role="alert">${esc(err)}</p>
+        <button class="btn j" type="submit">Envoyer ma demande</button>
+        <span class="note">Ces informations servent seulement à étudier votre demande et à vous répondre. Vérifiez bien l'adresse e-mail : l'accès lui sera réservé.</span>
+      </form>`;
+  }
+
   function vueChoix() {
     const c = etat('__choix');
     const tete = entete('Créer un événement', 'accueil');
     if (c.compte === undefined) { charger(c); return `${tete}<p class="vide">Chargement…</p>`; }
     const intro = `<div class="carte pile" style="gap:6px"><b>Publiez votre événement sur Odyssée Event-Connect</b>
         <span class="note">Webinaire, conférence, atelier, forum, soirée… La page de l'événement est publiée tout de suite, avec les inscriptions, les billets QR et le pointage à l'entrée.</span></div>`;
-    const demande = `<div class="carte pile" style="gap:6px"><b>Votre organisation n'a pas encore d'espace ?</b>
-        <span class="note">Association, école, entreprise, club : l'équipe d'Odyssée Event-Connect ouvre l'espace de votre organisation et vous remet un accès de responsable.</span>
-        <a class="btn contour" href="#partenariat">Demander l'espace de mon organisation</a></div>`;
+    const demande = blocDemande(c);
     if (!c.compte) {
       return `${tete}<div class="pad pile">${intro}
         <form data-form="cre-connexion" class="carte" novalidate>
@@ -209,6 +233,7 @@ window.ODC_CREATION = function (x) {
         (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Lien copié'), () => toast(url));
         return true;
       }
+      case 'cre-demande': if (S.cre) { S.cre.demande = true; rendre(false); setTimeout(() => { const f = document.querySelector('form[data-form="cre-demande"]'); if (f) { f.scrollIntoView({ block: 'start' }); f.nom.focus({ preventScroll: true }); } }, 60); } return true;
       case 'cre-nouveau': if (S.cre) { S.cre.fait = null; S.cre.format = 'en_ligne'; S.cre.type = 'webinaire'; } rendre(true); return true;
       default: return false;
     }
@@ -231,6 +256,15 @@ window.ODC_CREATION = function (x) {
   }
 
   async function soumettre(type, f, v, echec) {
+    if (type === 'cre-demande') {
+      const c = S.cre; if (!c) return true;
+      const d = { nom: String(v.nom || '').trim(), organisation: String(v.organisation || '').trim(), email: String(v.email || '').trim().toLowerCase(), type_evenement: v.type_evenement };
+      if (!d.nom) return echec('Indiquez votre nom.'), true;
+      if (d.organisation.length < 2) return echec('Indiquez le nom de votre organisation.'), true;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return echec("L'adresse e-mail n'est pas valide."), true;
+      if (!d.type_evenement) return echec("Choisissez le type d'événement."), true;
+      const r = await D.demanderEspace(d); c.demandeFaite = { reference: r.reference, email: d.email }; c.demande = false; rendre(true); return true;
+    }
     if (type === 'cre-connexion') {
       const c = S.cre; if (!c) return true;
       await D.connexionCompte(v.email, v.mdp);

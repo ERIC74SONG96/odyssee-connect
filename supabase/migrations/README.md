@@ -76,6 +76,7 @@ Migrations 001 → 006 appliquées le 26/11/2026 (commit e9981c1). Contrôle sur
 | `060_evenements_prives.sql` | Événements privés sur invitation, dons déclarés | 27/12/2026 |
 | `061_paiement_dons.sql` | Bouton « Payer » des dons, durcissements de la revue du 27/12 | 27/12/2026 |
 | `062_plan_salle.sql` | Plan de salle d'un événement (tables, placement des inscrits) | à appliquer |
+| `064_demande_espace.sql` | Demandes d'espace organisateur, acceptées ou refusées dans Odyris (063 : voir « Ajouter un invité ») | à appliquer |
 
 Le numéro 017 n'existe pas (numéro sauté). Les dates de 009 à 052 n'ont pas été notées au moment de l'application ; leur présence en base peut se vérifier dans l'éditeur SQL.
 
